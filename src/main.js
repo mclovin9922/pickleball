@@ -9,10 +9,25 @@ import { haptic, hapticWin, setHaptics, initNative, isNative } from './native.js
 // Inside the Claude app the page can be taller than the part that's on screen
 // (the app's header pushes it down). Measure what's really visible and fit the
 // whole game, canvas and controls, into that.
+// When the app clips the page in a way the page can't see, the frame is as
+// tall as the whole screen even though a header sits above it: then "Auto"
+// assumes the header's height is lost at the bottom. Settings has a manual override.
 const vis = { l: 0, t: 0, w: innerWidth, h: innerHeight };
+let seen = { t: 0, l: 0, b: 0, r: 0 };
+const FIT_CUT = { s: 0.12, m: 0.2, l: 0.28 };
+function fitMode() { try { return JSON.parse(localStorage.getItem('pb-settings') || '{}').fit || 'auto'; } catch { return 'auto'; } }
 function fitVisible(r) {
-  const ok = r && r.width > 120 && r.height > 120;
-  const c = ok ? { t: r.top, l: r.left, b: innerHeight - r.bottom, r: innerWidth - r.right } : { t: 0, l: 0, b: 0, r: 0 };
+  if (r !== undefined) {
+    const ok = r && r.width > 120 && r.height > 120;
+    seen = ok ? { t: r.top, l: r.left, b: innerHeight - r.bottom, r: innerWidth - r.right } : { t: 0, l: 0, b: 0, r: 0 };
+  }
+  const c = { ...seen }, mode = fitMode();
+  const framed = (() => { try { return window.self !== window.top; } catch { return true; } })();
+  const fullTall = innerHeight >= Math.min(screen.width, screen.height) - 4 && innerWidth > innerHeight;
+  let guess = 0;
+  if (mode === 'auto' && framed && fullTall && matchMedia('(pointer: coarse)').matches) guess = innerHeight * 0.2;
+  else if (FIT_CUT[mode]) guess = innerHeight * FIT_CUT[mode];
+  if (mode !== 'full' || c.b > 0) c.b = Math.max(c.b, guess);
   for (const k in c) c[k] = Math.max(0, Math.round(c[k]));
   const st = document.documentElement.style;
   st.setProperty('--ct', `${c.t}px`); st.setProperty('--cl', `${c.l}px`);
@@ -25,7 +40,8 @@ if ('IntersectionObserver' in window) {
     { threshold: Array.from({ length: 101 }, (_, i) => i / 100) });
   io.observe(document.documentElement);
   addEventListener('resize', () => { io.unobserve(document.documentElement); io.observe(document.documentElement); });
-}
+} else fitVisible(null);
+addEventListener('resize', () => fitVisible());
 
 const $ = (id) => document.getElementById(id);
 const view = new Renderer($('c'));
@@ -99,7 +115,7 @@ const game = new Game(hud, sound, fx);
 const choice = { diff: 'club', points: 11, games: 3, tracking: 'full', assist: true, haptics: true, name: '', server: '' };
 try { Object.assign(choice, JSON.parse(localStorage.getItem('pb-settings') || '{}')); } catch {}
 const save = () => { try { localStorage.setItem('pb-settings', JSON.stringify(choice)); } catch {} };
-const opts = (row, key, list) => {
+const opts = (row, key, list, onChange) => {
   const el = $(row);
   list.forEach(([val, label]) => {
     const b = document.createElement('button');
@@ -108,6 +124,7 @@ const opts = (row, key, list) => {
     b.onclick = () => {
       choice[key] = val;
       el.querySelectorAll('.opt').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      if (onChange) { save(); onChange(val); }
     };
     el.appendChild(b);
   });
@@ -116,6 +133,16 @@ opts('diffRow', 'diff', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]))
 opts('ptsRow', 'points', [[11, '11'], [15, '15'], [21, '21']]);
 opts('gmsRow', 'games', [[1, 'Single game'], [3, 'Best of 3']]);
 opts('trkRow', 'tracking', [['full', 'Full'], ['light', 'Light'], ['off', 'Off']]);
+if (!choice.fit) choice.fit = 'auto';
+const FITS = [['auto', 'Auto'], ['full', 'Full'], ['s', 'Raise'], ['m', 'More'], ['l', 'Most']];
+const fitLabel = () => { $('fitCycle').textContent = `Screen fit: ${(FITS.find((f) => f[0] === choice.fit) || FITS[0])[1]}`; };
+const setFit = (v) => {
+  choice.fit = v; save(); fitVisible(); fitLabel();
+  $('fitRow').querySelectorAll('.opt').forEach((o) => o.setAttribute('aria-pressed', String(o.id === `fit-${v}`)));
+};
+opts('fitRow', 'fit', FITS, setFit);
+fitLabel();
+$('fitCycle').onclick = () => setFit(FITS[(FITS.findIndex((f) => f[0] === choice.fit) + 1) % FITS.length][0]);
 $('assist').checked = choice.assist !== false;
 $('haptics').checked = choice.haptics !== false;
 $('nameIn').value = choice.name || '';
@@ -232,8 +259,8 @@ function moveSwipe(x, y, full) {
   // aim from the swipe's angle off straight up: about 35 degrees reaches a sideline
   if (len > 10) ctl.aimX = clamp(Math.atan2(swipe.dx, Math.max(-swipe.dy, 8)) / 0.62, -1, 1);
 }
-const SWIPE_DEAD = 10, SWIPE_CURVE = 1.6;
-const swipeFull = () => clamp(vis.h * 0.55, 160, 380);
+const SWIPE_DEAD = 12, SWIPE_CURVE = 2;
+const swipeFull = () => clamp(vis.h * 0.6, 170, 400);
 const typing = () => document.activeElement?.tagName === 'INPUT';
 addEventListener('keydown', (e) => {
   if (typing() || e.repeat) return;

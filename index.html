@@ -73,6 +73,7 @@ body.touch .stam{left:50%;width:140px;margin-left:-70px}
 /* touch controls */
 .touch-only{display:none}
 body.touch .touch-only{display:block}
+body.touch .row.touch-only,body.touch .btns.touch-only{display:flex}
 body.touch .desk-only{display:none!important}
 #stickZone{position:fixed;left:0;top:25%;bottom:0;width:48%;pointer-events:auto}
 .stick{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:1.5px solid rgba(255,255,255,.22);background:rgba(8,14,26,.12);pointer-events:none;opacity:.4;transition:opacity .15s}
@@ -179,6 +180,7 @@ body.touch .desk-only{display:none!important}
         <div class="row" id="ptsRow"><span class="lbl">Game to</span></div>
       </div>
       <div>
+        <div class="row touch-only" id="fitRow"><span class="lbl">Bottom cut off? Fit screen</span></div>
         <div class="row" id="gmsRow"><span class="lbl">Match</span></div>
         <div class="row" id="trkRow"><span class="lbl">Paddle tracking</span></div>
         <div class="chks"><label class="chk"><input type="checkbox" id="assist" checked> Show the CPU's bounce</label>
@@ -233,6 +235,7 @@ body.touch .desk-only{display:none!important}
     <h1>Paused</h1>
     <p style="margin-inline:auto">Take a breath.</p>
     <div class="btns" style="justify-content:center"><button class="go" id="resume">Resume</button><button class="opt" id="quit">Quit to menu</button></div>
+    <div class="btns touch-only" style="justify-content:center;margin-top:10px"><button class="opt" id="fitCycle">Screen fit: Auto</button></div>
   </div>
 </div>
 

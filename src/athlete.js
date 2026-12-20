@@ -43,6 +43,7 @@ const WIND_RATE = WIND_FULL / 0.3;  // the paddle takes 0.3 s to wind all the wa
 export const AIM_X = COURT.HW;      // full swipe left or right aims at that sideline
 const TIMING_PULL = 1.1;            // radians of pull or push per second early or late
 const PULL_MAX = 0.14;
+const MOVE_GAIN = 0.3; // share of body speed that goes into the ball
 const SERVE_DELAY = 0.05; // drop-to-swing time for a serve
 // swing power of a serve from the swipe: even a tap gets a soft serve over
 const servePow = (p) => 0.75 + 0.25 * Math.max(0.15, clamp(p ?? 0, 0, 1));
@@ -213,7 +214,7 @@ export class Athlete {
       const want = { x: sc.pc.x + sc.u.x * k, y: sc.pc.y + sc.u.y * k, z: sc.pc.z + sc.u.z * k };
       const blend = 1 - Math.exp(-dt * 60);
       pd.p.x += (want.x - pd.p.x) * blend; pd.p.y += (want.y - pd.p.y) * blend; pd.p.z += (want.z - pd.p.z) * blend;
-      pd.v = { ...sc.u };
+      pd.v = { ...sc.u }; pd.hitV = null; // the planned swing is already the contact velocity
       pd.n = { ...sc.n };
       return;
     }
@@ -274,6 +275,10 @@ export class Athlete {
       pd.p.y += (aim.y - pd.p.y) * b;
     }
     pd.p.y = clamp(pd.p.y, 0.06, 2.5);
+    // the ball feels only part of your running speed: stepping in adds a little
+    // pace and backing up takes a little off, but the swing sets the power
+    const mv = 1 - MOVE_GAIN;
+    pd.hitV = { x: pd.v.x - bv.x * mv, y: pd.v.y, z: pd.v.z - bv.z * mv };
     // face: toward the net, angled by where the paddle is and how it moves
     const lat = (pd.p.x - this.pos.x) * s;
     const vLat = rv.x * s;
@@ -376,7 +381,7 @@ export class Athlete {
     const sp = swingSpeed(pw) * (serveAt ? 0.81 : 0.9); // calibrated against real swings
     const ball = { p: { x: aim.x, y: aim.y, z: aim.z ?? this.paddle.p.z }, v: { ...aim.v }, spin: 0 };
     const yaw = this.yawTo(ball.p);
-    const pad = { p: ball.p, v: { x: this.vel.x + s * Math.sin(yaw) * sp * 0.15, y: 0, z: this.vel.z - s * sp } };
+    const pad = { p: ball.p, v: { x: this.vel.x * MOVE_GAIN + s * Math.sin(yaw) * sp * 0.15, y: 0, z: this.vel.z * MOVE_GAIN - s * sp } };
     this.preview = true; this.previewServe = !!serveAt;
     const n = this.instinct(ball, pad);
     this.preview = false; this.previewServe = false;

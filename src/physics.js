@@ -177,6 +177,8 @@ export function paddleContact(ball, ballPrev, pad, padPrev) {
   const lat = { x: d.x - along * n.x, y: d.y - along * n.y, z: d.z - along * n.z };
   const ld = Math.hypot(lat.x, lat.y, lat.z);
   if (ld > PADDLE.FACE_R) return null;
+  // the velocity the ball feels (an athlete passes on only part of their running speed)
+  if (pad.hitV) pad = { ...pad, v: pad.hitV };
   const vr = { x: ball.v.x - pad.v.x, y: ball.v.y - pad.v.y, z: ball.v.z - pad.v.z };
   if (dot(vr, n) >= 0) return null;
   const off = ld / PADDLE.FACE_R;
