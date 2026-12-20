@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen Line: Pro Pickleball</title>
+<meta name="claude:search" content="A 3D singles pickleball game played under stadium lights against a computer opponent. Move with the keyboard, aim with the mouse and choose drives, dinks, drops and lobs while the official rules are enforced: two-bounce rule, kitchen faults, diagonal serves and side-out scoring. Looks like a night-time TV broadcast with a scoreboard bug and a reactive crowd. A paddle sports or tennis-style arcade simulation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;600&display=swap">
+<style>
+:root{--ink:#f4f7fb;--night:#0b1424;--court:#2b5c9c;--orange:#ff7a1a;--ball:#dfff2e;--cpu:#e5484d;--you:#2ec4b6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+canvas{display:block;width:100vw;height:100vh}
+.hud{position:fixed;inset:0;pointer-events:none}
+.bug{position:absolute;top:16px;left:16px;display:grid;grid-template-columns:auto auto auto;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:22px;line-height:1;background:rgba(8,14,26,.88);border-radius:6px;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.bug div{padding:8px 12px;display:flex;align-items:center;gap:8px}
+.bug .nm{min-width:120px}
+.bug .sw{width:8px;height:22px;border-radius:2px}
+.bug .g{background:rgba(255,255,255,.08);color:#aab6c8;font-size:18px}
+.bug .p{background:var(--orange);color:#111;font-size:26px;min-width:44px;justify-content:center}
+.bug .srv{width:10px;height:10px;border-radius:50%;background:var(--ball);visibility:hidden}
+.bug .srv.on{visibility:visible}
+.meta{position:absolute;top:16px;right:16px;text-align:right;font-family:'Barlow Condensed',sans-serif;font-weight:700}
+.meta .big{font-size:40px;line-height:1}
+.meta .lbl{font-size:14px;color:#9fb0c8;font-weight:500;font-family:Inter,sans-serif}
+.call{position:absolute;top:22%;left:0;right:0;text-align:center;font-family:'Barlow Condensed',sans-serif;text-shadow:0 3px 18px rgba(0,0,0,.7)}
+.call .sc{font-size:64px;font-weight:800;line-height:1}
+.call .who{font-size:20px;font-weight:500;color:#cfd9e8}
+.call .alert{display:inline-block;margin-top:8px;font-size:22px;font-weight:800;color:#111;background:var(--orange);padding:2px 12px;border-radius:4px}
+.call .alert:empty{display:none}
+.banner{position:absolute;top:30%;left:0;right:0;text-align:center;font-family:'Barlow Condensed',sans-serif;opacity:0;transform:scale(.9);transition:opacity .2s,transform .2s;text-shadow:0 4px 24px rgba(0,0,0,.8)}
+.banner.on{opacity:1;transform:none}
+.banner .t{font-size:clamp(48px,9vw,96px);font-weight:800;line-height:1;letter-spacing:.5px}
+.banner .s{font-size:22px;color:#dfe7f2;font-weight:500}
+.banner.good .t{color:var(--ball)}
+.banner.bad .t{color:#ff6b6b}
+.q{position:absolute;bottom:120px;left:0;right:0;text-align:center;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:30px;opacity:0;transition:opacity .25s}
+.q.on{opacity:1}
+.bottom{position:absolute;bottom:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.stam{width:200px}
+.stam .bar{height:8px;background:rgba(255,255,255,.15);border-radius:4px;overflow:hidden}
+.stam .bar i{display:block;height:100%;width:100%;background:var(--you);transition:background .2s}
+.stam .lbl,.tip{font-size:13px;color:#9fb0c8}
+.flag{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:20px;padding:2px 10px;border-radius:4px;background:var(--cpu);color:#fff;display:none}
+.flag.on{display:inline-block}
+.flag.bnc{background:var(--ball);color:#111}
+.toast{position:absolute;top:104px;left:16px;font-size:14px;background:rgba(8,14,26,.85);padding:6px 12px;border-radius:4px;opacity:0;transition:opacity .3s}
+.toast.on{opacity:1}
+.panel{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,rgba(43,92,156,.55),rgba(11,20,36,.96) 70%);pointer-events:auto;padding:16px;overflow:auto}
+.panel[hidden]{display:none}
+.card{width:min(680px,100%)}
+.card h1{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:clamp(44px,8vw,72px);line-height:1.02;margin:0}
+.card h1 b{color:var(--ball)}
+.card p{color:#c8d3e3;margin:8px 0 20px;max-width:60ch}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+.row label{font-size:13px;color:#9fb0c8;width:100%}
+.opt{appearance:none;border:2px solid rgba(255,255,255,.2);background:rgba(255,255,255,.04);color:var(--ink);font:600 15px Inter,sans-serif;padding:10px 14px;border-radius:6px;cursor:pointer;min-height:44px}
+.opt[aria-pressed=true]{border-color:var(--orange);background:rgba(255,122,26,.16)}
+.opt:focus-visible,.go:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.go{appearance:none;border:0;background:var(--orange);color:#111;font:800 24px 'Barlow Condensed',sans-serif;padding:12px 36px;border-radius:6px;cursor:pointer;min-height:48px;margin-top:6px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 18px;margin-top:22px;font-size:14px;color:#c8d3e3}
+.keys kbd{font:600 12px Inter,sans-serif;background:rgba(255,255,255,.12);border-radius:4px;padding:2px 6px;color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:18px 0}
+.stats div{background:rgba(255,255,255,.06);border-radius:6px;padding:10px 12px}
+.stats b{display:block;font:800 34px 'Barlow Condensed',sans-serif;color:var(--ball)}
+.stats span{font-size:13px;color:#9fb0c8}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:#c8d3e3;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--orange)}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div class="bug" id="bug">
+    <div class="nm"><span class="sw" style="background:var(--you)"></span>You<span class="srv" id="srvH"></span></div><div class="g" id="gH">0</div><div class="p" id="pH">0</div>
+    <div class="nm"><span class="sw" style="background:var(--cpu)"></span><span id="cpuName">CPU</span><span class="srv" id="srvA"></span></div><div class="g" id="gA">0</div><div class="p" id="pA">0</div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="meta">
+    <div class="big" id="spd">0</div><div class="lbl">mph, last shot</div>
+    <div class="big" id="ral" style="margin-top:8px">0</div><div class="lbl">rally</div>
+  </div>
+  <div class="call" id="call"><div class="sc" id="callSc"></div><div class="who" id="callWho"></div><div class="alert" id="callAl"></div></div>
+  <div class="banner" id="banner"><div class="t" id="bT"></div><div class="s" id="bS"></div></div>
+  <div class="q" id="q"></div>
+  <div class="bottom">
+    <div class="stam"><div class="lbl">Stamina (Shift to sprint)</div><div class="bar"><i id="stam"></i></div></div>
+    <div><span class="flag" id="kit">In the kitchen: no volleys</span> <span class="flag bnc" id="lib">Let it bounce</span></div>
+    <div class="tip">Aim with mouse · Click drive · Right-click soft · Space lob · Esc pause</div>
+  </div>
+</div>
+
+<div class="panel" id="menu">
+  <div class="card">
+    <h1>Kitchen Line<br><b>Pro Pickleball</b></h1>
+    <p>Singles under the lights. Real court, real ball flight, real rules: serve diagonally past the kitchen, let the return and third shot bounce, and never volley with a foot in the kitchen.</p>
+    <div class="row" id="diffRow"><label>Opponent</label></div>
+    <div class="row" id="ptsRow"><label>Game to</label></div>
+    <div class="row" id="gmsRow"><label>Match</label></div>
+    <div class="row"><label class="chk"><input type="checkbox" id="assist" checked> Show where the opponent's shot will bounce</label></div>
+    <button class="go" id="go">Step on court</button>
+    <div class="keys">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</div>
+      <div><kbd>Shift</kbd> sprint</div>
+      <div>Mouse aims the orange ring</div>
+      <div><kbd>Click</kbd> / <kbd>J</kbd> drive or smash</div>
+      <div><kbd>Right-click</kbd> / <kbd>K</kbd> dink or drop</div>
+      <div><kbd>Space</kbd> / <kbd>L</kbd> lob</div>
+      <div><kbd>Esc</kbd> pause · <kbd>M</kbd> mute</div>
+    </div>
+    <p style="font-size:14px;margin-top:16px">Swing early: your shot fires when the ball reaches your paddle. Clean contact at waist height, standing still, gives the most control; lunging, low balls and heavy pace make you spray it.</p>
+  </div>
+</div>
+
+<div class="panel" id="pause" hidden>
+  <div class="card" style="text-align:center">
+    <h1>Paused</h1>
+    <p style="margin-inline:auto">Press Esc or the button to keep playing.</p>
+    <button class="go" id="resume">Resume</button>
+    <button class="opt" id="quit" style="margin-left:8px">Quit to menu</button>
+  </div>
+</div>
+
+<div class="panel" id="over" hidden>
+  <div class="card">
+    <h1 id="oT"></h1>
+    <p id="oS"></p>
+    <div class="stats" id="oStats"></div>
+    <button class="go" id="again">Rematch</button>
+    <button class="opt" id="menuBtn" style="margin-left:8px">Change settings</button>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
