@@ -1,0 +1,28 @@
+<!DOCTYPE html><html><head><style>html,body{margin:0;background:#0b1424}</style></head><body>
+<svg id="art" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="#2b5c9c"/><stop offset="1" stop-color="#0b1424"/></radialGradient>
+    <radialGradient id="ball" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#f4ff8a"/><stop offset=".55" stop-color="#dfff2e"/><stop offset="1" stop-color="#9fb800"/></radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+  <!-- court in perspective -->
+  <polygon points="300,560 724,560 980,1024 44,1024" fill="#2b5c9c"/>
+  <polygon points="300,560 724,560 760,640 264,640" fill="#3c7bc0"/>
+  <g stroke="#f4f7fb" stroke-width="10" fill="none">
+    <polyline points="300,560 724,560 980,1024"/><line x1="300" y1="560" x2="44" y2="1024"/>
+    <line x1="264" y1="640" x2="760" y2="640" stroke="#ff7a1a" stroke-width="16"/>
+    <line x1="512" y1="640" x2="512" y2="1024"/>
+  </g>
+  <!-- net -->
+  <rect x="270" y="500" width="484" height="62" fill="rgba(10,14,20,.75)"/>
+  <rect x="262" y="494" width="500" height="12" fill="#f4f7fb"/>
+  <!-- ball -->
+  <ellipse cx="560" cy="760" rx="150" ry="26" fill="rgba(0,0,0,.35)"/>
+  <circle cx="512" cy="330" r="200" fill="url(#ball)"/>
+  <g fill="#8aa000" opacity=".85">
+    <circle cx="512" cy="330" r="20"/><circle cx="430" cy="270" r="18"/><circle cx="600" cy="262" r="18"/>
+    <circle cx="420" cy="380" r="17"/><circle cx="604" cy="396" r="17"/><circle cx="512" cy="200" r="15"/>
+    <circle cx="512" cy="460" r="15"/><circle cx="355" cy="320" r="12"/><circle cx="672" cy="330" r="12"/>
+  </g>
+  <path d="M300 250 Q240 330 300 420" stroke="#fff" stroke-opacity=".25" stroke-width="10" fill="none" stroke-linecap="round" transform="translate(-40 0)"/>
+</svg></body></html>

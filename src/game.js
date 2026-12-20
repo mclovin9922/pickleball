@@ -95,6 +95,7 @@ export class Game {
     srv.startSwing(p0.x, 0.5, soft ? 0.5 : 1);
     this.state = 'rally';
     this.sound.paddle(soft ? 0.3 : 0.65);
+    if (who === 'human') this.fx.haptic('MEDIUM');
     this.hud.call('', '', '');
     if (who === 'human') this.planAI();
   }
@@ -175,6 +176,7 @@ export class Game {
     if (this.rally.shots > 4) this.sound.setTension(this.rally.shots / 16);
     this.hud.rally(this.rally.shots);
     if (who === 'human') {
+      this.fx.haptic(type === 'smash' ? 'HEAVY' : type === 'soft' ? 'LIGHT' : 'MEDIUM');
       this.hud.quality(q, type);
       this.planAI();
     } else {
@@ -449,6 +451,7 @@ export class Game {
       sub += ' · Side out';
     }
     this.hud.banner(title, sub, winner === 'human');
+    if (winner === 'human') this.fx.won();
     // game / match
     const s = this.score, need = this.settings.points;
     const gw = ['human', 'ai'].find((w) => s[w] >= need && s[w] - s[other(w)] >= 2);

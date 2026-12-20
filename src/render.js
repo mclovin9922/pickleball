@@ -36,7 +36,7 @@ export class Renderer {
     this.r.setSize(w, h, false);
     this.camera.aspect = w / h;
     // keep the whole court in frame on tall screens
-    this.camera.fov = w / h < 1 ? 62 : 48;
+    this.camera.fov = w / h < 1 ? 62 : w / h > 1.9 ? 41 : 48;
     this.camera.updateProjectionMatrix();
   }
 
@@ -46,7 +46,8 @@ export class Renderer {
     const sun = new THREE.DirectionalLight(0xfff3e0, 2.2);
     sun.position.set(-6, 16, 5);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    const coarse = matchMedia("(pointer: coarse)").matches;
+    sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
     const sc = sun.shadow.camera;
     sc.left = -12; sc.right = 12; sc.top = 14; sc.bottom = -14; sc.near = 1; sc.far = 40;
     sun.shadow.bias = -0.0005;
