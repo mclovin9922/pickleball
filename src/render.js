@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { COURT, BALL, clamp, lerp } from './constants.js';
 import { netHeight } from './physics.js';
+import { Ragdoll } from './ragdoll.js';
 
 const BALL_VIS = 1.7; // draw the ball a touch larger than life so it reads on screen
 
@@ -264,70 +265,8 @@ export class Renderer {
     this.markers.push({ m, life: 1.6 });
   }
 
-  /** Simple athletic figure; forward is +z in local space. */
-  makeRig(shirt, shorts, skin = 0xe0b48f) {
-    const root = new THREE.Group();
-    const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 });
-    const add = (parent, geo, m, x, y, z) => {
-      const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o;
-    };
-    const body = new THREE.Group(); root.add(body);
-    const legs = [];
-    for (const sx of [-1, 1]) {
-      const hip = new THREE.Group(); hip.position.set(sx * 0.11, 0.92, 0); body.add(hip);
-      add(hip, new THREE.CapsuleGeometry(0.075, 0.42, 4, 8), mat(shorts), 0, -0.25, 0);
-      add(hip, new THREE.CapsuleGeometry(0.06, 0.4, 4, 8), mat(skin), 0, -0.68, 0);
-      add(hip, new THREE.BoxGeometry(0.11, 0.07, 0.24), mat(0xf2f2f2), 0, -0.9, 0.04);
-      legs.push(hip);
-    }
-    const torso = new THREE.Group(); torso.position.y = 0.95; body.add(torso);
-    add(torso, new THREE.CapsuleGeometry(0.17, 0.38, 4, 10), mat(shirt), 0, 0.3, 0);
-    add(torso, new THREE.SphereGeometry(0.115, 16, 12), mat(skin), 0, 0.73, 0);
-    add(torso, new THREE.SphereGeometry(0.118, 16, 8, 0, Math.PI * 2, 0, 1.2), mat(shorts), 0, 0.76, 0);
-    // off arm
-    const off = new THREE.Group(); off.position.set(0.22, 0.5, 0); torso.add(off);
-    add(off, new THREE.CapsuleGeometry(0.05, 0.5, 4, 8), mat(skin), 0, -0.28, 0);
-    off.rotation.x = -0.6; off.rotation.z = 0.25;
-    // paddle arm: yaw -> pitch -> arm along local -x
-    const yaw = new THREE.Group(); yaw.position.set(-0.22, 0.5, 0); torso.add(yaw);
-    const pitch = new THREE.Group(); yaw.add(pitch);
-    const arm = add(pitch, new THREE.CapsuleGeometry(0.05, 0.5, 4, 8), mat(skin), -0.3, 0, 0);
-    arm.rotation.z = Math.PI / 2;
-    const paddle = new THREE.Group(); paddle.position.set(-0.6, 0, 0); pitch.add(paddle);
-    add(paddle, new THREE.BoxGeometry(0.12, 0.035, 0.035), mat(0x111111), -0.06, 0, 0);
-    add(paddle, new THREE.BoxGeometry(0.26, 0.2, 0.016), mat(shirt), -0.24, 0, 0);
-    root.userData = { legs, torso, yaw, pitch, body };
-    this.scene.add(root);
-    return root;
-  }
-
-  poseRig(rig, a, dt) {
-    const u = rig.userData;
-    rig.position.set(a.pos.x, 0, a.pos.z);
-    rig.rotation.y = a.heading;
-    const sp = Math.hypot(a.vel.x, a.vel.z);
-    a.runPhase += sp * dt * 3.2;
-    const swingL = Math.sin(a.runPhase) * Math.min(sp / 4, 1) * 0.8;
-    u.legs[0].rotation.x = swingL; u.legs[1].rotation.x = -swingL;
-    const crouch = a.ready ? 0.12 : 0.04;
-    u.body.position.y = -crouch + Math.abs(Math.sin(a.runPhase)) * Math.min(sp / 5, 1) * 0.05;
-    u.torso.rotation.x = crouch * 1.2 + Math.min(sp / 6, 1) * 0.15;
-    // arm
-    let yaw = 0.6, pitch = 0.9;
-    const s = a.swing;
-    if (s) {
-      const k = clamp(s.t / s.dur, 0, 1);
-      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      if (s.backhand) yaw = lerp(4.3, 1.9, e);
-      else yaw = lerp(-1.3, 1.5, e);
-      pitch = lerp(s.pitch, s.pitch - 0.2, e);
-      if (s.overhead) { pitch = lerp(-1.1, 0.9, e); yaw = lerp(0.3, 1.2, e); }
-      u.torso.rotation.y = (s.backhand ? 1 : -1) * lerp(0.5, -0.5, e);
-    } else {
-      u.torso.rotation.y = 0;
-    }
-    u.yaw.rotation.y = yaw;
-    u.pitch.rotation.z = pitch;
+  makeBody(colors) {
+    return new Ragdoll(this.scene, colors);
   }
 
   update(dt, t, game) {
@@ -359,8 +298,8 @@ export class Renderer {
     // camera: behind the near baseline, drifting with the player and ball
     const h = game.human.pos;
     const tx = h.x * 0.45 + b.p.x * 0.1;
-    this.camPos.lerp(new THREE.Vector3(tx, 4.9, Math.max(COURT.HL + 5.6, h.z + 4.8)), 1 - Math.exp(-dt * 3));
-    this.camLook.lerp(new THREE.Vector3(tx * 0.5, 0.2, -2.8 + Math.max(0, h.z - COURT.HL) * 0.3), 1 - Math.exp(-dt * 3));
+    this.camPos.lerp(new THREE.Vector3(tx * 0.8, 5.6, Math.max(COURT.HL + 6.2, h.z + 6)), 1 - Math.exp(-dt * 3));
+    this.camLook.lerp(new THREE.Vector3(tx * 0.5, 0.2, -1.6 + Math.max(0, h.z - COURT.HL) * 0.3), 1 - Math.exp(-dt * 3));
     this.camera.position.copy(this.camPos);
     if (this.shake > 0) {
       this.camera.position.x += (Math.random() - 0.5) * this.shake;

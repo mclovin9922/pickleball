@@ -14,10 +14,25 @@ export const BALL = {
   R: 0.037,          // 74 mm diameter
   G: 9.81,
   DRAG: 0.038,       // k in a = -k|v|v (holes make a pickleball very draggy)
-  MAGNUS: 0.11,      // vertical accel per (m/s) of speed at full spin
+  MAGNUS: 0.17,      // vertical accel per (m/s) of speed at full spin
   REST: 0.64,        // coefficient of restitution on hard court
   FRICTION: 0.8,     // fraction of horizontal speed kept on bounce
   LINE_TOL: 0.025,   // ball touching a line is in
+};
+
+// The paddle is a physical object driven toward the player's control target.
+export const PADDLE = {
+  FACE_R: 0.17,      // forgiving face radius for contact (real face ~0.1 x 0.13)
+  REST: 0.82,        // restitution at the sweet spot
+  MU: 0.28,          // tangential grip on the ball (makes spin)
+  MAX_SPEED: 12,     // fastest paddle head speed relative to the body
+  K: 520,            // spring pulling the paddle to its target (arm strength)
+  ZETA: 0.62,        // <1 gives a slightly wobbly, weighty arm
+  LAT: 0.95,         // lateral reach from body centre
+  MIN_Y: 0.12,
+  MAX_Y: 2.3,
+  COOL: 0.18,        // can't touch the ball twice in this window
+  SERVE_MAX_Y: 0.95, // serve contact must be below the waist
 };
 
 export const PLAYER = {

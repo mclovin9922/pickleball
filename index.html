@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Kitchen Line: Pro Pickleball</title>
-<meta name="claude:search" content="A 3D singles pickleball game for phones, tablets and computers, played under stadium lights against a computer opponent. Move with a thumb joystick, then press and drag the drive, dink or lob buttons to aim, with the official rules enforced: two-bounce rule, kitchen faults, diagonal serves and side-out scoring. Looks like a night-time TV broadcast with a scoreboard and a reactive crowd. A paddle sports or tennis-style mobile game.">
+<meta name="claude:search" content="A 3D singles pickleball game for phones, tablets and computers, played under stadium lights against a computer opponent. You hold the paddle directly with the mouse or a thumb pad, so swing speed, face angle and sweet-spot contact decide every shot, while wobbly physics-driven bodies lean, lunge and stagger. Play the computer or ranked online matches with the official rules enforced: two-bounce rule, kitchen faults, diagonal serves and side-out scoring. Looks like a night-time TV broadcast with a scoreboard and a reactive crowd. A paddle sports or tennis-style mobile game.">
 <meta name="theme-color" content="#0b1424">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -57,7 +57,8 @@ button{font:inherit;color:inherit}
 .flag.on{display:inline-block}
 .flag.bnc{background:var(--ball);color:#111}
 .stam{position:absolute;left:calc(var(--sl) + var(--pad));bottom:calc(var(--sb) + var(--pad));width:180px}
-body.touch .stam{left:50%;width:150px;margin-left:-75px}
+body.touch .stam{left:50%;width:140px;margin-left:-70px}
+@media (max-height:500px){body.touch .stam{width:120px;margin-left:-60px}body.touch .stam .lbl{font-size:11px}}
 .stam .bar{height:7px;background:rgba(255,255,255,.15);border-radius:4px;overflow:hidden}
 .stam .bar i{display:block;height:100%;width:100%;background:var(--you)}
 .lbl,.tip{font-size:13px;color:#9fb0c8}
@@ -75,13 +76,12 @@ body.touch .desk-only{display:none!important}
 .stick i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 10px rgba(0,0,0,.4)}
 .stick.sprint{border-color:var(--orange)}
 .stick.sprint i{background:var(--orange)}
-.shots{position:fixed;right:calc(var(--sr) + 18px);bottom:calc(var(--sb) + 18px);width:230px;height:200px;pointer-events:none}
-.sb{position:absolute;pointer-events:auto;border-radius:50%;border:3px solid rgba(255,255,255,.3);display:grid;place-items:center;font:800 18px/1 var(--cond);color:#111;box-shadow:0 6px 18px rgba(0,0,0,.45);touch-action:none}
-.sb.on{transform:scale(.93);border-color:#fff}
-#tDrive{right:0;bottom:0;width:104px;height:104px;background:var(--orange);font-size:22px}
-#tSoft{right:116px;bottom:0;width:84px;height:84px;background:var(--you)}
-#tLob{right:22px;bottom:118px;width:68px;height:68px;background:#cfd9e8;font-size:16px}
-.aimtip{position:fixed;right:calc(var(--sr) + 18px);bottom:calc(var(--sb) + 226px);font-size:12px;color:#cfd9e8;text-align:right;pointer-events:none;opacity:.8}
+.padz{position:fixed;right:0;top:22%;bottom:0;width:50%;pointer-events:auto}
+.padbox{position:fixed;right:calc(var(--sr) + 18px);bottom:calc(var(--sb) + 18px);width:min(38vw,300px,calc(56vh * 1.25));aspect-ratio:1.25;border:2px solid rgba(255,255,255,.22);border-radius:18px;background:rgba(8,14,26,.22);pointer-events:none}
+.padbox::before{content:'';position:absolute;left:8%;right:8%;top:58%;border-top:2px dashed rgba(223,255,46,.4)}
+.padbox i{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 4px rgba(255,122,26,.3)}
+.padbox span{position:absolute;left:10px;top:8px;font-size:12px;color:#cfd9e8}
+
 
 /* menus */
 .panel{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,rgba(43,92,156,.55),rgba(11,20,36,.96) 70%);pointer-events:auto;
@@ -104,6 +104,9 @@ body.touch .desk-only{display:none!important}
 .stats div{background:rgba(255,255,255,.06);border-radius:8px;padding:10px 12px}
 .stats b{display:block;font:800 32px var(--cond);color:var(--ball)}
 .stats span{font-size:13px;color:#9fb0c8}
+.field{display:block;width:100%;font:16px Inter,sans-serif;color:var(--ink);background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.2);border-radius:8px;padding:10px 12px;margin:4px 0 10px;min-height:44px;user-select:text;-webkit-user-select:text}
+.field:focus-visible{outline:3px solid var(--ball);outline-offset:1px}
+#board{font-size:14px;color:#c8d3e3}#board ol{margin:0 0 12px;padding-left:22px}
 .chk{display:flex;align-items:center;gap:10px;font-size:14px;color:#c8d3e3;cursor:pointer;min-height:44px}
 .chk input{width:22px;height:22px;accent-color:var(--orange)}
 .btns{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -122,8 +125,6 @@ body.touch .desk-only{display:none!important}
   .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .opt{padding:7px 11px;font-size:14px}
   .stam{width:140px}
-  .shots{transform:scale(.88);transform-origin:bottom right}
-  .aimtip{bottom:calc(var(--sb) + 200px)}
   .flags{top:calc(var(--st) + 54px + var(--pad))}
 }
 @media (prefers-reduced-motion:reduce){.rotate svg{animation:none}.banner{transition:none}}
@@ -145,25 +146,21 @@ body.touch .desk-only{display:none!important}
   <div class="call"><div class="sc" id="callSc"></div><div class="who" id="callWho"></div><div class="hint" id="callHint"></div><div class="alert" id="callAl"></div></div>
   <div class="banner" id="banner"><div class="t" id="bT"></div><div class="s" id="bS"></div></div>
   <div class="q" id="q"></div>
-  <div class="stam"><div class="lbl"><span class="desk-only">Stamina (Shift to sprint)</span><span class="touch-only">Stamina</span></div><div class="bar"><i id="stam"></i></div></div>
-  <div class="tip desk-only">Mouse aims · Click drive · Right-click soft · Space lob · Esc pause</div>
+  <div class="stam"><div class="lbl">Swing power</div><div class="bar" style="margin-bottom:6px"><i id="wind" style="width:0"></i></div><div class="lbl"><span class="desk-only">Stamina (Shift to sprint)</span><span class="touch-only">Stamina</span></div><div class="bar"><i id="stam"></i></div></div>
+  <div class="tip desk-only">Mouse places the paddle · Hold left to wind, release to swing · Hold right to open the face · Esc pause</div>
 </div>
 
 <div class="touch-only" id="touchUI">
   <div id="stickZone"></div>
   <div class="stick" id="stick"><i></i></div>
-  <div class="aimtip">Drag a shot to aim</div>
-  <div class="shots">
-    <div class="sb" id="tLob" data-shot="lob">LOB</div>
-    <div class="sb" id="tSoft" data-shot="soft">DINK</div>
-    <div class="sb" id="tDrive" data-shot="drive">DRIVE</div>
-  </div>
+  <div class="padz" id="padZone"></div>
+  <div class="padbox" id="padBox"><span>Paddle: hold to wind, release to swing</span><i id="padDot"></i></div>
 </div>
 
 <div class="panel" id="menu">
   <div class="card">
     <h1>Kitchen Line <b>Pro Pickleball</b></h1>
-    <p>Singles under the lights. Real court, real ball flight, real rules: serve diagonally past the kitchen, let the return and third shot bounce, and never volley with a foot in the kitchen.</p>
+    <p>You hold the paddle. Every shot is your swing: its speed, the angle of the face and where on the face you meet the ball. Real court, real ball flight, real rules.</p>
     <div class="cols">
       <div>
         <div class="row" id="diffRow"><span class="lbl">Opponent</span></div>
@@ -171,33 +168,49 @@ body.touch .desk-only{display:none!important}
       </div>
       <div>
         <div class="row" id="gmsRow"><span class="lbl">Match</span></div>
-        <label class="chk"><input type="checkbox" id="assist" checked> Show where the opponent's shot will bounce</label>
+        <label class="chk"><input type="checkbox" id="assist" checked> Show where the CPU's shot will bounce</label>
         <label class="chk touch-only"><input type="checkbox" id="haptics" checked> Vibration</label>
       </div>
     </div>
-    <div class="btns"><button class="go" id="go">Step on court</button><button class="opt" id="howBtn">How to play</button></div>
+    <div class="btns"><button class="go" id="go">Play the CPU</button><button class="go" id="onlineBtn" style="background:var(--you)">Play online</button><button class="opt" id="howBtn">How to play</button></div>
   </div>
 </div>
 
 <div class="panel" id="how" hidden>
   <div class="card">
     <h1>How to play</h1>
-    <div class="touch-only">
-      <p><b>Move:</b> put your left thumb anywhere on the left side and slide. Push to the edge to sprint, which uses stamina.</p>
-      <p><b>Hit:</b> press a shot button as the ball comes to you. The shot fires when the ball reaches your paddle. <b>Drive</b> is a hard flat ball, and a smash on high balls. <b>Dink</b> is a soft drop into the kitchen. <b>Lob</b> goes over a player at the net.</p>
-      <p><b>Aim:</b> keep your thumb on the button and drag. Left and right move the target across the court. Drag up to hit deeper and down to hit shorter. If you don't drag, you hit away from your opponent.</p>
+    <p><b>You hold the paddle.</b> <span class="desk-only">The mouse places it: left and right across your body, up and down for height.</span><span class="touch-only">Your right thumb on the pad places it: left and right across your body, up and down for height.</span> Get it in the ball's path.</p>
+    <p><b>Wind and release.</b> <span class="desk-only">Hold the left button</span><span class="touch-only">Keep your thumb down</span> to draw the paddle back, then let go to swing through. A short wind-up makes a soft dink or drop, a medium one a solid drive, and a full one a rip that's easy to put long or in the net. Release just before the ball arrives. If you don't swing, the paddle just blocks the ball, which is a good reset.</p>
+    <p><b>Aim with your body.</b> Meet the ball out to your side and it goes cross-court. Meet it close in and it goes down the line. Sweeping the paddle across bends it further. Hit the sweet spot, because edge hits die and fly off line. Your grip sets the face to just clear the net<span class="desk-only">. Hold the right button to open it for lobs and floaty drops</span>.</p>
+    <p><b>Move</b> with <span class="desk-only">WASD and hold Shift to sprint</span><span class="touch-only">your left thumb, and push to the edge to sprint</span>. Bodies have weight, so stopping late and lunging cost you.</p>
+    <p><b>Serve:</b> <span class="desk-only">press</span><span class="touch-only">touch the pad</span> to drop the ball and wind up, then release to swing up through it below your waist. <b>Rules:</b> serve diagonally past the kitchen. The return and third shot must bounce. No volleys from the kitchen. Only the server scores.</p>
+    <div class="desk-only keys" style="margin:0 0 14px">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</div><div><kbd>Shift</kbd> sprint</div>
+      <div>Mouse: place paddle</div><div><kbd>Hold left</kbd> wind · release swing</div><div><kbd>Right button</kbd> open face</div><div><kbd>Esc</kbd> pause · <kbd>M</kbd> mute</div>
     </div>
-    <div class="desk-only">
-      <div class="keys" style="margin:0 0 14px">
-        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</div><div><kbd>Shift</kbd> sprint</div>
-        <div>Mouse aims the orange ring</div><div><kbd>Click</kbd> / <kbd>J</kbd> drive or smash</div>
-        <div><kbd>Right-click</kbd> / <kbd>K</kbd> dink or drop</div><div><kbd>Space</kbd> / <kbd>L</kbd> lob</div>
-        <div><kbd>Esc</kbd> pause · <kbd>M</kbd> mute</div>
+    <button class="go" id="howClose">Got it</button>
+  </div>
+</div>
+
+<div class="panel" id="online" hidden>
+  <div class="card">
+    <h1>Online</h1>
+    <p>Ranked one-game matches to 11 against real players. Wins and losses move your rating.</p>
+    <div class="cols">
+      <div>
+        <label class="lbl" for="nameIn">Player name</label>
+        <input id="nameIn" class="field" maxlength="16" autocomplete="nickname" placeholder="Your name">
+        <label class="lbl" for="srvIn">Match server</label>
+        <input id="srvIn" class="field" autocomplete="off" placeholder="wss://your-server.example">
+      </div>
+      <div>
+        <div class="btns" style="margin-top:20px"><button class="go" id="quickBtn">Quick match</button><button class="opt" id="createBtn">Create room</button></div>
+        <div class="btns" style="margin-top:10px"><input id="codeIn" class="field" maxlength="4" placeholder="Code" style="width:110px;text-transform:uppercase"><button class="opt" id="joinBtn">Join room</button></div>
       </div>
     </div>
-    <p><b>Clean contact wins points.</b> Be set and still, meet the ball about an arm's length to your side at waist height, and save your legs. Hitting on the run, hitting low balls and returning hard drives all make your shot less accurate.</p>
-    <p><b>Rules:</b> serve diagonally past the kitchen. The return and the third shot must bounce. You can't volley while standing in the kitchen. Only the server scores. Win by 2.</p>
-    <button class="go" id="howClose">Got it</button>
+    <p id="netStatus" aria-live="polite" style="min-height:1.5em;color:var(--ball)"></p>
+    <div id="board"></div>
+    <div class="btns"><button class="opt" id="onlineBack">Back</button><button class="opt" id="boardBtn">Leaderboard</button></div>
   </div>
 </div>
 

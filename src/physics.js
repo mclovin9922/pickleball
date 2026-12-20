@@ -1,4 +1,4 @@
-import { COURT, BALL, clamp } from './constants.js';
+import { COURT, BALL, PADDLE, clamp } from './constants.js';
 
 export const netHeight = (x) => {
   const t = clamp(Math.abs(x) / COURT.POST_X, 0, 1);
@@ -42,7 +42,7 @@ export function stepBall(b, dt, useNet = true) {
     const cy = p.y - v.y * dt * (1 - f);
     if (Math.abs(cx) < COURT.POST_X && cy - BALL.R < netHeight(cx)) {
       // tape: a ball skimming the top may trickle over, otherwise it dies
-      const over = cy - BALL.R > netHeight(cx) - 0.03 && Math.random() < 0.35;
+      const over = cy - BALL.R > netHeight(cx) - 0.015; // deterministic for netplay
       if (over) {
         v.z *= 0.35; v.x *= 0.5; v.y = Math.abs(v.y) * 0.3 + 0.6;
         ev = 'cord';
@@ -154,4 +154,98 @@ export function inServiceBox(x, z, serverX) {
   if (Math.abs(z) <= COURT.NVZ + BALL.LINE_TOL) return false;
   const want = -Math.sign(serverX || 1);
   return x * want >= -BALL.LINE_TOL;
+}
+
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+
+/**
+ * Swept ball-vs-paddle-face test between two physics steps. On contact the
+ * ball is reflected off the moving face: restitution falls off away from the
+ * sweet spot, friction on the face turns brushing into spin, and off-centre
+ * hits twist the face. Returns null or { off, speed }.
+ */
+export function paddleContact(ball, ballPrev, pad, padPrev) {
+  const n = pad.n;
+  const R = BALL.R;
+  const dp = { x: ballPrev.x - padPrev.x, y: ballPrev.y - padPrev.y, z: ballPrev.z - padPrev.z };
+  const dn = { x: ball.p.x - pad.p.x, y: ball.p.y - pad.p.y, z: ball.p.z - pad.p.z };
+  const a = dot(dp, n), b = dot(dn, n);
+  if (!(a >= R - 0.004 && b < R)) return null;
+  const f = (a - R) / Math.max(1e-6, a - b);
+  const d = { x: dp.x + (dn.x - dp.x) * f, y: dp.y + (dn.y - dp.y) * f, z: dp.z + (dn.z - dp.z) * f };
+  const along = dot(d, n);
+  const lat = { x: d.x - along * n.x, y: d.y - along * n.y, z: d.z - along * n.z };
+  const ld = Math.hypot(lat.x, lat.y, lat.z);
+  if (ld > PADDLE.FACE_R) return null;
+  const vr = { x: ball.v.x - pad.v.x, y: ball.v.y - pad.v.y, z: ball.v.z - pad.v.z };
+  if (dot(vr, n) >= 0) return null;
+  const off = ld / PADDLE.FACE_R;
+  const n0 = pad.instinct ? pad.instinct(ball, pad, ballPrev) : n;
+  // off-centre: the face twists, deflecting the ball toward the offset edge
+  let m = n0;
+  if (ld > 1e-4) {
+    const tw = 0.16 * off * off;
+    m = { x: n0.x + (lat.x / ld) * tw, y: n0.y + (lat.y / ld) * tw, z: n0.z + (lat.z / ld) * tw };
+    const ml = Math.hypot(m.x, m.y, m.z); m = { x: m.x / ml, y: m.y / ml, z: m.z / ml };
+  }
+  const e = PADDLE.REST - 0.38 * off * off;
+  const vn = dot(vr, m);
+  const vt = { x: vr.x - vn * m.x, y: vr.y - vn * m.y, z: vr.z - vn * m.z };
+  const k = 1 - PADDLE.MU;
+  ball.v.x = pad.v.x + vt.x * k - e * vn * m.x;
+  ball.v.y = pad.v.y + vt.y * k - e * vn * m.y;
+  ball.v.z = pad.v.z + vt.z * k - e * vn * m.z;
+  // paddle brushing up the back of the ball (ball sliding down the face) = topspin
+  ball.spin = clamp(-vt.y * 0.16 - ball.spin * 0.3, -1, 1);
+  ball.p.x = pad.p.x + lat.x + n.x * (R + 0.004);
+  ball.p.y = pad.p.y + lat.y + n.y * (R + 0.004);
+  ball.p.z = pad.p.z + lat.z + n.z * (R + 0.004);
+  ball.inNet = false;
+  return { off, speed: Math.hypot(ball.v.x, ball.v.y, ball.v.z) };
+}
+
+/**
+ * Inverse of paddleContact (centre hit): the face normal and paddle speed
+ * that turn incoming velocity vin into outgoing vout. Used by the CPU.
+ */
+export function solveContact(vin, vout) {
+  const D = { x: vout.x - vin.x, y: vout.y - vin.y, z: vout.z - vin.z };
+  let n = norm(D);
+  const mu = PADDLE.MU, e = PADDLE.REST;
+  for (let i = 0; i < 5; i++) {
+    const vn = dot(vin, n);
+    const vt = { x: vin.x - vn * n.x, y: vin.y - vn * n.y, z: vin.z - vn * n.z };
+    n = norm({ x: D.x + mu * vt.x, y: D.y + mu * vt.y, z: D.z + mu * vt.z });
+  }
+  // normal component: dot(D,n) = (1+e)(s - dot(vin,n))
+  const s = dot(D, n) / (1 + e) + dot(vin, n);
+  return { n, s };
+}
+
+function norm(v) {
+  const l = Math.hypot(v.x, v.y, v.z) || 1;
+  return { x: v.x / l, y: v.y / l, z: v.z / l };
+}
+
+/** Outgoing ball velocity for a centre hit with face normal n (no side effects). */
+export function reflect(v, pv, n) {
+  const vr = { x: v.x - pv.x, y: v.y - pv.y, z: v.z - pv.z };
+  const vn = dot(vr, n);
+  if (vn >= 0) return null;
+  const k = 1 - PADDLE.MU, e = PADDLE.REST;
+  const vt = { x: vr.x - vn * n.x, y: vr.y - vn * n.y, z: vr.z - vn * n.z };
+  return { x: pv.x + vt.x * k - e * vn * n.x, y: pv.y + vt.y * k - e * vn * n.y, z: pv.z + vt.z * k - e * vn * n.z, spin: clamp(-vt.y * 0.16, -1, 1) };
+}
+
+/** Height by which a ball launched with velocity v from p clears the net (-1 if it never gets there). */
+export function netClearance(p, v, spin) {
+  const s = { p: { ...p }, v: { x: v.x, y: v.y, z: v.z }, spin, inNet: false };
+  const dt = 1 / 120;
+  for (let t = 0; t < 2.5; t += dt) {
+    const pz = s.p.z;
+    stepBall(s, dt, false);
+    if (Math.sign(pz) !== Math.sign(s.p.z)) return s.p.y - BALL.R - netHeight(s.p.x);
+    if (s.p.y <= BALL.R + 1e-3 || Math.abs(s.p.z) < 1e-3) return -1;
+  }
+  return -1;
 }

@@ -2,13 +2,14 @@ import { COURT, DIFFICULTY, clamp } from './constants.js';
 import { Renderer } from './render.js';
 import { Sound } from './audio.js';
 import { Game } from './game.js';
+import { Net } from './net.js';
+import { READY } from './athlete.js';
 import { haptic, hapticWin, setHaptics, initNative, isNative } from './native.js';
 
 const $ = (id) => document.getElementById(id);
 const view = new Renderer($('c'));
 const sound = new Sound();
 
-// Touch devices get the thumb controls; a mouse or keyboard switches back.
 let touchMode = isNative || matchMedia('(pointer: coarse)').matches;
 const setTouch = (on) => { touchMode = on; document.body.classList.toggle('touch', on); };
 setTouch(touchMode);
@@ -17,38 +18,38 @@ setTouch(touchMode);
 let bannerTimer = 0, qTimer = 0, toastTimer = 0;
 const hud = {
   update(g) {
-    $('pH').textContent = g.score.human; $('pA').textContent = g.score.ai;
-    $('gH').textContent = g.games.human; $('gA').textContent = g.games.ai;
-    $('srvH').classList.toggle('on', g.server === 'human');
-    $('srvA').classList.toggle('on', g.server === 'ai');
-    $('cpuName').textContent = g.D.name;
+    $('pH').textContent = g.ref.score[0]; $('pA').textContent = g.ref.score[1];
+    $('gH').textContent = g.ref.games[0]; $('gA').textContent = g.ref.games[1];
+    $('srvH').classList.toggle('on', g.ref.server === 0);
+    $('srvA').classList.toggle('on', g.ref.server === 1);
+    $('cpuName').textContent = g.names[1];
   },
   call(sc, who, alert) {
     $('callSc').textContent = sc; $('callWho').textContent = who; $('callAl').textContent = alert;
     $('callHint').textContent = who === 'Your serve'
-      ? (touchMode ? 'Tap Drive for pace or Dink for a safe serve. Drag to aim.' : 'Click to drive it or right-click for a safe serve')
+      ? (touchMode ? 'Press the paddle pad to drop the ball and wind up, release to swing' : 'Press to drop the ball and wind up, release to swing. Contact below the waist.')
       : '';
   },
   speed(mps) { $('spd').textContent = Math.round(mps * 2.237); },
   rally(n) { $('ral').textContent = n; },
-  quality(q, type) {
-    const [txt, col] = q > 0.85 ? ['PERFECT', 'var(--ball)'] : q > 0.62 ? ['GOOD', '#7fe0d6'] : q > 0.38 ? ['OK', '#cfd9e8'] : ['STRETCHED', '#ff8a8a'];
-    const el = $('q'); el.textContent = `${txt} ${type === 'soft' ? 'touch' : type}`; el.style.color = col;
+  quality(off, sp) {
+    const [txt, col] = off < 0.3 ? ['SWEET SPOT', 'var(--ball)'] : off < 0.62 ? ['CLEAN', '#7fe0d6'] : off < 0.88 ? ['OFF-CENTRE', '#cfd9e8'] : ['EDGE!', '#ff8a8a'];
+    const el = $('q'); el.textContent = `${txt} · ${Math.round(sp * 2.237)} mph`; el.style.color = col;
     el.classList.add('on'); qTimer = 0.9;
   },
   banner(t, s, good) {
     $('bT').textContent = t; $('bS').textContent = s;
-    $('banner').className = `banner on ${good ? 'good' : 'bad'}`; bannerTimer = 1.9;
+    $('banner').className = `banner on ${good ? 'good' : 'bad'}`; bannerTimer = 2;
   },
-  toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); toastTimer = 3.2; },
-  over(won, g) {
+  toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); toastTimer = 3.4; },
+  over(won, g, extra = '') {
     $('oT').textContent = won ? 'Match won' : 'Match lost';
-    $('oS').textContent = `${won ? 'You beat' : 'You fell to'} the ${g.D.name} opponent, ${g.games.human}–${g.games.ai} in games.`;
+    $('oS').textContent = `${won ? 'You beat' : 'You fell to'} ${g.names[1]}, ${g.ref.games[0]}–${g.ref.games[1]} in games. ${extra}`;
     const st = [
-      [g.stats.longest, 'longest rally'],
-      [g.stats.winners, 'your winners & aces'],
-      [g.stats.errors, 'your errors'],
-      [Math.round(g.stats.topSpeed * 2.237), 'fastest ball, mph'],
+      [g.ref.stats.longest, 'longest rally'],
+      [g.ref.stats.winners[0], 'your winners & aces'],
+      [g.ref.stats.errors[0], 'your errors'],
+      [Math.round(g.topSpeed * 2.237), 'fastest ball, mph'],
     ];
     $('oStats').innerHTML = st.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
     $('over').hidden = false;
@@ -56,22 +57,27 @@ const hud = {
   },
 };
 
+const bodies = [
+  view.makeBody({ shirt: 0x2ec4b6, shorts: 0x1d2433, skin: 0xe0b48f, paddle: 0x2ec4b6 }),
+  view.makeBody({ shirt: 0xe5484d, shorts: 0x22252b, skin: 0xb98463, paddle: 0xe5484d }),
+];
+bodies[0].setFacing(1); bodies[1].setFacing(-1);
+
 const fx = {
   shake: (a) => { view.shake = Math.max(view.shake, a); },
   mark: (x, z, c) => view.mark(x, z, c),
   cheer: (l) => { view.excite = Math.max(view.excite, l); },
+  recoil: (i, sp) => bodies[i].recoil(game.players[i], sp),
   haptic,
   won: () => haptic('LIGHT'),
 };
 
 const game = new Game(hud, sound, fx);
-game.D = DIFFICULTY.club;
-const rigH = view.makeRig(0x2ec4b6, 0x1d2433);
-const rigA = view.makeRig(0xe5484d, 0x22252b, 0xb98463);
 
 // ---------- menus ----------
-const choice = { diff: 'club', points: 11, games: 3, assist: true, haptics: true };
+const choice = { diff: 'club', points: 11, games: 3, assist: true, haptics: true, name: '', server: '' };
 try { Object.assign(choice, JSON.parse(localStorage.getItem('pb-settings') || '{}')); } catch {}
+const save = () => { try { localStorage.setItem('pb-settings', JSON.stringify(choice)); } catch {} };
 const opts = (row, key, list) => {
   const el = $(row);
   list.forEach(([val, label]) => {
@@ -90,57 +96,117 @@ opts('ptsRow', 'points', [[11, '11'], [15, '15'], [21, '21']]);
 opts('gmsRow', 'games', [[1, 'Single game'], [3, 'Best of 3']]);
 $('assist').checked = choice.assist !== false;
 $('haptics').checked = choice.haptics !== false;
+$('nameIn').value = choice.name || '';
+const defaultServer = () => {
+  if (location.protocol.startsWith('http') && /localhost|127\.0\.0\.1|^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)) return `ws://${location.hostname}:8787`;
+  return '';
+};
+$('srvIn').value = choice.server || defaultServer();
 
-function begin() {
+const panels = ['menu', 'over', 'pause', 'how', 'online'];
+const show = (id) => panels.forEach((p) => { $(p).hidden = p !== id; });
+
+function beginCpu() {
   sound.init();
   choice.assist = $('assist').checked;
   choice.haptics = $('haptics').checked;
   setHaptics(choice.haptics);
-  try { localStorage.setItem('pb-settings', JSON.stringify(choice)); } catch {}
-  for (const id of ['menu', 'over', 'pause', 'how']) $(id).hidden = true;
-  game.start({ ...choice });
+  save();
+  leaveOnline();
+  show(null);
+  game.startCpu({ ...choice });
 }
-const toMenu = () => {
-  for (const id of ['over', 'pause', 'how']) $(id).hidden = true;
-  $('menu').hidden = false; game.state = 'menu';
-};
-$('go').onclick = begin;
-$('again').onclick = begin;
+const toMenu = () => { leaveOnline(); show('menu'); game.state = 'menu'; };
+$('go').onclick = beginCpu;
+$('again').onclick = () => (game.mode === 'online' ? show('online') : beginCpu());
 $('menuBtn').onclick = toMenu;
 $('quit').onclick = toMenu;
 $('howBtn').onclick = () => { $('how').hidden = false; };
 $('howClose').onclick = () => { $('how').hidden = true; };
 const setPaused = (p) => {
-  if (p && !['serve', 'rally', 'point'].includes(game.state)) return;
-  if (p) { game.prevState = game.state; game.state = 'paused'; stick.active = null; releaseShots(); }
+  if (game.mode === 'online') { if (!p) $('pause').hidden = true; else if (['serve', 'live', 'point', 'wait'].includes(game.state)) $('pause').hidden = false; return; }
+  if (p && !['serve', 'live', 'point'].includes(game.state)) return;
+  if (p) { game.prevState = game.state; game.state = 'paused'; stick.active = null; }
   else if (game.state === 'paused') game.state = game.prevState;
   $('pause').hidden = !p;
 };
 $('resume').onclick = () => setPaused(false);
-$('pauseBtn').onclick = () => setPaused(game.state !== 'paused');
+$('pauseBtn').onclick = () => setPaused($('pause').hidden);
 const syncMute = () => $('muteBtn').classList.toggle('off', sound.muted);
 $('muteBtn').onclick = () => { sound.init(); sound.setMuted(!sound.muted); syncMute(); };
 initNative({
   onPause: () => setPaused(true),
-  onBack: () => { if (game.state === 'paused') setPaused(false); else if ($('menu').hidden) setPaused(true); },
+  onBack: () => { if (!$('pause').hidden) setPaused(false); else if ($('menu').hidden) setPaused(true); },
 });
-
 const portrait = matchMedia('(orientation: portrait) and (max-width: 820px)');
 portrait.addEventListener?.('change', () => { if (portrait.matches) setPaused(true); });
 
-// ---------- keyboard & mouse ----------
+// ---------- online ----------
+let net = null;
+const status = (t) => { $('netStatus').textContent = t; };
+function leaveOnline() { if (net) { const n = net; net = null; n.close(); } }
+async function ensureNet() {
+  const name = $('nameIn').value.trim().slice(0, 16);
+  const url = $('srvIn').value.trim();
+  if (!name) { status('Pick a player name first.'); $('nameIn').focus(); return null; }
+  if (!/^wss?:\/\//.test(url)) { status('Enter the match server address (starts with ws:// or wss://).'); $('srvIn').focus(); return null; }
+  choice.name = name; choice.server = url; save();
+  if (net) return net;
+  status('Connecting…');
+  const n = new Net({
+    status,
+    top: (list) => {
+      $('board').innerHTML = list.length
+        ? '<ol>' + list.map((r) => `<li>${esc(r.name)}: ${r.rating} (${r.wins}–${r.losses})</li>`).join('') + '</ol>'
+        : '<p>No ranked matches yet.</p>';
+    },
+    start: (info) => { sound.init(); show(null); game.startOnline(n, info); },
+    serve: (s) => { game.ref.score = s.score; game.ref.games = s.games; game.setupServe(s); },
+    drop: (b) => game.remoteDrop(b),
+    hit: (b, el) => game.remoteHit(b, el),
+    ball: (b, el) => game.remoteHit(b, el),
+    point: (r) => game.endPoint(r),
+    end: (e) => {
+      game.state = 'over';
+      const why = e.reason === 'forfeit' ? (e.won ? 'Your opponent left.' : 'You left the match.') : '';
+      hud.over(e.won, game, `${why} Rating ${e.rating} (${e.delta >= 0 ? '+' : ''}${e.delta}).`);
+    },
+    closed: () => {
+      if (net !== n) return;
+      net = null;
+      if (game.mode === 'online' && game.state !== 'over') { game.state = 'menu'; show('online'); }
+      status('Disconnected from the match server.');
+    },
+  });
+  try { await n.connect(url, name); } catch (e) { status(e.message); return null; }
+  net = n;
+  return n;
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+$('onlineBtn').onclick = () => { sound.init(); show('online'); status(''); };
+$('onlineBack').onclick = () => { leaveOnline(); show('menu'); };
+$('quickBtn').onclick = async () => { const n = await ensureNet(); n?.quick(); };
+$('createBtn').onclick = async () => { const n = await ensureNet(); n?.create(); };
+$('joinBtn').onclick = async () => {
+  const c = $('codeIn').value.trim();
+  if (c.length !== 4) { status('Room codes are 4 characters.'); return; }
+  const n = await ensureNet(); n?.join(c);
+};
+$('boardBtn').onclick = async () => { const n = await ensureNet(); n?.leaderboard(); };
+
+// ---------- input: keyboard & mouse ----------
 const keys = new Set();
+const ctl = { px: READY.px, py: READY.py, open: 0, hold: false };
+const typing = () => document.activeElement?.tagName === 'INPUT';
 addEventListener('keydown', (e) => {
-  if (e.repeat) return;
+  if (typing() || e.repeat) return;
   const k = e.key.toLowerCase();
   keys.add(k);
-  if (touchMode && !isNative && /^[wasdjkl ]$|^arrow/.test(k)) setTouch(false);
-  if (k === 'escape') { setPaused(game.state !== 'paused'); return; }
+  if (touchMode && !isNative && /^[wasd]$|^arrow/.test(k)) setTouch(false);
+  if (k === 'escape') { setPaused($('pause').hidden); return; }
   if (k === 'm') { sound.setMuted(!sound.muted); syncMute(); }
-  if (game.state === 'paused') return;
-  if (k === 'j') game.input('drive');
-  if (k === 'k') game.input('soft');
-  if (k === 'l' || k === ' ') { game.input('lob'); e.preventDefault(); }
+  if (k === ' ') { game.drop(0); e.preventDefault(); }
+  if (k === 'shift') e.preventDefault();
   if (k.startsWith('arrow')) e.preventDefault();
 });
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
@@ -148,19 +214,25 @@ addEventListener('blur', () => keys.clear());
 addEventListener('contextmenu', (e) => e.preventDefault());
 const canvas = $('c');
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'mouse' || game.state === 'paused') return;
+  if (e.pointerType !== 'mouse') return;
   if (touchMode && !isNative) setTouch(false);
-  game.input(e.button === 2 ? 'soft' : e.button === 1 ? 'lob' : 'drive');
+  if (e.button === 2) ctl.open = 1;
+  else if (e.button === 0) { game.drop(0); ctl.hold = true; }
 });
-let mouse = null;
+addEventListener('pointerup', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  if (e.button === 2) ctl.open = 0;
+  if (e.button === 0) ctl.hold = false;
+});
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
-  mouse = { x: (e.clientX / innerWidth) * 2 - 1, y: -(e.clientY / innerHeight) * 2 + 1 };
+  ctl.px = clamp((e.clientX / innerWidth - 0.5) * 2.6, -1, 1);
+  ctl.py = clamp((0.58 - e.clientY / innerHeight) * 2.8, -1, 1);
 });
 document.addEventListener('touchstart', () => { if (!touchMode) setTouch(true); sound.init(); }, { passive: true });
 
-// ---------- touch: floating thumbstick ----------
-const stick = { active: null, ox: 0, oy: 0, x: 0, y: 0 };
+// ---------- touch: thumbstick (left) and paddle pad (right) ----------
+const stick = { active: null, ox: 0, oy: 0, x: 0, y: 0, sprint: false };
 const stickEl = $('stick'), knob = stickEl.querySelector('i');
 const STICK_R = 52;
 const placeStick = (x, y) => { stickEl.style.left = `${x}px`; stickEl.style.top = `${y}px`; };
@@ -177,11 +249,11 @@ zone.addEventListener('pointermove', (e) => {
   if (e.pointerId !== stick.active) return;
   let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy;
   const d = Math.hypot(dx, dy);
+  stick.sprint = d > STICK_R * 1.15;
   if (d > STICK_R) { dx *= STICK_R / d; dy *= STICK_R / d; }
   stick.x = dx / STICK_R; stick.y = dy / STICK_R;
   knob.style.transform = `translate(${dx}px,${dy}px)`;
-  stickEl.classList.toggle('sprint', d > STICK_R * 1.15);
-  stick.sprint = d > STICK_R * 1.15;
+  stickEl.classList.toggle('sprint', stick.sprint);
 });
 const stickUp = (e) => {
   if (e.pointerId !== stick.active) return;
@@ -191,109 +263,74 @@ const stickUp = (e) => {
 zone.addEventListener('pointerup', stickUp);
 zone.addEventListener('pointercancel', stickUp);
 
-// ---------- touch: shot buttons, drag to aim ----------
-const shot = { id: null, el: null, sx: 0, sy: 0, dragged: false };
-function releaseShots() {
-  if (shot.el) shot.el.classList.remove('on');
-  shot.id = null; shot.el = null;
-}
-for (const el of document.querySelectorAll('.sb')) {
-  el.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    sound.init();
-    if (game.state === 'paused') return;
-    releaseShots();
-    shot.id = e.pointerId; shot.el = el; shot.sx = e.clientX; shot.sy = e.clientY; shot.dragged = false;
-    el.setPointerCapture(e.pointerId);
-    el.classList.add('on');
-    game.aim.manual = false; // smart aim unless the player drags
-    haptic('LIGHT');
-    shot.type = el.dataset.shot;
-    // serving waits for release so the player can aim the serve first
-    if (game.state !== 'serve') game.input(shot.type);
-  });
-  el.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== shot.id) return;
-    const dx = e.clientX - shot.sx, dy = e.clientY - shot.sy;
-    if (Math.hypot(dx, dy) < 12 && !shot.dragged) return;
-    shot.dragged = true;
-    const sx = clamp(dx / 90, -1, 1), sy = clamp(dy / 90, -1, 1);
-    // left/right picks the line; up is deeper, down is shorter
-    const base = shot.type === 'soft' ? 1.4 : COURT.HL - 1.3;
-    const span = shot.type === 'soft' ? 0.8 : 2.6;
-    const serveBox = game.state === 'serve' ? -Math.sign(game.serveX) : 0;
-    let x = sx * (COURT.HW - 0.35);
-    if (serveBox) x = serveBox * (0.4 + (sx * serveBox + 1) / 2 * (COURT.HW - 0.8));
-    let z = clamp(base - sy * span, 0.6, COURT.HL - 0.3);
-    if (serveBox) z = clamp(COURT.HL - 1.4 - sy * 1.4, COURT.NVZ + 0.6, COURT.HL - 0.3);
-    game.aim.x = x; game.aim.z = -z; game.aim.manual = true;
-  });
-  const up = (e) => {
-    if (e.pointerId !== shot.id) return;
-    if (game.state === 'serve' && game.server === 'human') game.input(shot.type);
-    releaseShots();
-  };
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', () => releaseShots());
-}
+// The pad is an absolute map of the paddle: where your thumb is, the paddle is.
+const padZone = $('padZone'), padBox = $('padBox'), padDot = $('padDot');
+let padId = null;
+const padMove = (e) => {
+  const r = padBox.getBoundingClientRect();
+  ctl.px = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1) * 1.05;
+  ctl.py = clamp(1 - ((e.clientY - r.top) / r.height) * 2, -1, 1) * 1.05;
+};
+padZone.addEventListener('pointerdown', (e) => {
+  if (padId !== null) return;
+  padId = e.pointerId; padZone.setPointerCapture(e.pointerId);
+  sound.init();
+  game.drop(0);
+  ctl.hold = true;
+  padMove(e);
+});
+padZone.addEventListener('pointermove', (e) => { if (e.pointerId === padId) padMove(e); });
+const padUp = (e) => { if (e.pointerId === padId) { padId = null; ctl.hold = false; } };
+padZone.addEventListener('pointerup', padUp);
+padZone.addEventListener('pointercancel', padUp);
 
-function moveDir() {
-  if (touchMode && stick.active !== null) {
-    // screen up is toward the net
-    return { x: stick.x, z: stick.y };
+function readInput(a) {
+  const inp = a.input;
+  if (touchMode && stick.active !== null) { inp.mx = stick.x; inp.mz = stick.y; inp.sprint = stick.sprint; }
+  else {
+    let x = 0, z = 0;
+    if (keys.has('w') || keys.has('arrowup')) z -= 1;
+    if (keys.has('s') || keys.has('arrowdown')) z += 1;
+    if (keys.has('a') || keys.has('arrowleft')) x -= 1;
+    if (keys.has('d') || keys.has('arrowright')) x += 1;
+    const l = Math.hypot(x, z) || 1;
+    inp.mx = x / l; inp.mz = z / l; inp.sprint = keys.has('shift');
   }
-  let x = 0, z = 0;
-  if (keys.has('w') || keys.has('arrowup')) z -= 1;
-  if (keys.has('s') || keys.has('arrowdown')) z += 1;
-  if (keys.has('a') || keys.has('arrowleft')) x -= 1;
-  if (keys.has('d') || keys.has('arrowright')) x += 1;
-  const l = Math.hypot(x, z) || 1;
-  return { x: x / l, z: z / l };
-}
-
-function updateAim() {
-  if (touchMode || !mouse) return;
-  const p = view.pick(mouse.x, mouse.y);
-  if (!p) return;
-  game.aim.x = clamp(p.x, -COURT.HW - 1, COURT.HW + 1);
-  game.aim.z = clamp(p.z, -COURT.HL - 1, -0.4);
-  game.aim.manual = true;
+  inp.px = ctl.px; inp.py = ctl.py; inp.open = ctl.open; inp.hold = ctl.hold;
 }
 
 // ---------- loop ----------
 const DT = 1 / 240;
 let acc = 0, last = performance.now(), clock = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  // online play must track real time; offline we clamp long frames instead
+  const dt = Math.min(game.mode === 'online' ? 0.25 : 0.05, (now - last) / 1000);
   last = now; clock += dt;
-  updateAim();
+  readInput(game.human);
+  if (game.mode === 'online' && net) net.applyRemote(game.opp);
   acc += dt;
-  const dir = moveDir();
-  const sprint = touchMode ? !!stick.sprint : keys.has('shift');
-  while (acc >= DT) { game.step(DT, dir, sprint); acc -= DT; }
+  while (acc >= DT) { game.step(DT); acc -= DT; }
+  if (game.mode === 'online' && net && ['serve', 'live', 'point'].includes(game.state)) net.sendPose(game.human, game.t);
 
-  for (const a of [game.human, game.ai]) {
-    const base = a.side > 0 ? Math.PI : 0;
-    const dx = game.ball.p.x - a.pos.x;
-    a.heading = base + clamp(dx * 0.12, -0.5, 0.5) * (a.side > 0 ? -1 : 1);
-  }
-  view.poseRig(rigH, game.human, dt);
-  view.poseRig(rigA, game.ai, dt);
+  bodies[0].update(dt, game.human);
+  bodies[1].update(dt, game.opp);
 
-  const r = view.reticle;
-  const humanServe = game.state === 'serve' && game.server === 'human';
-  const t = humanServe ? game.serveTarget() : game.aim.manual ? game.aim : game.autoTarget('drive');
-  r.visible = humanServe || (game.state === 'rally' && game.aim.manual && (!touchMode || shot.dragged));
-  r.position.x = t.x; r.position.z = t.z;
-  r.material.color.setHex(game.buffer ? 0xdfff2e : 0xff7a1a);
+  view.reticle.visible = false;
   const pv = game.preview;
-  view.preview.visible = !!(game.settings.assist && pv && game.state === 'rally' && game.rally.last === 'ai' && game.rally.bounces === 0);
+  view.preview.visible = !!(game.mode === 'cpu' && game.settings.assist && pv && game.state === 'live' && game.ref.rally.last === 1 && game.ref.rally.bounces === 0);
   if (pv) view.preview.position.set(pv.x, 0.011, pv.z);
 
+  padDot.style.left = `${(clamp(ctl.px, -1, 1) + 1) * 50}%`;
+  padDot.style.top = `${(1 - clamp(ctl.py, -1, 1)) * 50}%`;
+  padDot.style.background = ctl.hold ? 'var(--ball)' : '';
+  const w = game.human.wind > 0 ? Math.min(game.human.wind / 0.55, 1) : 0;
+  $('wind').style.width = `${w * 100}%`;
+  $('wind').style.background = w >= 1 ? 'var(--cpu)' : 'var(--ball)';
   $('stam').style.width = `${game.human.stamina * 100}%`;
   $('stam').style.background = game.human.stamina < 0.3 ? 'var(--cpu)' : 'var(--you)';
-  $('kit').classList.toggle('on', game.state === 'rally' && Math.abs(game.human.pos.z) < COURT.NVZ);
-  $('lib').classList.toggle('on', game.state === 'rally' && game.rally.last === 'ai' && game.mustBounce());
+  const r = game.ref.rally;
+  $('kit').classList.toggle('on', game.state === 'live' && Math.abs(game.human.pos.z) < COURT.NVZ);
+  $('lib').classList.toggle('on', game.state === 'live' && r?.last === 1 && r.shots <= 2 && r.bounces === 0);
 
   if ((bannerTimer -= dt) <= 0) $('banner').classList.remove('on');
   if ((qTimer -= dt) <= 0) $('q').classList.remove('on');

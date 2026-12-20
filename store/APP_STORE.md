@@ -40,3 +40,6 @@ Edit `design/icon.html` or `design/splash.html`, then run `npm run icons`.
 
 ## Android (Google Play)
 The `android/` project is ready too. Run `npm run android` to open it in Android Studio. Build a signed App Bundle with **Build › Generate Signed Bundle** and upload it in the Play Console.
+
+## Online play in the app
+Before you submit a build with **Play online**, deploy the match server behind TLS. Then set the app's default server address in `defaultServer()` in `src/main.js` to its `wss://` address. iOS blocks plain `ws://`. If the server isn't ready yet, Apple's reviewer must still be able to use the app, so either hide the online button or make sure it shows a clear "server unavailable" message. Setup is in `docs/MULTIPLAYER.md`.
