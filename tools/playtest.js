@@ -28,7 +28,7 @@ const rallies = [];
 for (let i = 0; i < 240 * 60 * 40 && g.state !== 'over'; i++) {
   const R = g.ref.rally;
   if (g.state === 'serve' && g.setup.server === 0) {
-    inp.mx = inp.mz = 0; inp.px = level === 'off' ? 0.4 : -Math.sign(g.setup.serveX) * 0.8 + gauss() * 0.15; inp.py = -0.45;
+    inp.mx = inp.mz = 0; inp.px = level === 'off' ? 0.4 : Math.sign(g.setup.serveX) * 0.15 + gauss() * 0.2; inp.py = -0.45;
     if (!serveAt) serveAt = g.t + 1.2;
     if (g.t > serveAt && !plan) { g.drop(0); inp.hold = true; plan = { rel: g.t + 0.3 + gauss() * 0.05, serve: true }; faced++; }
   } else if (g.state === 'live' && R.last === 1 && R.shots !== seen) {
@@ -36,8 +36,9 @@ for (let i = 0; i < 240 * 60 * 40 && g.state !== 'over'; i++) {
     const pr = predict(g.ball, 2.6).path;
     const must = g.ref.mustBounce();
     const c = pr.find((q) => (must ? q.bounces === 1 : q.bounces <= 1) && q.z > 0.6 && q.y < 1.15 && q.y > 0.35 && (q.bounces === 1 || q.z > 2.2));
+    const hand = level === 'off' || Math.random() < 0.5 ? 1 : -1; // forehand or backhand
     plan = c ? {
-      x: c.x - 0.5 + gauss() * ERR.x, z: c.z + 0.5 + gauss() * ERR.z, h: c.y + gauss() * ERR.h,
+      hand, x: c.x - hand * 0.5 + gauss() * ERR.x, z: c.z + 0.5 + gauss() * ERR.z, h: c.y + gauss() * ERR.h,
       rel: g.t + c.t - 0.07 + gauss() * ERR.t, hold: g.t + c.t - 0.37, start: g.t + ERR.react, aim: (Math.random() - 0.5) - h.pos.x * 0.15,
     } : null;
   }
@@ -46,7 +47,7 @@ for (let i = 0; i < 240 * 60 * 40 && g.state !== 'over'; i++) {
       const dx = plan.x - h.pos.x, dz = plan.z - h.pos.z, d = Math.hypot(dx, dz);
       inp.mx = d > 0.12 ? dx / d : 0; inp.mz = d > 0.12 ? dz / d : 0; inp.sprint = d > 2;
     }
-    inp.px = level === 'off' ? 0.55 : plan.aim; inp.py = ((plan.h - 0.12) / 2.18) * 2 - 1;
+    inp.px = plan.hand * 0.55; inp.py = ((plan.h - 0.12) / 2.18) * 2 - 1;
     inp.hold = g.t > plan.hold && g.t < plan.rel;
   } else if (plan?.serve) { if (g.t > plan.rel) inp.hold = false; }
   else { inp.mx = inp.mz = 0; inp.hold = false; }

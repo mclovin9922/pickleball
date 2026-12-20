@@ -14,13 +14,20 @@ npm run server     # the online match server, on ws://localhost:8787
 
 **You hold the paddle.** Hold to wind it back and release to swing. A short wind-up makes a dink, a medium one a drive, and a full one a rip that's easy to put long or in the net. The sweet spot matters, and brushing up adds topspin.
 
+**Pick your stroke** with the mouse, or with the four-quadrant pad under your right thumb:
+- **Left or right:** backhand or forehand.
+- **High (top half):** meet the ball out in front with a flat punch, or a smash overhead.
+- **Low (bottom half):** let it come to you and brush up for topspin.
+
 **Paddle tracking** is set in the menu: Full, Light or Off. Ranked online uses Full for everyone.
-- Once the ball is coming to you, your hands follow its line and the paddle slides onto it.
-- The mouse, or your right thumb, aims instead: left and right points the face, and a line on the court shows the direction.
+- Your hands follow the incoming ball's line on the side you picked, out to a full stretch of about 1.5 m.
+- They reach about 35 cm past your body's centre, so a ball on the other side is a miss.
+- Direction comes from where you meet the ball: out wide goes cross-court, close in goes down the line. A line on the court shows where the shot is headed.
+- On your serve you face the diagonal box. Dropping the ball wide or tucked in angles the serve.
 - A release up to 0.14 s early is held back so the swing still meets the ball.
-- Tracking never adds paddle speed, picks the power or swings for you.
+- Tracking never adds paddle speed or picks the power.
 - It only follows the bounce when the rules say the ball must bounce, so it can't drag you into a fault.
-- With tracking off, you place the paddle across your body and up and down yourself, which is the hardest way to play.
+- With tracking off, you place the paddle yourself.
 
 A "grip instinct" sets the face angle to just clear the net. It accounts for pace lost on off-centre hits. Hold the right mouse button to open the face for lobs and drops. The CPU plays by exactly the same contact physics, with motor noise.
 

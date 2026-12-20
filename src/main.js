@@ -264,8 +264,9 @@ const stickUp = (e) => {
 zone.addEventListener('pointerup', stickUp);
 zone.addEventListener('pointercancel', stickUp);
 
-// The pad is an absolute map of the paddle: where your thumb is, the paddle is.
-const padZone = $('padZone'), padBox = $('padBox'), padDot = $('padDot');
+// The pad is four quadrants: left half backhand, right half forehand, top high, bottom low.
+// With tracking off it's an absolute map of the paddle: where your thumb is, the paddle is.
+const padZone = $('padZone'), padBox = $('padBox'), padDot = $('padDot'), padQ = $('padQ');
 let padId = null;
 const padMove = (e) => {
   const r = padBox.getBoundingClientRect();
@@ -320,7 +321,7 @@ function frame(now) {
   // aim line while it's your ball to hit: your serve, or a ball coming to you
   const me = game.human, R = game.ref.rally;
   const myBall = (game.state === 'serve' && game.setup?.server === 0) || (game.state === 'live' && R?.last === 1);
-  if (me.assist > 0 && myBall) view.showAim(me.paddle.p.x, me.paddle.p.z, me.aimYaw() * me.assist, me.side);
+  if (me.assist > 0 && myBall) view.showAim(me.aim ? me.aim.x : me.paddle.p.x, me.paddle.p.z, me.predictYaw(), me.side);
   else view.aimLine.visible = false;
   const pv = game.preview;
   view.preview.visible = !!(game.mode === 'cpu' && game.settings.assist && pv && game.state === 'live' && game.ref.rally.last === 1 && game.ref.rally.bounces === 0);
@@ -329,6 +330,8 @@ function frame(now) {
   padDot.style.left = `${(clamp(ctl.px, -1, 1) + 1) * 50}%`;
   padDot.style.top = `${(1 - clamp(ctl.py, -1, 1)) * 50}%`;
   padDot.style.background = ctl.hold ? 'var(--ball)' : '';
+  padQ.style.left = ctl.px >= 0 ? '50%' : '0';
+  padQ.style.top = ctl.py > 0 ? '0' : '50%';
   const w = game.human.wind > 0 ? Math.min(game.human.wind / 0.55, 1) : 0;
   $('wind').style.width = `${w * 100}%`;
   $('wind').style.background = w >= 1 ? 'var(--cpu)' : 'var(--ball)';

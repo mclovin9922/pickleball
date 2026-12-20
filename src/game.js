@@ -85,8 +85,11 @@ export class Game {
   }
 
   handPos(p) {
+    // you drop the ball where you mean to meet it: out wide angles the serve
+    // across, close in sends it straight
     const a = this.players[p], s = a.side;
-    return { x: a.pos.x + s * 0.32, y: 1.0, z: a.pos.z - s * 0.42 };
+    const lat = p === 0 ? clamp(a.input.px, -1, 1) * 0.95 : 0.32;
+    return { x: a.pos.x + s * lat, y: 1.0, z: a.pos.z - s * 0.42 };
   }
 
   holdBall() {
@@ -151,6 +154,15 @@ export class Game {
     }
     this.trackFor(0);
     if (this.cpu) this.cpu.read(b, this.ref, this.t);
+  }
+
+  /** The local server's stance turns toward the diagonal service box until the serve is struck. */
+  faceServe() {
+    const a = this.human;
+    const serving = this.setup && this.setup.server === 0 && (this.state === 'serve' || (this.state === 'live' && this.ref.rally.shots === 0));
+    if (!serving) { a.facing = 0; return; }
+    const s = a.side, tx = -Math.sign(this.setup.serveX) * COURT.HW / 2, tz = -s * (COURT.NVZ + (COURT.HL - COURT.NVZ) / 2);
+    a.facing = Math.atan2((tx - a.pos.x) * s, (a.pos.z - tz) * s);
   }
 
   /**
@@ -233,6 +245,7 @@ export class Game {
         a.step(dt, this.t, SIDE[i] * (COURT.HL + 0.35), [lo, hi]);
       } else a.step(dt, this.t);
     }
+    this.faceServe();
     if (serving) {
       this.holdBall();
       if (this.cpu && this.setup.server === 1 && (this.serveClock += dt) > this.cpuServeAt) this.drop(1);

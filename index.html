@@ -59,7 +59,7 @@ button{font:inherit;color:inherit}
 .stam{position:absolute;left:calc(var(--sl) + var(--pad));bottom:calc(var(--sb) + var(--pad));width:180px}
 body.touch .stam{left:50%;width:140px;margin-left:-70px}
 @media (max-height:420px){.chks{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.chks .chk{margin:0}#menu .card>p{display:none}#menu .card h1{font-size:34px}#menu .opt{padding:5px 11px}#menu .go{padding-top:6px;padding-bottom:6px;min-height:42px;font-size:21px}#menu .btns{margin-top:4px}}
-@media (max-height:500px){body.touch .stam{width:120px;margin-left:-60px}body.touch .stam .lbl{font-size:11px}}
+@media (max-height:500px){body.touch .stam{width:110px;margin-left:-55px;bottom:calc(var(--sb) + 6px)}body.touch .stam .lbl{display:none}body.touch .stam .bar{height:5px}body.touch .stam .bar:first-of-type{margin-bottom:4px!important}}
 .stam .bar{height:7px;background:rgba(255,255,255,.15);border-radius:4px;overflow:hidden}
 .stam .bar i{display:block;height:100%;width:100%;background:var(--you)}
 .lbl,.tip{font-size:13px;color:#9fb0c8}
@@ -72,16 +72,20 @@ body.touch .stam{left:50%;width:140px;margin-left:-70px}
 body.touch .touch-only{display:block}
 body.touch .desk-only{display:none!important}
 #stickZone{position:fixed;left:0;top:25%;bottom:0;width:48%;pointer-events:auto}
-.stick{position:fixed;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:2px solid rgba(255,255,255,.28);background:rgba(8,14,26,.25);pointer-events:none;opacity:.55;transition:opacity .15s}
+.stick{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:1.5px solid rgba(255,255,255,.22);background:rgba(8,14,26,.12);pointer-events:none;opacity:.4;transition:opacity .15s}
 .stick.on{opacity:1}
-.stick i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 10px rgba(0,0,0,.4)}
 .stick.sprint{border-color:var(--orange)}
 .stick.sprint i{background:var(--orange)}
 .padz{position:fixed;right:0;top:22%;bottom:0;width:50%;pointer-events:auto}
-.padbox{position:fixed;right:calc(var(--sr) + 18px);bottom:calc(var(--sb) + 18px);width:min(38vw,300px,calc(56vh * 1.25));aspect-ratio:1.25;border:2px solid rgba(255,255,255,.22);border-radius:18px;background:rgba(8,14,26,.22);pointer-events:none}
-.padbox::before{content:'';position:absolute;left:8%;right:8%;top:58%;border-top:2px dashed rgba(223,255,46,.4)}
-.padbox i{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 4px rgba(255,122,26,.3)}
-.padbox span{position:absolute;left:10px;top:8px;font-size:12px;color:#cfd9e8}
+.padbox{position:fixed;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 14px);width:min(30vw,240px,calc(48vh * 1.25));aspect-ratio:1.25;border:1.5px solid rgba(255,255,255,.18);border-radius:14px;background:rgba(8,14,26,.1);pointer-events:none;overflow:hidden}
+.padbox::before{content:'';position:absolute;left:50%;top:8%;bottom:8%;border-left:1.5px solid rgba(255,255,255,.16)}
+.padbox::after{content:'';position:absolute;top:50%;left:6%;right:6%;border-top:1.5px solid rgba(255,255,255,.16)}
+.padbox i{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 4px rgba(255,122,26,.25);z-index:1}
+.padbox b{position:absolute;font:600 10px/1.15 Inter,sans-serif;letter-spacing:.06em;color:rgba(207,217,232,.55);text-transform:uppercase}
+.padbox b small{display:block;font-weight:400;letter-spacing:0;text-transform:none}
+.padbox .q0{left:8px;top:7px}.padbox .q1{right:8px;top:7px;text-align:right}.padbox .q2{left:8px;bottom:7px}.padbox .q3{right:8px;bottom:7px;text-align:right}
+.padbox u{position:absolute;width:50%;height:50%;background:rgba(46,196,182,.14);transition:left .08s,top .08s}
 
 
 /* menus */
@@ -119,9 +123,12 @@ body.touch .desk-only{display:none!important}
 /* short landscape phones */
 @media (max-height:500px){
   :root{--pad:10px}
-  .bug{font-size:18px}.bug .p{font-size:21px;min-width:36px}.bug div{padding:5px 9px}.bug .nm{min-width:92px}
-  .meta{font-size:28px;gap:12px}.meta small{font-size:11px}
-  .call .sc{font-size:48px}.call{top:17%}
+  :root{--pad:8px}
+  .bug{font-size:15px}.bug .p{font-size:17px;min-width:30px}.bug div{padding:4px 7px}.bug .nm{min-width:74px}.bug .sw{height:15px;width:5px}.bug .g{font-size:14px}
+  .meta{font-size:22px;gap:10px;right:calc(var(--sr) + var(--pad) + 84px)}.meta small{font-size:10px}
+  .call .sc{font-size:36px}.call{top:11%}.call .who{font-size:15px}.call .hint{font-size:12px}.call .alert{font-size:16px;margin-top:4px}
+  .toast{top:calc(var(--st) + 64px);font-size:12px;padding:4px 9px}
+  .tbtn{width:38px;height:38px}.tbtn svg{width:19px;height:19px}#muteBtn{right:calc(var(--sr) + var(--pad) + 44px)}
   .card h1{font-size:40px}.card p{font-size:14px;margin:4px 0 10px}
   .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .opt{padding:7px 11px;font-size:14px}
@@ -148,14 +155,14 @@ body.touch .desk-only{display:none!important}
   <div class="banner" id="banner"><div class="t" id="bT"></div><div class="s" id="bS"></div></div>
   <div class="q" id="q"></div>
   <div class="stam"><div class="lbl">Swing power</div><div class="bar" style="margin-bottom:6px"><i id="wind" style="width:0"></i></div><div class="lbl"><span class="desk-only">Stamina (Shift to sprint)</span><span class="touch-only">Stamina</span></div><div class="bar"><i id="stam"></i></div></div>
-  <div class="tip desk-only">Mouse left/right aims · Hold left to wind, release to swing · Hold right to open the face · Esc pause</div>
+  <div class="tip desk-only">Mouse: left backhand, right forehand, up high, down low · Hold left to wind, release to swing · Hold right to open the face · Esc pause</div>
 </div>
 
 <div class="touch-only" id="touchUI">
   <div id="stickZone"></div>
   <div class="stick" id="stick"><i></i></div>
   <div class="padz" id="padZone"></div>
-  <div class="padbox" id="padBox"><span>Slide to aim · hold, release to swing</span><i id="padDot"></i></div>
+  <div class="padbox" id="padBox"><u id="padQ"></u><b class="q0">Backhand<small>high</small></b><b class="q1">Forehand<small>high</small></b><b class="q2">Backhand<small>low</small></b><b class="q3">Forehand<small>low</small></b><i id="padDot"></i></div>
 </div>
 
 <div class="panel" id="menu">
@@ -181,14 +188,15 @@ body.touch .desk-only{display:none!important}
 <div class="panel" id="how" hidden>
   <div class="card">
     <h1>How to play</h1>
-    <p><b>You hold the paddle.</b> With paddle tracking on (set in the menu), your hands find the ball's line on their own once it's coming to you. <span class="desk-only">Moving the mouse left and right</span><span class="touch-only">Sliding your right thumb left and right</span> aims the face, and the dashed line shows which way it's pointed. Tracking never times the swing or picks the shot. It also follows only the bounce when the rules say the ball must bounce. With tracking off, you place the paddle yourself, <span class="desk-only">with the mouse</span><span class="touch-only">with your thumb</span>, across your body and up and down.</p>
+    <p><b>Pick your stroke.</b> <span class="desk-only">The mouse picks it: left of centre is a backhand, right is a forehand, up takes the ball high, down takes it low.</span><span class="touch-only">The pad under your right thumb has four quadrants: backhand or forehand, high or low.</span> High meets the ball out in front with a flat punch, or a smash overhead. Low lets it come to you and brushes up for topspin.</p>
+    <p><b>Reach.</b> With paddle tracking on (set in the menu), your hands find the ball's line on the side you picked, out to a full stretch. A ball on your other side will be missed, so pick the right side. Tracking never times the swing or picks the power. It also only follows the bounce when the rules say the ball must bounce. With tracking off, you place the paddle yourself.</p>
     <p><b>Wind and release.</b> <span class="desk-only">Hold the left button</span><span class="touch-only">Keep your thumb down</span> to draw the paddle back, then let go to swing through. A short wind-up makes a soft dink or drop, a medium one a solid drive, and a full one a rip that's easy to put long or in the net. Release just before the ball arrives. If you don't swing, the paddle just blocks the ball, which is a good reset.</p>
-    <p><b>Aim and contact.</b> Sweeping the paddle across bends the shot further, and the angle the ball comes in at matters too. Hit the sweet spot, because edge hits die and fly off line. Your grip sets the face to just clear the net<span class="desk-only">. Hold the right button to open it for lobs and floaty drops</span>.</p>
+    <p><b>Aim with where you meet it.</b> Out wide sends it cross-court and close to your body sends it down the line. The line on the court shows where it's headed. Sweeping the paddle across bends the shot further. Hit the sweet spot, because edge hits die and fly off line. Your grip sets the face to just clear the net<span class="desk-only">. Hold the right button to open it for lobs and floaty drops</span>.</p>
     <p><b>Move</b> with <span class="desk-only">WASD and hold Shift to sprint</span><span class="touch-only">your left thumb, and push to the edge to sprint</span>. Bodies have weight, so stopping late and lunging cost you.</p>
-    <p><b>Serve:</b> <span class="desk-only">press</span><span class="touch-only">touch the pad</span> to drop the ball and wind up, then release to swing up through it below your waist. Aim it across to the diagonal box. <b>Rules:</b> serve diagonally past the kitchen. The return and third shot must bounce. No volleys from the kitchen. Only the server scores.</p>
+    <p><b>Serve:</b> <span class="desk-only">press</span><span class="touch-only">touch the pad</span> to drop the ball and wind up, then release to swing up through it below your waist. You face the diagonal box. Drop it out wide or tucked in to angle the serve. <b>Rules:</b> serve diagonally past the kitchen. The return and third shot must bounce. No volleys from the kitchen. Only the server scores.</p>
     <div class="desk-only keys" style="margin:0 0 14px">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</div><div><kbd>Shift</kbd> sprint</div>
-      <div>Mouse: aim left and right</div><div><kbd>Hold left</kbd> wind · release swing</div><div><kbd>Right button</kbd> open face</div><div><kbd>Esc</kbd> pause · <kbd>M</kbd> mute</div>
+      <div>Mouse: backhand / forehand, high / low</div><div><kbd>Hold left</kbd> wind · release swing</div><div><kbd>Right button</kbd> open face</div><div><kbd>Esc</kbd> pause · <kbd>M</kbd> mute</div>
     </div>
     <button class="go" id="howClose">Got it</button>
   </div>

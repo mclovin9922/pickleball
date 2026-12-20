@@ -5,35 +5,46 @@ const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
 /**
  * Paddle target relative to the body. The control picks the paddle's place
- * (px across the body, py for height). Holding winds the paddle back;
- * releasing swings it forward, faster the longer it was wound.
+ * (px across the body, py for height): the left half is the backhand side,
+ * the right half the forehand, the top half high contact and the bottom low.
+ * Holding winds the paddle back; releasing swings it forward, faster the
+ * longer it was wound. `place` ({lat, y}) overrides where the ball is met
+ * (tracking) and `rise` scales the low-to-high brush of the swing path.
  */
 export const WIND_FULL = 0.55; // seconds of wind-up for a full-power swing
 export const SWING_T = 0.26;   // how long the forward swing drives
-export function paddleOffset(px, py, wind = 0, swing = null) {
-  const lat = clamp(px, -1, 1) * PADDLE.LAT;
+export function paddleOffset(px, py, wind = 0, swing = null, place = null, rise = 1) {
+  let lat = clamp(px, -1, 1) * PADDLE.LAT;
   let y = lerp(PADDLE.MIN_Y, PADDLE.MAX_Y, (clamp(py, -1, 1) + 1) / 2);
+  const high = py > 0; // high: meet it out in front with a flat punch; low: let it come and lift it
+  if (place) { lat = place.lat; y = place.y; }
   const over = y > 1.6;
-  let fwd = 0.3 - Math.abs(lat) * 0.1;
+  let fwd = 0.3 + (high ? 0.2 : -0.05) - Math.abs(lat) * 0.1;
   if (wind > 0) {
     const w = Math.min(wind / WIND_FULL, 1);
     fwd -= w * 0.6;
-    y += over ? w * 0.25 : -w * 0.18;
+    y += over ? w * 0.25 : high ? w * 0.05 : -w * 0.18 * rise;
   }
   if (swing) {
-    fwd = 0.95 - Math.abs(lat) * 0.15;
+    fwd = 0.95 + (high ? 0.1 : 0) - Math.abs(lat) * 0.15;
     if (over) y -= 0.5 * swing.power;
-    else y += 0.2 * swing.power; // low-to-high path brushes topspin
+    else if (high) y -= 0.04 * swing.power;  // punch: flat and through
+    else y += 0.2 * swing.power * rise;      // low-to-high path brushes topspin
   }
   return { lat, y, fwd };
 }
 
 const LEAD = 0.07;      // a swing meets the ball about this long after release
-const EARLY_MAX = 0.14;
-const WRIST = 16;
-const AIM_YAW = 0.32;   // full left or right on the aim control turns the face this far       // how fast tracking slides the face onto the ball's line (1/s) // longest an early release is held, at full assist
+const EARLY_MAX = 0.14; // longest an early release is held, at full assist
+const WRIST = 16;       // how fast tracking slides the face onto the ball's line (1/s)
+const AIM_GAIN = 0.34;  // face turn per metre the ball is met out to the side (+ cross-court)
+const CROSS = 0.35;
+const YAW_MAX = 0.3;    // sharpest angle from contact position (radians)
+const REACH_T = PLAYER.REACH + 0.3; // furthest out to the side tracking will reach
+/** Face turn for meeting the ball lat metres out to the side; levels off at YAW_MAX. */
+const angleFor = (lat) => -YAW_MAX * Math.tanh((lat * AIM_GAIN) / YAW_MAX);     // how far past the body's centre a forehand or backhand still reaches
 
-export const READY = { px: 0, py: -0.3 }; // px is the aim control when tracking is on
+export const READY = { px: 0.5, py: -0.3 };
 
 /** A player: body movement with momentum and stamina, and a physical paddle. */
 export class Athlete {
@@ -58,6 +69,7 @@ export class Athlete {
     this.track = null;  // predicted incoming flight, for paddle tracking
     this.assist = 0;    // 0 = no tracking, 1 = full
     this.aim = null;
+    this.facing = 0;    // stance turn (radians); a server turns toward the diagonal box
     this.snapPaddle();
   }
 
@@ -76,23 +88,33 @@ export class Athlete {
     this.padPrev = { ...t };
   }
 
-  /** Where across the body the paddle rests: with tracking, px aims instead. */
-  placeX() { const A = this.assist || 0; return this.input.px * (1 - A) + 0.5 * A; }
+  /** 1 for a forehand, -1 for a backhand: which half of the pad the control is in. */
+  hand() { return this.input.px >= 0 ? 1 : -1; }
+
+  /** Where across the body the paddle rests: with tracking, only the side counts. */
+  placeX() { const A = this.assist || 0; return this.input.px * (1 - A) + this.hand() * 0.55 * A; }
+  placeY() { const A = this.assist || 0; return this.input.py * (1 - A) + (this.input.py > 0 ? 0.4 : -0.5) * A; }
 
   paddleTarget() {
-    const o = paddleOffset(this.placeX(), this.input.py, this.wind, this.swing), s = this.side;
-    const tg = { x: this.pos.x + s * o.lat, y: o.y, z: this.pos.z - s * o.fwd };
-    const aim = this.aim;
+    const s = this.side, aim = this.aim;
+    let place = null, rise = 1;
     if (aim && aim.w > 0) {
       // tracking: the hands follow the ball's line. Only where (across and
       // height) is helped; when to swing and how hard stay with the player.
-      const o0 = paddleOffset(this.placeX(), this.input.py);
+      const o0 = paddleOffset(this.placeX(), this.placeY());
       const w = aim.w;
-      tg.x += (aim.x - (this.pos.x + s * o0.lat)) * w;
-      tg.y += (aim.y - o0.y) * w - (o.y - o0.y) * w * 0.7;
+      place = { lat: o0.lat + ((aim.x - this.pos.x) * s - o0.lat) * w, y: o0.y + (aim.y - o0.y) * w };
+      rise = 1 - 0.7 * w;
     }
-    return tg;
+    const o = paddleOffset(this.placeX(), this.placeY(), this.wind, this.swing, place, rise);
+    return { x: this.pos.x + s * o.lat, y: o.y, z: this.pos.z - s * o.fwd };
   }
+
+  /** Face turn the contact point gives: met wide goes cross-court, close in goes down the line. */
+  yawAt(x) { return this.facing + angleFor((x - this.pos.x) * this.side); }
+
+  /** Where the shot is headed, for the aim line: from the tracked contact point. */
+  predictYaw() { return this.yawAt(this.aim ? this.aim.x : this.paddle.p.x); }
 
   /**
    * Where the incoming ball will cross the paddle's current depth, from the
@@ -122,10 +144,12 @@ export class Athlete {
       const f = (zp - p0.z) / ((p1.z - p0.z) || 1e-6);
       const x = p0.x + (p1.x - p0.x) * f, y = p0.y + (p1.y - p0.y) * f;
       const dt = tr.t0 + p0.t + (p1.t - p0.t) * f - t;
-      const lat = Math.abs(x - this.pos.x);
-      if (lat > PLAYER.REACH + 0.2 || y > PADDLE.MAX_Y + 0.15 || dt > 1.4) return;
+      const rel = (x - this.pos.x) * s, lat = Math.abs(rel);
+      if (lat > REACH_T || y > PADDLE.MAX_Y + 0.15 || dt > 1.4) return;
+      // only on the chosen side (forehand or backhand), a little past the middle
+      const onSide = clamp((rel * this.hand() + CROSS) / 0.2, 0, 1);
       // full strength inside 0.6 s, fading out with distance at the edge of reach
-      const w = A * clamp((1.4 - dt) / 0.8, 0, 1) * clamp((PLAYER.REACH + 0.2 - lat) / 0.35, 0, 1);
+      const w = A * onSide * clamp((1.4 - dt) / 0.8, 0, 1) * clamp((REACH_T - lat) / 0.25, 0, 1);
       this.aim = { x, y: Math.max(y, PADDLE.MIN_Y), w, dt };
       return;
     }
@@ -228,8 +252,7 @@ export class Athlete {
     let pitch = 0.12 + this.input.open * 0.75 + Math.max(0, 0.6 - h) * 0.55 - Math.max(0, h - 1.7) * 0.7;
     // aim: with tracking, the hands are already on the ball, so the
     // left-right control points the face instead of placing the paddle
-    const A = this.assist || 0;
-    const yaw = clamp((-lat * 0.28) * (1 - A) + this.aimYaw() * A + vLat * 0.025, -0.6, 0.6);
+    const yaw = clamp(this.facing + angleFor(lat) + vLat * 0.025, -0.6, 0.6);
     const f = { x: 0, z: -s }, r = { x: s, z: 0 };
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     const nt = { x: (f.x * cy + r.x * sy) * cp, y: sp, z: (f.z * cy + r.z * sy) * cp };
@@ -238,9 +261,6 @@ export class Athlete {
     const nl = Math.hypot(n.x, n.y, n.z);
     pd.n = { x: n.x / nl, y: n.y / nl, z: n.z / nl };
   }
-
-  /** Face direction the aim control asks for (radians, + toward the player's right). */
-  aimYaw() { return clamp(this.input.px, -1, 1) * AIM_YAW; }
 
   instinct(ball, pad, ctx = {}) {
     if (this.script) return pad.n;
