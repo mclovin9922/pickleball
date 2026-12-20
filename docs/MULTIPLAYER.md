@@ -30,6 +30,8 @@ Pickleball is a 1v1 game where the ball only changes course when a paddle touche
 ## Fairness of assists
 In ranked play, paddle tracking is fixed at Full for both players (`TRACKING.ranked` in `src/constants.js`), so no one gets an edge from a different setting. Tracking runs on the client like the rest of a player's own contact. Checking it on the server is part of the server-side replay validation item in the roadmap below.
 
+The swipe aim and the landing marker are client-side too: the grip turns the face toward the swiped target, but the hit itself is still the reported paddle state. A modified client could aim perfectly, so server-side validation should also check that the face angle is one the grip could produce and that timing pull was applied.
+
 ## Ranking
 Ranked matches are one game to 11. Ratings use Elo with K = 32, starting at 1200. Leaving a match counts as a loss.
 

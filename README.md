@@ -12,20 +12,18 @@ npm start          # the game, on http://localhost:8080
 npm run server     # the online match server, on ws://localhost:8787
 ```
 
-**You hold the paddle.** Hold to wind it back and release to swing. A short wind-up makes a dink, a medium one a drive, and a full one a rip that's easy to put long or in the net. The sweet spot matters, and brushing up adds topspin.
-
-**Pick your stroke** with the mouse, or with the four-quadrant pad under your right thumb:
-- **Left or right:** backhand or forehand.
-- **High (top half):** meet the ball out in front with a flat punch, or a smash overhead.
-- **Low (bottom half):** let it come to you and brush up for topspin.
+**Touch, swipe, lift.** Every shot is one gesture on the pad under your right thumb (or a press and drag with the left mouse button):
+- **Where you touch down picks the stroke.** Left or right half: backhand or forehand. Top half: meet the ball out in front with a flat punch, or a smash overhead. Bottom half: let it come to you and brush up for topspin.
+- **The swipe aims and sets power.** Its direction points across the other court; its length is how hard you swing. Short is a dink or drop, medium a drive, long a rip that's easy to put long.
+- **Lifting swings.** A marker on the court shows where a clean, on-time hit would land, and turns red if it would find the net.
+- **Execution decides where it really goes.** Swing late and the ball is pushed to your off side; early and it's pulled across. Off-centre hits lose pace and fly off line.
+- **Serve:** touch and swipe toward the diagonal box, then lift. The ball drops as you let go and the swing is timed to meet it below the waist, so the serve is about placement: the swipe's length sets how deep it goes.
 
 **Paddle tracking** is set in the menu: Full, Light or Off. Ranked online uses Full for everyone.
 - Your hands follow the incoming ball's line on the side you picked, out to a full stretch of about 1.5 m.
 - They reach about 35 cm past your body's centre, so a ball on the other side is a miss.
-- Direction comes from where you meet the ball: out wide goes cross-court, close in goes down the line. A line on the court shows where the shot is headed.
-- On your serve you face the diagonal box. Dropping the ball wide or tucked in angles the serve.
-- A release up to 0.14 s early is held back so the swing still meets the ball.
-- Tracking never adds paddle speed or picks the power.
+- A release up to 0.14 s early is held back so the swing still meets the ball (it still counts as early for aim).
+- Tracking never adds paddle speed, aims or picks the power.
 - It only follows the bounce when the rules say the ball must bounce, so it can't drag you into a fault.
 - With tracking off, you place the paddle yourself.
 

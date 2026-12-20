@@ -1,6 +1,8 @@
 import { COURT, PADDLE, DIFFICULTY, TRACKING, clamp } from './constants.js';
 import { makeBall, stepBall, predict, paddleContact } from './physics.js';
 import { Athlete } from './athlete.js';
+
+const SERVE_CONTACT_T = 0.12; // drop-to-contact time of a timed serve swing
 import { Referee, SIDE } from './referee.js';
 import { CpuPlayer } from './ai.js';
 
@@ -97,6 +99,23 @@ export class Game {
     b.p = { ...h }; b.v = { x: 0, y: 0, z: 0 }; b.spin = 0; b.inNet = false;
   }
 
+  /** Where your serve would land if you let go now (before the drop). */
+  servePreview() {
+    if (this.state !== 'serve' || this.setup.server !== 0) return null;
+    const a = this.players[0], h = this.handPos(0);
+    const ball = { p: { ...h }, v: { x: a.vel.x * 0.5, y: -0.4, z: a.vel.z * 0.5 }, spin: 0 };
+    const q = predict(ball, 0.3).path.find((q) => q.t >= SERVE_CONTACT_T);
+    if (!q) return null;
+    return a.previewLanding({ x: q.x, y: q.y, z: q.z, v: { x: q.vx, y: q.vy, z: q.vz } });
+  }
+
+  /** Let go of the swipe on your serve: the ball drops and the swing is timed to it. */
+  releaseServe() {
+    if (this.state !== 'serve' || this.setup.server !== 0) return;
+    this.players[0].serveOnRelease = true;
+    this.drop(0);
+  }
+
   /** Release the ball for a drop serve. */
   drop(p) {
     if (this.state !== 'serve' || this.setup.server !== p) return;
@@ -154,15 +173,6 @@ export class Game {
     }
     this.trackFor(0);
     if (this.cpu) this.cpu.read(b, this.ref, this.t);
-  }
-
-  /** The local server's stance turns toward the diagonal service box until the serve is struck. */
-  faceServe() {
-    const a = this.human;
-    const serving = this.setup && this.setup.server === 0 && (this.state === 'serve' || (this.state === 'live' && this.ref.rally.shots === 0));
-    if (!serving) { a.facing = 0; return; }
-    const s = a.side, tx = -Math.sign(this.setup.serveX) * COURT.HW / 2, tz = -s * (COURT.NVZ + (COURT.HL - COURT.NVZ) / 2);
-    a.facing = Math.atan2((tx - a.pos.x) * s, (a.pos.z - tz) * s);
   }
 
   /**
@@ -245,7 +255,6 @@ export class Game {
         a.step(dt, this.t, SIDE[i] * (COURT.HL + 0.35), [lo, hi]);
       } else a.step(dt, this.t);
     }
-    this.faceServe();
     if (serving) {
       this.holdBall();
       if (this.cpu && this.setup.server === 1 && (this.serveClock += dt) > this.cpuServeAt) this.drop(1);

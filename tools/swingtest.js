@@ -17,7 +17,7 @@ function trial(dur, lat, incoming, lead) {
   if (!c) return null;
   // place the paddle at the ball's height and side, wind up, release just before it arrives
   const py = ((c.y - 0.12) / 2.18) * 2 - 1;
-  a.input.px = lat; a.input.py = py;
+  a.input.px = lat; a.input.py = py; a.input.power = Math.min(1, dur / 0.55);
   a.place(c.x - lat * 0.95, c.z + 0.6);
   let t = 0, hit = null, res = null;
   const release = c.t - lead, holdFrom = release - dur;

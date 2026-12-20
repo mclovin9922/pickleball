@@ -243,6 +243,7 @@ export class Renderer {
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.85, depthWrite: false }));
     m.rotation.x = -Math.PI / 2;
     m.position.y = 0.012;
+    m.visible = false;
     this.reticle = m;
     this.scene.add(m);
     const pg = new THREE.RingGeometry(0.12, 0.17, 24);
@@ -260,14 +261,20 @@ export class Renderer {
     this.scene.add(this.aimLine);
   }
 
-  /** Draw the aim line from (x, z) along yaw for side s, out to the far baseline. */
-  showAim(x, z, yaw, s) {
-    const len = (Math.abs(z) + COURT.HL) / Math.cos(yaw);
-    this.aimLine.position.set(x, 0.014, z);
-    this.aimLine.rotation.y = s > 0 ? -yaw : Math.PI - yaw;
+  /** Line from the contact point to where the shot would land, with a ring there. */
+  showShot(x0, z0, x1, z1, net) {
+    const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz) || 0.01;
+    this.aimLine.position.set(x0, 0.014, z0);
+    this.aimLine.rotation.y = Math.atan2(-dx, -dz);
     this.aimLine.scale.set(1, 1, len);
+    this.aimLine.material.color.setHex(net ? 0xff5a4a : 0x2ec4b6);
     this.aimLine.visible = true;
+    this.reticle.position.set(x1, 0.013, z1);
+    this.reticle.material.color.setHex(net ? 0xff5a4a : 0xff7a1a);
+    this.reticle.visible = true;
   }
+
+  hideShot() { this.aimLine.visible = false; this.reticle.visible = false; }
 
   mark(x, z, color) {
     const m = new THREE.Mesh(

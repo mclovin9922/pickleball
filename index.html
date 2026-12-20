@@ -78,14 +78,15 @@ body.touch .desk-only{display:none!important}
 .stick.sprint{border-color:var(--orange)}
 .stick.sprint i{background:var(--orange)}
 .padz{position:fixed;right:0;top:22%;bottom:0;width:50%;pointer-events:auto}
-.padbox{position:fixed;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 14px);width:min(30vw,240px,calc(48vh * 1.25));aspect-ratio:1.25;border:1.5px solid rgba(255,255,255,.18);border-radius:14px;background:rgba(8,14,26,.1);pointer-events:none;overflow:hidden}
+.padbox{position:fixed;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 14px);width:min(30vw,240px,calc(48vh * 1.25));aspect-ratio:1.25;border:1.5px solid rgba(255,255,255,.18);border-radius:14px;background:rgba(8,14,26,.1);pointer-events:none}
 .padbox::before{content:'';position:absolute;left:50%;top:8%;bottom:8%;border-left:1.5px solid rgba(255,255,255,.16)}
 .padbox::after{content:'';position:absolute;top:50%;left:6%;right:6%;border-top:1.5px solid rgba(255,255,255,.16)}
 .padbox i{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 4px rgba(255,122,26,.25);z-index:1}
 .padbox b{position:absolute;font:600 10px/1.15 Inter,sans-serif;letter-spacing:.06em;color:rgba(207,217,232,.55);text-transform:uppercase}
 .padbox b small{display:block;font-weight:400;letter-spacing:0;text-transform:none}
 .padbox .q0{left:8px;top:7px}.padbox .q1{right:8px;top:7px;text-align:right}.padbox .q2{left:8px;bottom:7px}.padbox .q3{right:8px;bottom:7px;text-align:right}
-.padbox u{position:absolute;width:50%;height:50%;background:rgba(46,196,182,.14);transition:left .08s,top .08s}
+.padbox s{position:absolute;display:none;height:4px;margin-top:-2px;border-radius:2px;transform-origin:0 50%;background:var(--ball);opacity:.85;z-index:1;text-decoration:none}
+.padbox u{position:absolute;width:50%;height:50%;border-radius:12px;background:rgba(46,196,182,.14);transition:left .08s,top .08s}
 
 
 /* menus */
@@ -155,14 +156,14 @@ body.touch .desk-only{display:none!important}
   <div class="banner" id="banner"><div class="t" id="bT"></div><div class="s" id="bS"></div></div>
   <div class="q" id="q"></div>
   <div class="stam"><div class="lbl">Swing power</div><div class="bar" style="margin-bottom:6px"><i id="wind" style="width:0"></i></div><div class="lbl"><span class="desk-only">Stamina (Shift to sprint)</span><span class="touch-only">Stamina</span></div><div class="bar"><i id="stam"></i></div></div>
-  <div class="tip desk-only">Mouse: left backhand, right forehand, up high, down low · Hold left to wind, release to swing · Hold right to open the face · Esc pause</div>
+  <div class="tip desk-only">Press left/right of centre for backhand/forehand, up/down for high/low · Drag to aim and power, release to swing · Hold right to open the face · Esc pause</div>
 </div>
 
 <div class="touch-only" id="touchUI">
   <div id="stickZone"></div>
   <div class="stick" id="stick"><i></i></div>
   <div class="padz" id="padZone"></div>
-  <div class="padbox" id="padBox"><u id="padQ"></u><b class="q0">Backhand<small>high</small></b><b class="q1">Forehand<small>high</small></b><b class="q2">Backhand<small>low</small></b><b class="q3">Forehand<small>low</small></b><i id="padDot"></i></div>
+  <div class="padbox" id="padBox"><u id="padQ"></u><s id="padLine"></s><b class="q0">Backhand<small>high</small></b><b class="q1">Forehand<small>high</small></b><b class="q2">Backhand<small>low</small></b><b class="q3">Forehand<small>low</small></b><i id="padDot"></i></div>
 </div>
 
 <div class="panel" id="menu">
@@ -188,15 +189,15 @@ body.touch .desk-only{display:none!important}
 <div class="panel" id="how" hidden>
   <div class="card">
     <h1>How to play</h1>
-    <p><b>Pick your stroke.</b> <span class="desk-only">The mouse picks it: left of centre is a backhand, right is a forehand, up takes the ball high, down takes it low.</span><span class="touch-only">The pad under your right thumb has four quadrants: backhand or forehand, high or low.</span> High meets the ball out in front with a flat punch, or a smash overhead. Low lets it come to you and brushes up for topspin.</p>
-    <p><b>Reach.</b> With paddle tracking on (set in the menu), your hands find the ball's line on the side you picked, out to a full stretch. A ball on your other side will be missed, so pick the right side. Tracking never times the swing or picks the power. It also only follows the bounce when the rules say the ball must bounce. With tracking off, you place the paddle yourself.</p>
-    <p><b>Wind and release.</b> <span class="desk-only">Hold the left button</span><span class="touch-only">Keep your thumb down</span> to draw the paddle back, then let go to swing through. A short wind-up makes a soft dink or drop, a medium one a solid drive, and a full one a rip that's easy to put long or in the net. Release just before the ball arrives. If you don't swing, the paddle just blocks the ball, which is a good reset.</p>
-    <p><b>Aim with where you meet it.</b> Out wide sends it cross-court and close to your body sends it down the line. The line on the court shows where it's headed. Sweeping the paddle across bends the shot further. Hit the sweet spot, because edge hits die and fly off line. Your grip sets the face to just clear the net<span class="desk-only">. Hold the right button to open it for lobs and floaty drops</span>.</p>
+    <p><b>Pick your stroke.</b> <span class="desk-only">Where the mouse is when you press picks it: left of centre is a backhand, right is a forehand, up takes the ball high, down takes it low.</span><span class="touch-only">Where your right thumb lands on the pad picks it: backhand or forehand, high or low.</span> High meets the ball out in front with a flat punch, or a smash overhead. Low lets it come to you and brushes up for topspin.</p>
+    <p><b>Swipe to aim and power.</b> <span class="desk-only">Hold the left button and drag</span><span class="touch-only">Keep your thumb down and swipe</span>: the direction aims across the other court, and the length sets power. A short swipe is a dink or drop, a medium one a solid drive, and a long one a rip that's easy to put long. A marker on the court shows where a clean hit would land, and turns red if it would find the net. Let go to swing.</p>
+    <p><b>Execution decides where it really goes.</b> Release just before the ball arrives. Swing late and the ball goes out to your off side; early and it's pulled across. Edge hits lose pace and fly off line. Your grip sets the face to just clear the net<span class="desk-only">. Hold the right button to open it for lobs and floaty drops</span>.</p>
+    <p><b>Reach.</b> With paddle tracking on (set in the menu), your hands find the ball's line on the side you picked, out to a full stretch. A ball on your other side will be missed. Tracking never times the swing, aims or picks the power.</p>
     <p><b>Move</b> with <span class="desk-only">WASD and hold Shift to sprint</span><span class="touch-only">your left thumb, and push to the edge to sprint</span>. Bodies have weight, so stopping late and lunging cost you.</p>
-    <p><b>Serve:</b> <span class="desk-only">press</span><span class="touch-only">touch the pad</span> to drop the ball and wind up, then release to swing up through it below your waist. You face the diagonal box. Drop it out wide or tucked in to angle the serve. <b>Rules:</b> serve diagonally past the kitchen. The return and third shot must bounce. No volleys from the kitchen. Only the server scores.</p>
+    <p><b>Serve:</b> <span class="desk-only">press</span><span class="touch-only">touch the pad</span> to drop the ball, swipe toward the diagonal box, then let go to swing up through it below your waist. <b>Rules:</b> serve diagonally past the kitchen. The return and third shot must bounce. No volleys from the kitchen. Only the server scores.</p>
     <div class="desk-only keys" style="margin:0 0 14px">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</div><div><kbd>Shift</kbd> sprint</div>
-      <div>Mouse: backhand / forehand, high / low</div><div><kbd>Hold left</kbd> wind · release swing</div><div><kbd>Right button</kbd> open face</div><div><kbd>Esc</kbd> pause · <kbd>M</kbd> mute</div>
+      <div>Press point: backhand / forehand, high / low</div><div><kbd>Hold left</kbd> + drag to aim and power · release swing</div><div><kbd>Right button</kbd> open face</div><div><kbd>Esc</kbd> pause · <kbd>M</kbd> mute</div>
     </div>
     <button class="go" id="howClose">Got it</button>
   </div>

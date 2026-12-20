@@ -27,7 +27,7 @@ const hud = {
   call(sc, who, alert) {
     $('callSc').textContent = sc; $('callWho').textContent = who; $('callAl').textContent = alert;
     $('callHint').textContent = who === 'Your serve'
-      ? (touchMode ? 'Press the paddle pad to drop the ball and wind up, release to swing' : 'Press to drop the ball and wind up, release to swing. Contact below the waist.')
+      ? (touchMode ? 'Touch the pad, swipe toward the box, lift to serve' : 'Press, drag toward the box, release to serve')
       : '';
   },
   speed(mps) { $('spd').textContent = Math.round(mps * 2.237); },
@@ -197,7 +197,19 @@ $('boardBtn').onclick = async () => { const n = await ensureNet(); n?.leaderboar
 
 // ---------- input: keyboard & mouse ----------
 const keys = new Set();
-const ctl = { px: READY.px, py: READY.py, open: 0, hold: false };
+const ctl = { px: READY.px, py: READY.py, open: 0, hold: false, power: 0, aimX: 0 };
+// A swipe from where you touched down: its direction aims across the
+// opponent's court, its length is power. full = pixels for a full-power swipe.
+const swipe = { x0: 0, y0: 0, dx: 0, dy: 0 };
+function startSwipe(x, y) { swipe.x0 = x; swipe.y0 = y; swipe.dx = swipe.dy = 0; ctl.power = 0; ctl.aimX = 0; ctl.hold = true; }
+function moveSwipe(x, y, full) {
+  swipe.dx = x - swipe.x0; swipe.dy = y - swipe.y0;
+  const len = Math.hypot(swipe.dx, swipe.dy);
+  ctl.power = clamp(len / full, 0, 1);
+  // aim from the swipe's angle off straight up: about 35 degrees reaches a sideline
+  if (len > 10) ctl.aimX = clamp(Math.atan2(swipe.dx, Math.max(-swipe.dy, 8)) / 0.62, -1, 1);
+}
+const swipeFull = () => clamp(innerHeight * 0.34, 100, 240);
 const typing = () => document.activeElement?.tagName === 'INPUT';
 addEventListener('keydown', (e) => {
   if (typing() || e.repeat) return;
@@ -218,15 +230,17 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'mouse') return;
   if (touchMode && !isNative) setTouch(false);
   if (e.button === 2) ctl.open = 1;
-  else if (e.button === 0) { game.drop(0); ctl.hold = true; }
+  else if (e.button === 0) startSwipe(e.clientX, e.clientY);
 });
 addEventListener('pointerup', (e) => {
   if (e.pointerType !== 'mouse') return;
   if (e.button === 2) ctl.open = 0;
-  if (e.button === 0) ctl.hold = false;
+  if (e.button === 0 && ctl.hold) { ctl.hold = false; game.releaseServe(); }
 });
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
+  // while the button is down the mouse swipes; otherwise it picks the stroke
+  if (ctl.hold) { moveSwipe(e.clientX, e.clientY, swipeFull()); return; }
   ctl.px = clamp((e.clientX / innerWidth - 0.5) * 2.6, -1, 1);
   ctl.py = clamp((0.58 - e.clientY / innerHeight) * 2.8, -1, 1);
 });
@@ -266,9 +280,9 @@ zone.addEventListener('pointercancel', stickUp);
 
 // The pad is four quadrants: left half backhand, right half forehand, top high, bottom low.
 // With tracking off it's an absolute map of the paddle: where your thumb is, the paddle is.
-const padZone = $('padZone'), padBox = $('padBox'), padDot = $('padDot'), padQ = $('padQ');
+const padZone = $('padZone'), padBox = $('padBox'), padDot = $('padDot'), padQ = $('padQ'), padLine = $('padLine');
 let padId = null;
-const padMove = (e) => {
+const padPick = (e) => {
   const r = padBox.getBoundingClientRect();
   ctl.px = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1) * 1.05;
   ctl.py = clamp(1 - ((e.clientY - r.top) / r.height) * 2, -1, 1) * 1.05;
@@ -277,12 +291,11 @@ padZone.addEventListener('pointerdown', (e) => {
   if (padId !== null) return;
   padId = e.pointerId; padZone.setPointerCapture(e.pointerId);
   sound.init();
-  game.drop(0);
-  ctl.hold = true;
-  padMove(e);
+  padPick(e); // where you touch down picks the stroke
+  startSwipe(e.clientX, e.clientY);
 });
-padZone.addEventListener('pointermove', (e) => { if (e.pointerId === padId) padMove(e); });
-const padUp = (e) => { if (e.pointerId === padId) { padId = null; ctl.hold = false; } };
+padZone.addEventListener('pointermove', (e) => { if (e.pointerId === padId) moveSwipe(e.clientX, e.clientY, swipeFull()); });
+const padUp = (e) => { if (e.pointerId === padId) { padId = null; ctl.hold = false; game.releaseServe(); } };
 padZone.addEventListener('pointerup', padUp);
 padZone.addEventListener('pointercancel', padUp);
 
@@ -298,12 +311,12 @@ function readInput(a) {
     const l = Math.hypot(x, z) || 1;
     inp.mx = x / l; inp.mz = z / l; inp.sprint = keys.has('shift');
   }
-  inp.px = ctl.px; inp.py = ctl.py; inp.open = ctl.open; inp.hold = ctl.hold;
+  inp.px = ctl.px; inp.py = ctl.py; inp.open = ctl.open; inp.hold = ctl.hold; inp.power = ctl.power; inp.aimX = ctl.aimX;
 }
 
 // ---------- loop ----------
 const DT = 1 / 240;
-let acc = 0, last = performance.now(), clock = 0;
+let acc = 0, last = performance.now(), clock = 0, previewTick = 0, preview = null;
 function frame(now) {
   // online play must track real time; offline we clamp long frames instead
   const dt = Math.min(game.mode === 'online' ? 0.25 : 0.05, (now - last) / 1000);
@@ -317,12 +330,17 @@ function frame(now) {
   bodies[0].update(dt, game.human);
   bodies[1].update(dt, game.opp);
 
-  view.reticle.visible = false;
   // aim line while it's your ball to hit: your serve, or a ball coming to you
   const me = game.human, R = game.ref.rally;
   const myBall = (game.state === 'serve' && game.setup?.server === 0) || (game.state === 'live' && R?.last === 1);
-  if (me.assist > 0 && myBall) view.showAim(me.aim ? me.aim.x : me.paddle.p.x, me.paddle.p.z, me.predictYaw(), me.side);
-  else view.aimLine.visible = false;
+  // while you swipe: where a clean, on-time hit would land
+  const serving = game.state === 'serve' && game.setup?.server === 0;
+  if (myBall && ctl.hold && (me.aim || serving)) {
+    if ((previewTick = (previewTick + 1) % 4) === 0) preview = serving ? game.servePreview() : me.previewLanding();
+    const from = serving ? game.ball.p : { x: me.aim.x, z: me.paddle.p.z };
+    if (preview) view.showShot(from.x, from.z, preview.x, preview.z, preview.net);
+    else view.hideShot();
+  } else { view.hideShot(); preview = null; }
   const pv = game.preview;
   view.preview.visible = !!(game.mode === 'cpu' && game.settings.assist && pv && game.state === 'live' && game.ref.rally.last === 1 && game.ref.rally.bounces === 0);
   if (pv) view.preview.position.set(pv.x, 0.011, pv.z);
@@ -330,9 +348,18 @@ function frame(now) {
   padDot.style.left = `${(clamp(ctl.px, -1, 1) + 1) * 50}%`;
   padDot.style.top = `${(1 - clamp(ctl.py, -1, 1)) * 50}%`;
   padDot.style.background = ctl.hold ? 'var(--ball)' : '';
+  if (ctl.hold && touchMode) {
+    const len = Math.hypot(swipe.dx, swipe.dy), r = padBox.getBoundingClientRect();
+    padLine.style.display = 'block';
+    padLine.style.left = `${swipe.x0 - r.left}px`; padLine.style.top = `${swipe.y0 - r.top}px`;
+    padLine.style.width = `${len}px`;
+    padLine.style.transform = `rotate(${Math.atan2(swipe.dy, swipe.dx)}rad)`;
+    padLine.style.background = ctl.power >= 1 ? 'var(--cpu)' : 'var(--ball)';
+    padDot.style.left = `${swipe.x0 - r.left}px`; padDot.style.top = `${swipe.y0 - r.top}px`;
+  } else padLine.style.display = 'none';
   padQ.style.left = ctl.px >= 0 ? '50%' : '0';
   padQ.style.top = ctl.py > 0 ? '0' : '50%';
-  const w = game.human.wind > 0 ? Math.min(game.human.wind / 0.55, 1) : 0;
+  const w = ctl.hold ? ctl.power : 0;
   $('wind').style.width = `${w * 100}%`;
   $('wind').style.background = w >= 1 ? 'var(--cpu)' : 'var(--ball)';
   $('stam').style.width = `${game.human.stamina * 100}%`;

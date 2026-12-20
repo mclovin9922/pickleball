@@ -28,9 +28,10 @@ const rallies = [];
 for (let i = 0; i < 240 * 60 * 40 && g.state !== 'over'; i++) {
   const R = g.ref.rally;
   if (g.state === 'serve' && g.setup.server === 0) {
-    inp.mx = inp.mz = 0; inp.px = level === 'off' ? 0.4 : Math.sign(g.setup.serveX) * 0.15 + gauss() * 0.2; inp.py = -0.45;
+    inp.mx = inp.mz = 0; inp.px = 0.4; inp.py = -0.45; inp.power = 0.75 + gauss() * 0.1; inp.aimX = -Math.sign(g.setup.serveX) * 0.5 + gauss() * 0.08;
     if (!serveAt) serveAt = g.t + 1.2;
-    if (g.t > serveAt && !plan) { g.drop(0); inp.hold = true; plan = { rel: g.t + 0.3 + gauss() * 0.05, serve: true }; faced++; }
+    if (g.t > serveAt && !plan) { inp.hold = true; plan = { rel: g.t + 0.5, serve: true }; faced++; }
+    if (plan?.serve && g.t > plan.rel) { inp.hold = false; g.releaseServe(); }
   } else if (g.state === 'live' && R.last === 1 && R.shots !== seen) {
     seen = R.shots; faced++;
     const pr = predict(g.ball, 2.6).path;
@@ -39,7 +40,7 @@ for (let i = 0; i < 240 * 60 * 40 && g.state !== 'over'; i++) {
     const hand = level === 'off' || Math.random() < 0.5 ? 1 : -1; // forehand or backhand
     plan = c ? {
       hand, x: c.x - hand * 0.5 + gauss() * ERR.x, z: c.z + 0.5 + gauss() * ERR.z, h: c.y + gauss() * ERR.h,
-      rel: g.t + c.t - 0.07 + gauss() * ERR.t, hold: g.t + c.t - 0.37, start: g.t + ERR.react, aim: (Math.random() - 0.5) - h.pos.x * 0.15,
+      relAt: 0.1 + gauss() * ERR.t, start: g.t + ERR.react, aimX: (Math.random() - 0.5) * 1.2, power: 0.5 + gauss() * 0.06,
     } : null;
   }
   if (plan && !plan.serve && g.state === 'live') {
@@ -48,7 +49,12 @@ for (let i = 0; i < 240 * 60 * 40 && g.state !== 'over'; i++) {
       inp.mx = d > 0.12 ? dx / d : 0; inp.mz = d > 0.12 ? dz / d : 0; inp.sprint = d > 2;
     }
     inp.px = plan.hand * 0.55; inp.py = ((plan.h - 0.12) / 2.18) * 2 - 1;
-    inp.hold = g.t > plan.hold && g.t < plan.rel;
+    inp.power = plan.power; inp.aimX = plan.aimX;
+    if (!plan.released) {
+      if (!plan.held && h.aim && h.aim.dt < 0.55) plan.held = true;
+      if (plan.held && h.aim && h.aim.dt <= plan.relAt) plan.released = true;
+    }
+    inp.hold = !!plan.held && !plan.released;
   } else if (plan?.serve) { if (g.t > plan.rel) inp.hold = false; }
   else { inp.mx = inp.mz = 0; inp.hold = false; }
   const before = g.state;

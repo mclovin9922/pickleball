@@ -1,5 +1,5 @@
 import { COURT, PLAYER, PADDLE, clamp, lerp } from './constants.js';
-import { reflect, netClearance } from './physics.js';
+import { reflect, netClearance, flight } from './physics.js';
 
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
@@ -37,12 +37,14 @@ export function paddleOffset(px, py, wind = 0, swing = null, place = null, rise 
 const LEAD = 0.07;      // a swing meets the ball about this long after release
 const EARLY_MAX = 0.14; // longest an early release is held, at full assist
 const WRIST = 16;       // how fast tracking slides the face onto the ball's line (1/s)
-const AIM_GAIN = 0.34;  // face turn per metre the ball is met out to the side (+ cross-court)
-const CROSS = 0.35;
-const YAW_MAX = 0.3;    // sharpest angle from contact position (radians)
+const CROSS = 0.35;     // how far past the body's centre a forehand or backhand still reaches
 const REACH_T = PLAYER.REACH + 0.3; // furthest out to the side tracking will reach
-/** Face turn for meeting the ball lat metres out to the side; levels off at YAW_MAX. */
-const angleFor = (lat) => -YAW_MAX * Math.tanh((lat * AIM_GAIN) / YAW_MAX);     // how far past the body's centre a forehand or backhand still reaches
+const WIND_RATE = WIND_FULL / 0.3;  // the paddle takes 0.3 s to wind all the way back
+export const AIM_X = COURT.HW;      // full swipe left or right aims at that sideline
+const TIMING_PULL = 1.1;            // radians of pull or push per second early or late
+const PULL_MAX = 0.14;
+const SERVE_DELAY = 0.05; // drop-to-swing time for a serve
+const SERVE_ARC = 0.8; // extra serve net margin at a full swipe
 
 export const READY = { px: 0.5, py: -0.3 };
 
@@ -54,7 +56,7 @@ export class Athlete {
     this.vel = { x: 0, z: 0 };
     this.acc = { x: 0, z: 0 };
     this.stamina = 1;
-    this.input = { mx: 0, mz: 0, sprint: false, px: READY.px, py: READY.py, open: 0, hold: false };
+    this.input = { mx: 0, mz: 0, sprint: false, px: READY.px, py: READY.py, open: 0, hold: false, power: 0, aimX: 0 };
     this.wind = 0;
     this.swing = null;
     this.held = false;
@@ -69,7 +71,9 @@ export class Athlete {
     this.track = null;  // predicted incoming flight, for paddle tracking
     this.assist = 0;    // 0 = no tracking, 1 = full
     this.aim = null;
-    this.facing = 0;    // stance turn (radians); a server turns toward the diagonal box
+    this.serveOnRelease = false; // set when letting go should drop the ball and serve
+    this.autoServe = false;
+    this.serveDelay = SERVE_DELAY;
     this.snapPaddle();
   }
 
@@ -78,6 +82,7 @@ export class Athlete {
     this.vel.x = this.vel.z = 0;
     this.script = null;
     this.track = null; this.aim = null; this.pending = null; this.wind = 0; this.swing = null;
+    this.serveOnRelease = false; this.autoServe = false;
     this.snapPaddle();
   }
 
@@ -110,11 +115,17 @@ export class Athlete {
     return { x: this.pos.x + s * o.lat, y: o.y, z: this.pos.z - s * o.fwd };
   }
 
-  /** Face turn the contact point gives: met wide goes cross-court, close in goes down the line. */
-  yawAt(x) { return this.facing + angleFor((x - this.pos.x) * this.side); }
+  /** Where the swipe aims: a point across the opponent's court (x) at mid depth. Shots head along the line to it. */
+  target() {
+    const s = this.side;
+    return { x: s * clamp(this.input.aimX || 0, -1, 1) * AIM_X, z: -s * COURT.HL * 0.55 };
+  }
 
-  /** Where the shot is headed, for the aim line: from the tracked contact point. */
-  predictYaw() { return this.yawAt(this.aim ? this.aim.x : this.paddle.p.x); }
+  /** Face direction (yaw, + toward the player's right) that points from p toward the target. */
+  yawTo(p) {
+    const s = this.side, T = this.target();
+    return Math.atan2((T.x - p.x) * s, (p.z - T.z) * s);
+  }
 
   /**
    * Where the incoming ball will cross the paddle's current depth, from the
@@ -130,7 +141,7 @@ export class Athlete {
       const k = path.findIndex((q) => tr.t0 + q.t >= t + LEAD);
       if (k < 0) return;
       const q = path[k];
-      this.aim = { x: q.x, y: clamp(q.y, PADDLE.MIN_Y, PADDLE.SERVE_MAX_Y - 0.1), w: A, dt: LEAD };
+      this.aim = { x: q.x, y: clamp(q.y, PADDLE.MIN_Y, PADDLE.SERVE_MAX_Y - 0.1), w: A, dt: LEAD, v: { x: q.vx, y: q.vy, z: q.vz } };
       return;
     }
     // in the kitchen a volley is a fault, so only the bounce is tracked there
@@ -150,7 +161,8 @@ export class Athlete {
       const onSide = clamp((rel * this.hand() + CROSS) / 0.2, 0, 1);
       // full strength inside 0.6 s, fading out with distance at the edge of reach
       const w = A * onSide * clamp((1.4 - dt) / 0.8, 0, 1) * clamp((REACH_T - lat) / 0.25, 0, 1);
-      this.aim = { x, y: Math.max(y, PADDLE.MIN_Y), w, dt };
+      const v = { x: p0.vx + (p1.vx - p0.vx) * f, y: p0.vy + (p1.vy - p0.vy) * f, z: p0.vz + (p1.vz - p0.vz) * f };
+      this.aim = { x, y: Math.max(y, PADDLE.MIN_Y), w, dt, v };
       return;
     }
   }
@@ -189,6 +201,7 @@ export class Athlete {
 
   stepPaddle(dt, t) {
     const pd = this.paddle, s = this.side;
+    this.clock = t;
     this.padPrev = { ...pd.p };
     pd.cool = Math.max(0, pd.cool - dt);
     const sc = this.script;
@@ -204,16 +217,30 @@ export class Athlete {
     }
     if (sc && t > sc.t1) this.script = null;
     // hold to wind, release to swing
+    // touch down to wind up, swipe for power (and aim), lift to swing
     const hold = !!this.input.hold;
-    if (hold) { this.wind += dt; this.swing = null; this.pending = null; }
-    else if (this.held) {
+    if (hold) {
+      const want = clamp(this.input.power ?? 1, 0, 1) * WIND_FULL;
+      this.wind = this.wind < want ? Math.min(want, this.wind + WIND_RATE * dt) : Math.max(want, this.wind - WIND_RATE * dt);
+      this.wind = Math.max(this.wind, 1e-3);
+      this.swing = null; this.pending = null; this.autoServe = false;
+    } else if (this.held && this.serveOnRelease) {
+      // serve: the ball is dropped as you let go and the swing is timed to meet it
+      // below the waist, so the serve is all about where you aimed it and how hard
+      this.serveOnRelease = false; this.autoServe = true; this.tRel = t;
+      this.pending = { at: t + this.serveDelay, power: this.swingPower(), auto: true };
+      this.relPower = this.pending.power;
+    } else if (this.held) {
+      this.tRel = t; // judged at contact against when this swing peaks
       // timing window: a swing released a little early is held at the top
-      // until the ball is close enough for it to meet the ball
+      // until the ball is close enough for it to meet the ball. The ball
+      // still comes off as an early swing would send it.
       const early = this.aim ? this.aim.dt - LEAD : 0;
       const delay = clamp(early, 0, EARLY_MAX * (this.assist || 0));
-      this.pending = { at: t + delay, power: clamp(this.wind / WIND_FULL, 0.08, 1) };
+      this.pending = { at: t + delay, power: this.swingPower() };
+      this.relPower = this.pending.power;
     }
-    if (this.pending && (t >= this.pending.at - 1e-9 || (this.aim && this.aim.dt <= LEAD))) {
+    if (this.pending && (t >= this.pending.at - 1e-9 || (!this.pending.auto && this.aim && this.aim.dt <= LEAD))) {
       this.swing = { t: 0, power: this.pending.power };
       this.pending = null; this.wind = 0;
     }
@@ -250,9 +277,8 @@ export class Athlete {
     const vLat = rv.x * s;
     const h = pd.p.y;
     let pitch = 0.12 + this.input.open * 0.75 + Math.max(0, 0.6 - h) * 0.55 - Math.max(0, h - 1.7) * 0.7;
-    // aim: with tracking, the hands are already on the ball, so the
-    // left-right control points the face instead of placing the paddle
-    const yaw = clamp(this.facing + angleFor(lat) + vLat * 0.025, -0.6, 0.6);
+    // the face turns toward where the swipe aims
+    const yaw = clamp(this.yawTo(pd.p) + vLat * 0.025, -0.8, 0.8);
     const f = { x: 0, z: -s }, r = { x: s, z: 0 };
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     const nt = { x: (f.x * cy + r.x * sy) * cp, y: sp, z: (f.z * cy + r.z * sy) * cp };
@@ -262,32 +288,101 @@ export class Athlete {
     pd.n = { x: n.x / nl, y: n.y / nl, z: n.z / nl };
   }
 
+  /**
+   * Grip at contact. Turns the face toward the swipe's target and tilts it to
+   * the lowest angle that clears the net, using the real contact (pace lost
+   * off-centre, twist, spin). Depth is left to the swing's power, and the
+   * timing of the release pulls or pushes the shot off line.
+   */
   instinct(ball, pad, ctx = {}) {
     if (this.script) return pad.n;
     const twist = ctx.twist || ((q) => q), e = ctx.e ?? PADDLE.REST;
-    const n = pad.n;
-    const hl = Math.hypot(n.x, n.z) || 1;
-    const hx = n.x / hl, hz = n.z / hl;
-    const want = 0.12 + this.input.open * 1.1;
-    const at = (phi) => {
-      const m = { x: hx * Math.cos(phi), y: Math.sin(phi), z: hz * Math.cos(phi) };
-      const v = reflect(ball.v, pad.v, twist(m), e, ball.spin);
-      return v ? netClearance(ball.p, v, v.spin) : -Infinity;
+    const s = this.side, T = this.target();
+    // a serve has time to set up, so it's given more net margin as the swipe
+    // lengthens, which carries it deeper into the box
+    const sv = this.autoServe || this.previewServe;
+    const want = 0.12 + this.input.open * 1.1 + (sv ? SERVE_ARC * clamp(this.input.power, 0, 1) : 0);
+    const face = (yaw, phi) => {
+      const hx = s * Math.sin(yaw), hz = -s * Math.cos(yaw);
+      return { x: hx * Math.cos(phi), y: Math.sin(phi), z: hz * Math.cos(phi) };
     };
-    let lo = -0.7, best = -0.7, bestC = -Infinity, found = null;
-    for (let phi = -0.7; phi <= 1.25; phi += 0.1) {
-      const c = at(phi);
-      if (c > bestC) { bestC = c; best = phi; }
-      if (c >= want) { found = phi; break; }
-      lo = phi;
-    }
-    let phi = best;
-    if (found !== null) {
+    const pitchFor = (yaw) => {
+      const at = (phi) => {
+        const v = reflect(ball.v, pad.v, twist(face(yaw, phi)), e, ball.spin);
+        return v ? netClearance(ball.p, v, v.spin) : -Infinity;
+      };
+      let lo = -0.7, best = -0.7, bestC = -Infinity, found = null;
+      for (let phi = -0.7; phi <= 1.25; phi += 0.1) {
+        const c = at(phi);
+        if (c > bestC) { bestC = c; best = phi; }
+        if (c >= want) { found = phi; break; }
+        lo = phi;
+      }
+      if (found === null) return best;
       let a = found === -0.7 ? -0.7 : lo, b = found;
       if (found > -0.7) for (let i = 0; i < 6; i++) { const mid = (a + b) / 2; if (at(mid) >= want) b = mid; else a = mid; }
-      phi = b;
+      return b;
+    };
+    // aim: turn the face until a clean hit heads along the line to the target
+    let yaw = this.yawTo(ball.p), phi = pitchFor(yaw);
+    for (let i = 0; i < 3; i++) {
+      const v = reflect(ball.v, pad.v, face(yaw, phi), e, ball.spin);
+      if (!v) break;
+      const L = flight(ball.p, v, v.spin);
+      const got = Math.atan2((L.x - ball.p.x) * s, (ball.p.z - L.z) * s);
+      const wantA = Math.atan2((T.x - ball.p.x) * s, (ball.p.z - T.z) * s);
+      if (!isFinite(got) || !isFinite(wantA)) break;
+      yaw = clamp(yaw + (wantA - got), -0.8, 0.8);
+      phi = pitchFor(yaw);
     }
-    return { x: hx * Math.cos(phi), y: Math.sin(phi), z: hz * Math.cos(phi) };
+    // timing: early pulls the ball across the body, late pushes it away
+    const hand = (ball.p.x - this.pos.x) * s >= 0 ? 1 : -1;
+    yaw += clamp(hand * this.lateness() * TIMING_PULL, -PULL_MAX, PULL_MAX);
+    return face(yaw, phi);
+  }
+
+  /**
+   * Swing power from the swipe. A dropped serve has no incoming pace to work
+   * with, so on the serve the swipe's range starts higher.
+   */
+  swingPower() {
+    const p = clamp(this.input.power ?? this.wind / WIND_FULL, 0, 1);
+    return this.track?.serve ? 0.4 + 0.6 * p : Math.max(0.08, p);
+  }
+
+  /** Seconds this contact is late (+) or early (-) against the swing's peak; 0 for a block. */
+  lateness() {
+    if (this.preview || this.autoServe) return 0;
+    if (this.held) return 0.12; // still winding when the ball arrived
+    if (!(this.swing || this.pending) || this.tRel == null) return 0;
+    // released long before contact = swung early (the paddle is past its peak, pulling
+    // the ball across); contact before the peak = swung late (pushed away)
+    const late = clamp(peakTime(this.relPower ?? 0.5) - (this.clock - this.tRel), -0.25, 0.25);
+    this.lastLate = late;
+    return late;
+  }
+
+  /**
+   * Where a clean, on-time hit would land with the current swipe, for the
+   * target marker. Uses the tracked contact point and the paddle speed this
+   * power produces.
+   */
+  previewLanding(serveAt = null) {
+    const aim = serveAt || this.aim;
+    if (!aim || !aim.v) return null;
+    const s = this.side, pw = serveAt ? 0.4 + 0.6 * clamp(this.input.power, 0, 1) : this.swingPower();
+    const sp = swingSpeed(pw) * (serveAt ? 0.81 : 0.9); // calibrated against real swings
+    const ball = { p: { x: aim.x, y: aim.y, z: aim.z ?? this.paddle.p.z }, v: { ...aim.v }, spin: 0 };
+    const yaw = this.yawTo(ball.p);
+    const pad = { p: ball.p, v: { x: this.vel.x + s * Math.sin(yaw) * sp * 0.15, y: 0, z: this.vel.z - s * sp } };
+    this.preview = true; this.previewServe = !!serveAt;
+    const n = this.instinct(ball, pad);
+    this.preview = false; this.previewServe = false;
+    const v = reflect(ball.v, pad.v, n);
+    if (!v) return null;
+    const clear = netClearance(ball.p, v, v.spin);
+    const L = flight(ball.p, v, v.spin);
+    return { x: L.x, z: L.z, net: clear < 0 };
   }
 
   /** Compact state for the network. */
@@ -299,4 +394,26 @@ export class Athlete {
       p: [r(p.p.x), r(p.p.y), r(p.p.z)], v: [r(p.v.x), r(p.v.y), r(p.v.z)], n: [r(p.n.x), r(p.n.y), r(p.n.z)],
     };
   }
+}
+
+/** Peak forward paddle speed (m/s) of a swing of each power, and when it peaks after release. Measured once. */
+const SPEEDS = [], PEAKS = [];
+for (let i = 0; i <= 10; i++) {
+  const a = new Athlete(1), pw = Math.max(0.08, i / 10);
+  a.input.power = pw; a.input.hold = true;
+  let t = 0;
+  for (; t < 0.45; t += 1 / 240) a.step(1 / 240, t);
+  a.input.hold = false;
+  const t0 = t;
+  let best = 0, bt = LEAD;
+  for (; t < t0 + 0.3; t += 1 / 240) { a.step(1 / 240, t); if (-a.paddle.v.z > best) { best = -a.paddle.v.z; bt = t - t0; } }
+  SPEEDS.push(best); PEAKS.push(bt);
+}
+function peakTime(power) {
+  const f = clamp(power, 0, 1) * 10, i = Math.min(9, Math.floor(f));
+  return PEAKS[i] + (PEAKS[i + 1] - PEAKS[i]) * (f - i);
+}
+export function swingSpeed(power) {
+  const f = clamp(power, 0, 1) * 10, i = Math.min(9, Math.floor(f));
+  return SPEEDS[i] + (SPEEDS[i + 1] - SPEEDS[i]) * (f - i);
 }

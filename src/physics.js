@@ -87,8 +87,8 @@ export function predict(b, duration = 3.5, dt = 1 / 120, useNet = true) {
   return { path, netHit, firstBounce };
 }
 
-/** Simulate until first ground contact, ignoring the net. Reports net clearance. */
-function flight(p0, v0, spin) {
+/** Simulate until first ground contact, ignoring the net. Reports where it lands and net clearance. */
+export function flight(p0, v0, spin) {
   const s = { p: { ...p0 }, v: { ...v0 }, spin, inNet: false };
   const dt = 1 / 240;
   let clear = Infinity, t = 0;
