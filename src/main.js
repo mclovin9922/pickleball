@@ -6,6 +6,27 @@ import { Net } from './net.js';
 import { READY } from './athlete.js';
 import { haptic, hapticWin, setHaptics, initNative, isNative } from './native.js';
 
+// Inside the Claude app the page can be taller than the part that's on screen
+// (the app's header pushes it down). Measure what's really visible and fit the
+// whole game, canvas and controls, into that.
+const vis = { l: 0, t: 0, w: innerWidth, h: innerHeight };
+function fitVisible(r) {
+  const ok = r && r.width > 120 && r.height > 120;
+  const c = ok ? { t: r.top, l: r.left, b: innerHeight - r.bottom, r: innerWidth - r.right } : { t: 0, l: 0, b: 0, r: 0 };
+  for (const k in c) c[k] = Math.max(0, Math.round(c[k]));
+  const st = document.documentElement.style;
+  st.setProperty('--ct', `${c.t}px`); st.setProperty('--cl', `${c.l}px`);
+  st.setProperty('--cb', `${c.b}px`); st.setProperty('--cr', `${c.r}px`);
+  Object.assign(vis, { l: c.l, t: c.t, w: innerWidth - c.l - c.r, h: innerHeight - c.t - c.b });
+  dispatchEvent(new Event('viewfit'));
+}
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver((es) => fitVisible(es[es.length - 1].intersectionRect),
+    { threshold: Array.from({ length: 101 }, (_, i) => i / 100) });
+  io.observe(document.documentElement);
+  addEventListener('resize', () => { io.unobserve(document.documentElement); io.observe(document.documentElement); });
+}
+
 const $ = (id) => document.getElementById(id);
 const view = new Renderer($('c'));
 const sound = new Sound();
@@ -205,11 +226,14 @@ function startSwipe(x, y) { swipe.x0 = x; swipe.y0 = y; swipe.dx = swipe.dy = 0;
 function moveSwipe(x, y, full) {
   swipe.dx = x - swipe.x0; swipe.dy = y - swipe.y0;
   const len = Math.hypot(swipe.dx, swipe.dy);
-  ctl.power = clamp(len / full, 0, 1);
+  // a little dead zone, then an easing curve: quick flicks land in the medium
+  // range and only a long, deliberate swipe reaches full power
+  ctl.power = clamp((len - SWIPE_DEAD) / (full - SWIPE_DEAD), 0, 1) ** SWIPE_CURVE;
   // aim from the swipe's angle off straight up: about 35 degrees reaches a sideline
   if (len > 10) ctl.aimX = clamp(Math.atan2(swipe.dx, Math.max(-swipe.dy, 8)) / 0.62, -1, 1);
 }
-const swipeFull = () => clamp(innerHeight * 0.34, 100, 240);
+const SWIPE_DEAD = 10, SWIPE_CURVE = 1.6;
+const swipeFull = () => clamp(vis.h * 0.55, 160, 380);
 const typing = () => document.activeElement?.tagName === 'INPUT';
 addEventListener('keydown', (e) => {
   if (typing() || e.repeat) return;
@@ -241,8 +265,8 @@ canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
   // while the button is down the mouse swipes; otherwise it picks the stroke
   if (ctl.hold) { moveSwipe(e.clientX, e.clientY, swipeFull()); return; }
-  ctl.px = clamp((e.clientX / innerWidth - 0.5) * 2.6, -1, 1);
-  ctl.py = clamp((0.58 - e.clientY / innerHeight) * 2.8, -1, 1);
+  ctl.px = clamp(((e.clientX - vis.l) / vis.w - 0.5) * 2.6, -1, 1);
+  ctl.py = clamp((0.58 - (e.clientY - vis.t) / vis.h) * 2.8, -1, 1);
 });
 document.addEventListener('touchstart', () => { if (!touchMode) setTouch(true); sound.init(); }, { passive: true });
 
@@ -250,9 +274,9 @@ document.addEventListener('touchstart', () => { if (!touchMode) setTouch(true); 
 const stick = { active: null, ox: 0, oy: 0, x: 0, y: 0, sprint: false };
 const stickEl = $('stick'), knob = stickEl.querySelector('i');
 const STICK_R = 52;
-const placeStick = (x, y) => { stickEl.style.left = `${x}px`; stickEl.style.top = `${y}px`; };
-const homeStick = () => placeStick(Math.max(110, innerWidth * 0.13), innerHeight - Math.max(110, innerHeight * 0.26));
-homeStick(); addEventListener('resize', homeStick);
+const placeStick = (x, y) => { stickEl.style.left = `${x - vis.l}px`; stickEl.style.top = `${y - vis.t}px`; };
+const homeStick = () => placeStick(vis.l + Math.max(110, vis.w * 0.13), vis.t + vis.h - Math.max(110, vis.h * 0.26));
+homeStick(); addEventListener('resize', homeStick); addEventListener('viewfit', () => { if (stick.active === null) homeStick(); });
 const zone = $('stickZone');
 zone.addEventListener('pointerdown', (e) => {
   if (stick.active !== null) return;

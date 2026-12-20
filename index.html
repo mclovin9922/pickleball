@@ -20,6 +20,9 @@
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+/* the body is the visible part of the page (see fitVisible in main.js); the
+   transform makes it the box that all fixed-position children are laid out in */
+body{position:fixed;top:var(--ct,0px);left:var(--cl,0px);right:var(--cr,0px);bottom:var(--cb,0px);height:auto;transform:translateZ(0)}
 canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 button{font:inherit;color:inherit}
 .hud{position:fixed;inset:0;pointer-events:none;padding:calc(var(--st) + var(--pad)) calc(var(--sr) + var(--pad)) calc(var(--sb) + var(--pad)) calc(var(--sl) + var(--pad))}
@@ -190,7 +193,7 @@ body.touch .desk-only{display:none!important}
   <div class="card">
     <h1>How to play</h1>
     <p><b>Pick your stroke.</b> <span class="desk-only">Where the mouse is when you press picks it: left of centre is a backhand, right is a forehand, up takes the ball high, down takes it low.</span><span class="touch-only">Where your right thumb lands on the pad picks it: backhand or forehand, high or low.</span> High meets the ball out in front with a flat punch, or a smash overhead. Low lets it come to you and brushes up for topspin.</p>
-    <p><b>Swipe to aim and power.</b> <span class="desk-only">Hold the left button and drag</span><span class="touch-only">Keep your thumb down and swipe</span>: the direction aims across the other court, and the length sets power. A short swipe is a dink or drop, a medium one a solid drive, and a long one a rip that's easy to put long. A marker on the court shows where a clean hit would land, and turns red if it would find the net. Let go to swing.</p>
+    <p><b>Swipe to aim and power.</b> <span class="desk-only">Hold the left button and drag</span><span class="touch-only">Keep your thumb down and swipe</span>: the direction aims across the other court, and the length sets power. A short swipe is a dink or drop, a medium one a solid drive, and only a long, deliberate one a rip that's easy to put long. A marker on the court shows where a clean hit would land, and turns red if it would find the net. Let go to swing.</p>
     <p><b>Execution decides where it really goes.</b> Release just before the ball arrives. Swing late and the ball goes out to your off side; early and it's pulled across. Edge hits lose pace and fly off line. Your grip sets the face to just clear the net<span class="desk-only">. Hold the right button to open it for lobs and floaty drops</span>.</p>
     <p><b>Reach.</b> With paddle tracking on (set in the menu), your hands find the ball's line on the side you picked, out to a full stretch. A ball on your other side will be missed. Tracking never times the swing, aims or picks the power.</p>
     <p><b>Move</b> with <span class="desk-only">WASD and hold Shift to sprint</span><span class="touch-only">your left thumb, and push to the edge to sprint</span>. Bodies have weight, so stopping late and lunging cost you.</p>

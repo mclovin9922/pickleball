@@ -44,6 +44,8 @@ export const AIM_X = COURT.HW;      // full swipe left or right aims at that sid
 const TIMING_PULL = 1.1;            // radians of pull or push per second early or late
 const PULL_MAX = 0.14;
 const SERVE_DELAY = 0.05; // drop-to-swing time for a serve
+// swing power of a serve from the swipe: even a tap gets a soft serve over
+const servePow = (p) => 0.75 + 0.25 * Math.max(0.15, clamp(p ?? 0, 0, 1));
 const SERVE_ARC = 0.8; // extra serve net margin at a full swipe
 
 export const READY = { px: 0.5, py: -0.3 };
@@ -301,7 +303,7 @@ export class Athlete {
     // a serve has time to set up, so it's given more net margin as the swipe
     // lengthens, which carries it deeper into the box
     const sv = this.autoServe || this.previewServe;
-    const want = 0.12 + this.input.open * 1.1 + (sv ? SERVE_ARC * clamp(this.input.power, 0, 1) : 0);
+    const want = 0.12 + this.input.open * 1.1 + (sv ? SERVE_ARC * (0.3 + 0.7 * Math.max(0.15, clamp(this.input.power, 0, 1))) : 0);
     const face = (yaw, phi) => {
       const hx = s * Math.sin(yaw), hz = -s * Math.cos(yaw);
       return { x: hx * Math.cos(phi), y: Math.sin(phi), z: hz * Math.cos(phi) };
@@ -347,7 +349,7 @@ export class Athlete {
    */
   swingPower() {
     const p = clamp(this.input.power ?? this.wind / WIND_FULL, 0, 1);
-    return this.track?.serve ? 0.4 + 0.6 * p : Math.max(0.08, p);
+    return this.track?.serve ? servePow(p) : Math.max(0.08, p);
   }
 
   /** Seconds this contact is late (+) or early (-) against the swing's peak; 0 for a block. */
@@ -370,7 +372,7 @@ export class Athlete {
   previewLanding(serveAt = null) {
     const aim = serveAt || this.aim;
     if (!aim || !aim.v) return null;
-    const s = this.side, pw = serveAt ? 0.4 + 0.6 * clamp(this.input.power, 0, 1) : this.swingPower();
+    const s = this.side, pw = serveAt ? servePow(this.input.power) : this.swingPower();
     const sp = swingSpeed(pw) * (serveAt ? 0.81 : 0.9); // calibrated against real swings
     const ball = { p: { x: aim.x, y: aim.y, z: aim.z ?? this.paddle.p.z }, v: { ...aim.v }, spin: 0 };
     const yaw = this.yawTo(ball.p);

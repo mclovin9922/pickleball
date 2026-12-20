@@ -30,10 +30,11 @@ export class Renderer {
     this.buildReticle();
     this.resize();
     addEventListener('resize', () => this.resize());
+    addEventListener('viewfit', () => this.resize());
   }
 
   resize() {
-    const w = innerWidth, h = innerHeight;
+    const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight;
     this.r.setSize(w, h, false);
     this.camera.aspect = w / h;
     // keep the whole court in frame on tall screens
