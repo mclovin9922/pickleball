@@ -12,9 +12,17 @@ npm start          # the game, on http://localhost:8080
 npm run server     # the online match server, on ws://localhost:8787
 ```
 
-**You hold the paddle.** The mouse, or your right thumb on the pad, places it across your body and at a height. Hold to wind it back and release to swing. A short wind-up makes a dink, a medium one a drive, and a full one a rip that's easy to put long or in the net. Where you meet the ball aims it, the sweet spot matters, and brushing up adds topspin.
+**You hold the paddle.** Hold to wind it back and release to swing. A short wind-up makes a dink, a medium one a drive, and a full one a rip that's easy to put long or in the net. The sweet spot matters, and brushing up adds topspin.
 
-A "grip instinct" sets the face angle to just clear the net. Hold the right mouse button to open the face for lobs and drops. The CPU plays by exactly the same contact physics, with motor noise.
+**Paddle tracking** is set in the menu: Full, Light or Off. Ranked online uses Full for everyone.
+- Once the ball is coming to you, your hands follow its line and the paddle slides onto it.
+- The mouse, or your right thumb, aims instead: left and right points the face, and a line on the court shows the direction.
+- A release up to 0.14 s early is held back so the swing still meets the ball.
+- Tracking never adds paddle speed, picks the power or swings for you.
+- It only follows the bounce when the rules say the ball must bounce, so it can't drag you into a fault.
+- With tracking off, you place the paddle across your body and up and down yourself, which is the hardest way to play.
+
+A "grip instinct" sets the face angle to just clear the net. It accounts for pace lost on off-centre hits. Hold the right mouse button to open the face for lobs and drops. The CPU plays by exactly the same contact physics, with motor noise.
 
 Move with WASD, or the left thumb stick. Shift, or pushing the stick to its edge, sprints.
 
@@ -66,3 +74,5 @@ The step-by-step guide is in [`store/APP_STORE.md`](store/APP_STORE.md). The lis
 - `store/`: App Store listing, privacy policy, screenshots and submission guide
 - `tools/sim.js`: headless CPU-vs-CPU match (`npm run sim pro elite`)
 - `tools/swingtest.js`: checks that plain control input lands shots at each power (`npm run swingtest`)
+- `tools/handtest.js`: contact rate with human-sized errors at a given tracking strength (`npm run handtest 1`)
+- `tools/playtest.js`: a clumsy scripted "human" plays the CPU through the real game (`npm run playtest full club`)

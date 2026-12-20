@@ -75,7 +75,7 @@ const fx = {
 const game = new Game(hud, sound, fx);
 
 // ---------- menus ----------
-const choice = { diff: 'club', points: 11, games: 3, assist: true, haptics: true, name: '', server: '' };
+const choice = { diff: 'club', points: 11, games: 3, tracking: 'full', assist: true, haptics: true, name: '', server: '' };
 try { Object.assign(choice, JSON.parse(localStorage.getItem('pb-settings') || '{}')); } catch {}
 const save = () => { try { localStorage.setItem('pb-settings', JSON.stringify(choice)); } catch {} };
 const opts = (row, key, list) => {
@@ -94,6 +94,7 @@ const opts = (row, key, list) => {
 opts('diffRow', 'diff', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]));
 opts('ptsRow', 'points', [[11, '11'], [15, '15'], [21, '21']]);
 opts('gmsRow', 'games', [[1, 'Single game'], [3, 'Best of 3']]);
+opts('trkRow', 'tracking', [['full', 'Full'], ['light', 'Light'], ['off', 'Off']]);
 $('assist').checked = choice.assist !== false;
 $('haptics').checked = choice.haptics !== false;
 $('nameIn').value = choice.name || '';
@@ -316,6 +317,11 @@ function frame(now) {
   bodies[1].update(dt, game.opp);
 
   view.reticle.visible = false;
+  // aim line while it's your ball to hit: your serve, or a ball coming to you
+  const me = game.human, R = game.ref.rally;
+  const myBall = (game.state === 'serve' && game.setup?.server === 0) || (game.state === 'live' && R?.last === 1);
+  if (me.assist > 0 && myBall) view.showAim(me.paddle.p.x, me.paddle.p.z, me.aimYaw() * me.assist, me.side);
+  else view.aimLine.visible = false;
   const pv = game.preview;
   view.preview.visible = !!(game.mode === 'cpu' && game.settings.assist && pv && game.state === 'live' && game.ref.rally.last === 1 && game.ref.rally.bounces === 0);
   if (pv) view.preview.position.set(pv.x, 0.011, pv.z);

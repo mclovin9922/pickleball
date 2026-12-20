@@ -162,7 +162,7 @@ export class CpuPlayer {
   update(t) {
     const me = this.me, plan = this.plan;
     const inp = me.input;
-    inp.px = READY.px; inp.py = READY.py; inp.open = 0;
+    inp.px = 0.5; inp.py = READY.py; inp.open = 0;
     inp.mx = 0; inp.mz = 0; inp.sprint = false;
     if (t < plan.reactAt) return;
     const dx = plan.target.x - me.pos.x, dz = plan.target.z - me.pos.z;

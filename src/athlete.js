@@ -28,7 +28,12 @@ export function paddleOffset(px, py, wind = 0, swing = null) {
   return { lat, y, fwd };
 }
 
-export const READY = { px: 0.5, py: -0.3 };
+const LEAD = 0.07;      // a swing meets the ball about this long after release
+const EARLY_MAX = 0.14;
+const WRIST = 16;
+const AIM_YAW = 0.32;   // full left or right on the aim control turns the face this far       // how fast tracking slides the face onto the ball's line (1/s) // longest an early release is held, at full assist
+
+export const READY = { px: 0, py: -0.3 }; // px is the aim control when tracking is on
 
 /** A player: body movement with momentum and stamina, and a physical paddle. */
 export class Athlete {
@@ -47,9 +52,12 @@ export class Athlete {
     // grip instinct: at contact, tilt the face to the lowest angle that clears
     // the net by a margin (bigger with the face opened). Pace, aim, timing and
     // sweet spot are all still the player's.
-    this.paddle.instinct = (ball, pad) => this.instinct(ball, pad);
+    this.paddle.instinct = (ball, pad, ctx) => this.instinct(ball, pad, ctx);
     this.script = null; // CPU swing path that overrides the spring
     this.speedScale = 1;
+    this.track = null;  // predicted incoming flight, for paddle tracking
+    this.assist = 0;    // 0 = no tracking, 1 = full
+    this.aim = null;
     this.snapPaddle();
   }
 
@@ -57,6 +65,7 @@ export class Athlete {
     this.pos.x = x; this.pos.z = z;
     this.vel.x = this.vel.z = 0;
     this.script = null;
+    this.track = null; this.aim = null; this.pending = null; this.wind = 0; this.swing = null;
     this.snapPaddle();
   }
 
@@ -67,9 +76,59 @@ export class Athlete {
     this.padPrev = { ...t };
   }
 
+  /** Where across the body the paddle rests: with tracking, px aims instead. */
+  placeX() { const A = this.assist || 0; return this.input.px * (1 - A) + 0.5 * A; }
+
   paddleTarget() {
-    const o = paddleOffset(this.input.px, this.input.py, this.wind, this.swing), s = this.side;
-    return { x: this.pos.x + s * o.lat, y: o.y, z: this.pos.z - s * o.fwd };
+    const o = paddleOffset(this.placeX(), this.input.py, this.wind, this.swing), s = this.side;
+    const tg = { x: this.pos.x + s * o.lat, y: o.y, z: this.pos.z - s * o.fwd };
+    const aim = this.aim;
+    if (aim && aim.w > 0) {
+      // tracking: the hands follow the ball's line. Only where (across and
+      // height) is helped; when to swing and how hard stay with the player.
+      const o0 = paddleOffset(this.placeX(), this.input.py);
+      const w = aim.w;
+      tg.x += (aim.x - (this.pos.x + s * o0.lat)) * w;
+      tg.y += (aim.y - o0.y) * w - (o.y - o0.y) * w * 0.7;
+    }
+    return tg;
+  }
+
+  /**
+   * Where the incoming ball will cross the paddle's current depth, from the
+   * predicted flight in this.track ({path, t0, bounceFirst}). Sets this.aim.
+   */
+  updateAim(t) {
+    this.aim = null;
+    const tr = this.track, A = this.assist || 0;
+    if (!tr || A <= 0 || this.script) return;
+    const s = this.side, zp = this.paddle.p.z, path = tr.path;
+    if (tr.serve) {
+      // drop serve: follow the falling ball, below the waist
+      const k = path.findIndex((q) => tr.t0 + q.t >= t + LEAD);
+      if (k < 0) return;
+      const q = path[k];
+      this.aim = { x: q.x, y: clamp(q.y, PADDLE.MIN_Y, PADDLE.SERVE_MAX_Y - 0.1), w: A, dt: LEAD };
+      return;
+    }
+    // in the kitchen a volley is a fault, so only the bounce is tracked there
+    const bounceFirst = tr.bounceFirst || Math.abs(this.pos.z) < tr.kitchen;
+    for (let i = 1; i < path.length; i++) {
+      const p0 = path[i - 1], p1 = path[i];
+      if (tr.t0 + p1.t < t) continue;
+      if ((p0.z - zp) * s >= 0 || (p1.z - zp) * s < 0) continue;
+      if (bounceFirst && p1.bounces < 1) continue;
+      if (p1.bounces > 1) return;
+      const f = (zp - p0.z) / ((p1.z - p0.z) || 1e-6);
+      const x = p0.x + (p1.x - p0.x) * f, y = p0.y + (p1.y - p0.y) * f;
+      const dt = tr.t0 + p0.t + (p1.t - p0.t) * f - t;
+      const lat = Math.abs(x - this.pos.x);
+      if (lat > PLAYER.REACH + 0.2 || y > PADDLE.MAX_Y + 0.15 || dt > 1.4) return;
+      // full strength inside 0.6 s, fading out with distance at the edge of reach
+      const w = A * clamp((1.4 - dt) / 0.8, 0, 1) * clamp((PLAYER.REACH + 0.2 - lat) / 0.35, 0, 1);
+      this.aim = { x, y: Math.max(y, PADDLE.MIN_Y), w, dt };
+      return;
+    }
   }
 
   speed() { return Math.hypot(this.vel.x, this.vel.z); }
@@ -122,10 +181,21 @@ export class Athlete {
     if (sc && t > sc.t1) this.script = null;
     // hold to wind, release to swing
     const hold = !!this.input.hold;
-    if (hold) { this.wind += dt; this.swing = null; }
-    else if (this.held) { this.swing = { t: 0, power: clamp(this.wind / WIND_FULL, 0.08, 1) }; this.wind = 0; }
+    if (hold) { this.wind += dt; this.swing = null; this.pending = null; }
+    else if (this.held) {
+      // timing window: a swing released a little early is held at the top
+      // until the ball is close enough for it to meet the ball
+      const early = this.aim ? this.aim.dt - LEAD : 0;
+      const delay = clamp(early, 0, EARLY_MAX * (this.assist || 0));
+      this.pending = { at: t + delay, power: clamp(this.wind / WIND_FULL, 0.08, 1) };
+    }
+    if (this.pending && (t >= this.pending.at - 1e-9 || (this.aim && this.aim.dt <= LEAD))) {
+      this.swing = { t: 0, power: this.pending.power };
+      this.pending = null; this.wind = 0;
+    }
     this.held = hold;
     if (this.swing && (this.swing.t += dt) > SWING_T) this.swing = null;
+    if (!sc) this.updateAim(t);
     const tg = sc && t < sc.t0 ? sc.wind : this.paddleTarget();
     const bv = { x: this.vel.x, y: 0, z: this.vel.z };
     const k = this.swing ? 110 + this.swing.power ** 2 * 750 : PADDLE.K;
@@ -142,13 +212,24 @@ export class Athlete {
       pd.v.x = bv.x + rv.x * f; pd.v.y = rv.y * f; pd.v.z = bv.z + rv.z * f;
     }
     pd.p.x += pd.v.x * dt; pd.p.y += pd.v.y * dt; pd.p.z += pd.v.z * dt;
+    const aim = this.aim;
+    if (aim && aim.w > 0) {
+      // wrist correction: slide the face onto the ball's line without adding
+      // paddle speed, so pace and spin still come only from the swing
+      const b = aim.w * (1 - Math.exp(-dt * WRIST));
+      pd.p.x += (aim.x - pd.p.x) * b;
+      pd.p.y += (aim.y - pd.p.y) * b;
+    }
     pd.p.y = clamp(pd.p.y, 0.06, 2.5);
     // face: toward the net, angled by where the paddle is and how it moves
     const lat = (pd.p.x - this.pos.x) * s;
     const vLat = rv.x * s;
     const h = pd.p.y;
     let pitch = 0.12 + this.input.open * 0.75 + Math.max(0, 0.6 - h) * 0.55 - Math.max(0, h - 1.7) * 0.7;
-    const yaw = clamp(-lat * 0.28 + vLat * 0.025, -0.6, 0.6);
+    // aim: with tracking, the hands are already on the ball, so the
+    // left-right control points the face instead of placing the paddle
+    const A = this.assist || 0;
+    const yaw = clamp((-lat * 0.28) * (1 - A) + this.aimYaw() * A + vLat * 0.025, -0.6, 0.6);
     const f = { x: 0, z: -s }, r = { x: s, z: 0 };
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     const nt = { x: (f.x * cy + r.x * sy) * cp, y: sp, z: (f.z * cy + r.z * sy) * cp };
@@ -158,16 +239,20 @@ export class Athlete {
     pd.n = { x: n.x / nl, y: n.y / nl, z: n.z / nl };
   }
 
-  instinct(ball, pad) {
+  /** Face direction the aim control asks for (radians, + toward the player's right). */
+  aimYaw() { return clamp(this.input.px, -1, 1) * AIM_YAW; }
+
+  instinct(ball, pad, ctx = {}) {
     if (this.script) return pad.n;
+    const twist = ctx.twist || ((q) => q), e = ctx.e ?? PADDLE.REST;
     const n = pad.n;
     const hl = Math.hypot(n.x, n.z) || 1;
     const hx = n.x / hl, hz = n.z / hl;
     const want = 0.12 + this.input.open * 1.1;
     const at = (phi) => {
       const m = { x: hx * Math.cos(phi), y: Math.sin(phi), z: hz * Math.cos(phi) };
-      const v = reflect(ball.v, pad.v, m);
-      return v ? netClearance(ball.p, v, v.spin) : -1;
+      const v = reflect(ball.v, pad.v, twist(m), e, ball.spin);
+      return v ? netClearance(ball.p, v, v.spin) : -Infinity;
     };
     let lo = -0.7, best = -0.7, bestC = -Infinity, found = null;
     for (let phi = -0.7; phi <= 1.25; phi += 0.1) {

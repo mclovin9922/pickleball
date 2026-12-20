@@ -27,6 +27,9 @@ Pickleball is a 1v1 game where the ball only changes course when a paddle touche
 - **Mirroring.** Each player sees themselves on the near side. The server works in a fixed frame, and player 1's client flips x and z on everything it sends and receives.
 - **Clocks** are synced with ping/pong every 2 s.
 
+## Fairness of assists
+In ranked play, paddle tracking is fixed at Full for both players (`TRACKING.ranked` in `src/constants.js`), so no one gets an edge from a different setting. Tracking runs on the client like the rest of a player's own contact. Checking it on the server is part of the server-side replay validation item in the roadmap below.
+
 ## Ranking
 Ranked matches are one game to 11. Ratings use Elo with K = 32, starting at 1200. Leaving a match counts as a loss.
 

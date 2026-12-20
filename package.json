@@ -12,7 +12,9 @@
     "ios": "npm run build && npx cap sync ios && npx cap open ios",
     "android": "npm run build && npx cap sync android && npx cap open android",
     "server": "node server/match-server.js",
-    "swingtest": "node tools/swingtest.js"
+    "swingtest": "node tools/swingtest.js",
+    "playtest": "node tools/playtest.js",
+    "handtest": "node tools/handtest.js"
   },
   "license": "MIT",
   "dependencies": {

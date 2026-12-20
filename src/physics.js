@@ -180,15 +180,18 @@ export function paddleContact(ball, ballPrev, pad, padPrev) {
   const vr = { x: ball.v.x - pad.v.x, y: ball.v.y - pad.v.y, z: ball.v.z - pad.v.z };
   if (dot(vr, n) >= 0) return null;
   const off = ld / PADDLE.FACE_R;
-  const n0 = pad.instinct ? pad.instinct(ball, pad, ballPrev) : n;
-  // off-centre: the face twists, deflecting the ball toward the offset edge
-  let m = n0;
-  if (ld > 1e-4) {
-    const tw = 0.16 * off * off;
-    m = { x: n0.x + (lat.x / ld) * tw, y: n0.y + (lat.y / ld) * tw, z: n0.z + (lat.z / ld) * tw };
-    const ml = Math.hypot(m.x, m.y, m.z); m = { x: m.x / ml, y: m.y / ml, z: m.z / ml };
-  }
   const e = PADDLE.REST - 0.38 * off * off;
+  // off-centre: the face twists, deflecting the ball toward the offset edge
+  const tw = 0.16 * off * off;
+  const twist = (q) => {
+    if (ld <= 1e-4) return q;
+    const t = { x: q.x + (lat.x / ld) * tw, y: q.y + (lat.y / ld) * tw, z: q.z + (lat.z / ld) * tw };
+    const tl = Math.hypot(t.x, t.y, t.z);
+    return { x: t.x / tl, y: t.y / tl, z: t.z / tl };
+  };
+  // the grip feels the real contact (pace lost, twist, spin) when it sets the face
+  const n0 = pad.instinct ? pad.instinct(ball, pad, { twist, e }) : n;
+  const m = twist(n0);
   const vn = dot(vr, m);
   const vt = { x: vr.x - vn * m.x, y: vr.y - vn * m.y, z: vr.z - vn * m.z };
   const k = 1 - PADDLE.MU;
@@ -228,16 +231,16 @@ function norm(v) {
 }
 
 /** Outgoing ball velocity for a centre hit with face normal n (no side effects). */
-export function reflect(v, pv, n) {
+export function reflect(v, pv, n, e = PADDLE.REST, spin0 = 0) {
   const vr = { x: v.x - pv.x, y: v.y - pv.y, z: v.z - pv.z };
   const vn = dot(vr, n);
   if (vn >= 0) return null;
-  const k = 1 - PADDLE.MU, e = PADDLE.REST;
+  const k = 1 - PADDLE.MU;
   const vt = { x: vr.x - vn * n.x, y: vr.y - vn * n.y, z: vr.z - vn * n.z };
-  return { x: pv.x + vt.x * k - e * vn * n.x, y: pv.y + vt.y * k - e * vn * n.y, z: pv.z + vt.z * k - e * vn * n.z, spin: clamp(-vt.y * 0.16, -1, 1) };
+  return { x: pv.x + vt.x * k - e * vn * n.x, y: pv.y + vt.y * k - e * vn * n.y, z: pv.z + vt.z * k - e * vn * n.z, spin: clamp(-vt.y * 0.16 - spin0 * 0.3, -1, 1) };
 }
 
-/** Height by which a ball launched with velocity v from p clears the net (-1 if it never gets there). */
+/** Height by which a ball launched with velocity v from p clears the net (-1 or less if it never gets there). */
 export function netClearance(p, v, spin) {
   const s = { p: { ...p }, v: { x: v.x, y: v.y, z: v.z }, spin, inNet: false };
   const dt = 1 / 120;
@@ -245,7 +248,8 @@ export function netClearance(p, v, spin) {
     const pz = s.p.z;
     stepBall(s, dt, false);
     if (Math.sign(pz) !== Math.sign(s.p.z)) return s.p.y - BALL.R - netHeight(s.p.x);
-    if (s.p.y <= BALL.R + 1e-3 || Math.abs(s.p.z) < 1e-3) return -1;
+    // lands short: below -1, by how far short, so a search can still rank it
+    if (s.p.y <= BALL.R + 1e-3) return -1 - Math.abs(s.p.z) / 10;
   }
   return -1;
 }

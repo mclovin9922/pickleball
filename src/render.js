@@ -252,6 +252,21 @@ export class Renderer {
     pm.visible = false;
     this.preview = pm;
     this.scene.add(pm);
+    // aim line: which way the face is pointed (direction only, not depth)
+    const ag = new THREE.PlaneGeometry(0.07, 1);
+    ag.rotateX(-Math.PI / 2); ag.translate(0, 0, -0.5);
+    this.aimLine = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: 0x2ec4b6, transparent: true, opacity: 0.55, depthWrite: false }));
+    this.aimLine.visible = false;
+    this.scene.add(this.aimLine);
+  }
+
+  /** Draw the aim line from (x, z) along yaw for side s, out to the far baseline. */
+  showAim(x, z, yaw, s) {
+    const len = (Math.abs(z) + COURT.HL) / Math.cos(yaw);
+    this.aimLine.position.set(x, 0.014, z);
+    this.aimLine.rotation.y = s > 0 ? -yaw : Math.PI - yaw;
+    this.aimLine.scale.set(1, 1, len);
+    this.aimLine.visible = true;
   }
 
   mark(x, z, color) {

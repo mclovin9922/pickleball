@@ -1,4 +1,4 @@
-import { COURT, PADDLE, DIFFICULTY, clamp } from './constants.js';
+import { COURT, PADDLE, DIFFICULTY, TRACKING, clamp } from './constants.js';
 import { makeBall, stepBall, predict, paddleContact } from './physics.js';
 import { Athlete } from './athlete.js';
 import { Referee, SIDE } from './referee.js';
@@ -20,7 +20,7 @@ export class Game {
     this.t = 0;
     this.mode = 'cpu';
     this.names = ['You', 'CPU'];
-    this.settings = { diff: 'club', points: 11, games: 3, assist: true };
+    this.settings = { diff: 'club', points: 11, games: 3, assist: true, tracking: 'full' };
     this.ref = new Referee();
     this.ref.rally = { last: null, shots: 0, bounces: 0, done: true };
     this.D = DIFFICULTY.club;
@@ -39,6 +39,8 @@ export class Game {
     this.D = DIFFICULTY[this.settings.diff];
     this.names = ['You', this.D.name];
     this.cpu = new CpuPlayer(this.opp, this.human, this.D);
+    this.human.assist = TRACKING[this.settings.tracking] ?? 1;
+    this.opp.assist = 0;
     this.ref = new Referee({ points: this.settings.points, games: this.settings.games });
     const first = Math.random() < 0.5 ? 0 : 1;
     this.ref.start(first);
@@ -53,6 +55,7 @@ export class Game {
     this.cpu = null;
     this.names = ['You', info.oppName];
     this.settings = { ...this.settings, ...info.settings, assist: false };
+    this.human.assist = TRACKING.ranked; // the same for everyone in ranked play
     this.ref = new Referee(info.settings);
     this.ref.rally = { last: null, shots: 0, bounces: 0, done: true };
     this.topSpeed = 0;
@@ -100,6 +103,7 @@ export class Game {
     this.ref.drop();
     this.hud.call('', '', '');
     if (p === 0 && this.mode === 'online') this.net.sendDrop(this.ball);
+    this.trackFor(p, true);
     if (p === 1 && this.cpu) this.cpu.read(this.ball, this.ref, this.t, true);
   }
 
@@ -127,6 +131,8 @@ export class Game {
       if (i === 0) this.cpu.read(this.ball, this.ref, this.t);
       else this.cpu.recover(this.ref, this.t);
     }
+    this.players[i].track = null;
+    this.trackFor(1 - i);
     if (i === 1) {
       const pr = predict(this.ball, 3);
       this.preview = pr.netHit ? null : pr.firstBounce;
@@ -143,7 +149,20 @@ export class Game {
     for (let k = 0, n = Math.round(clamp(elapsed, 0, 0.4) * 240); k < n; k++) {
       if (stepBall(b, 1 / 240) === 'bounce') this.onBounce();
     }
+    this.trackFor(0);
     if (this.cpu) this.cpu.read(b, this.ref, this.t);
+  }
+
+  /**
+   * Give player i the ball's predicted flight so their paddle can track it.
+   * When the rules say the ball must bounce, only the bounce is tracked, so
+   * tracking never drags a paddle into a fault.
+   */
+  trackFor(i, serve = false) {
+    const a = this.players[i];
+    if (!a.assist || (this.mode === 'online' && i === 1)) { a.track = null; return; }
+    const pr = predict(this.ball, 2.6);
+    a.track = { path: pr.path, t0: this.t, serve, bounceFirst: this.ref.mustBounce(), kitchen: COURT.NVZ };
   }
 
   remoteDrop(state) {
@@ -231,7 +250,7 @@ export class Game {
         if (res) { this.contact(i, res); break; }
       }
     }
-    if (ev === 'net' || ev === 'cord') this.sound.net();
+    if (ev === 'net' || ev === 'cord') { this.sound.net(); if (this.state === 'live') this.trackFor(this.ref.rally.last === 0 ? 1 : 0); }
     if (ev === 'cord' && this.cpu && this.ref.rally.last === 0) this.cpu.read(this.ball, this.ref, this.t);
     if (ev === 'bounce') this.onBounce();
     if (this.state === 'point') {

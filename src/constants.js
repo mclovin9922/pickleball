@@ -20,6 +20,10 @@ export const BALL = {
   LINE_TOL: 0.025,   // ball touching a line is in
 };
 
+// Paddle tracking: how strongly the hands follow the incoming ball's line.
+// Timing, power and aim stay with the player at every level.
+export const TRACKING = { full: 1, light: 0.75, off: 0, ranked: 1 };
+
 // The paddle is a physical object driven toward the player's control target.
 export const PADDLE = {
   FACE_R: 0.17,      // forgiving face radius for contact (real face ~0.1 x 0.13)
