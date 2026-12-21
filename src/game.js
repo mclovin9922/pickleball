@@ -197,7 +197,8 @@ export class Game {
 
   onBounce() {
     const b = this.ball;
-    this.sound.bounce(clamp(-b.v.y / 8 + 0.3, 0.1, 1));
+    // after the point the ball keeps settling: only real bounces make a sound
+    if (this.state !== 'point' || -b.v.y > 2) this.sound.bounce(clamp(-b.v.y / 8 + 0.3, 0.1, 1));
     const rally = this.ref.rally;
     if (!rally || rally.done) return;
     const first = rally.bounces === 0 && rally.shots > 0;

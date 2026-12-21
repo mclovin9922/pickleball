@@ -201,7 +201,7 @@ export function paddleContact(ball, ballPrev, pad, padPrev) {
   ball.v.y = pad.v.y + vt.y * k - e * vn * m.y;
   ball.v.z = pad.v.z + vt.z * k - e * vn * m.z;
   // paddle brushing up the back of the ball (ball sliding down the face) = topspin
-  ball.spin = clamp(-vt.y * 0.16 - ball.spin * 0.3, -1, 1);
+  ball.spin = clamp(-vt.y * 0.16 - ball.spin * 0.3 + (pad.roll || 0), -1, 1);
   ball.p.x = pad.p.x + lat.x + n.x * (R + 0.004);
   ball.p.y = pad.p.y + lat.y + n.y * (R + 0.004);
   ball.p.z = pad.p.z + lat.z + n.z * (R + 0.004);
@@ -233,13 +233,13 @@ function norm(v) {
 }
 
 /** Outgoing ball velocity for a centre hit with face normal n (no side effects). */
-export function reflect(v, pv, n, e = PADDLE.REST, spin0 = 0) {
+export function reflect(v, pv, n, e = PADDLE.REST, spin0 = 0, roll = 0) {
   const vr = { x: v.x - pv.x, y: v.y - pv.y, z: v.z - pv.z };
   const vn = dot(vr, n);
   if (vn >= 0) return null;
   const k = 1 - PADDLE.MU;
   const vt = { x: vr.x - vn * n.x, y: vr.y - vn * n.y, z: vr.z - vn * n.z };
-  return { x: pv.x + vt.x * k - e * vn * n.x, y: pv.y + vt.y * k - e * vn * n.y, z: pv.z + vt.z * k - e * vn * n.z, spin: clamp(-vt.y * 0.16 - spin0 * 0.3, -1, 1) };
+  return { x: pv.x + vt.x * k - e * vn * n.x, y: pv.y + vt.y * k - e * vn * n.y, z: pv.z + vt.z * k - e * vn * n.z, spin: clamp(-vt.y * 0.16 - spin0 * 0.3 + roll, -1, 1) };
 }
 
 /** Height by which a ball launched with velocity v from p clears the net (-1 or less if it never gets there). */

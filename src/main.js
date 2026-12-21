@@ -168,7 +168,9 @@ const chipRow = (row, list, key, onPick) => {
 };
 const ICON = { pro: '🏓', knight: '🛡️', alien: '👽', dwarf: '⛏️', boss: '💼', robot: '🤖' };
 chipRow('avRow', AVATAR_IDS.map((id) => [id, `${ICON[id]} ${AVATARS[id].name}`]), 'avatar', dressYou);
-chipRow('courtRow', Object.entries(SETTINGS).map(([id, st]) => [id, `${st.icon} ${st.name}`]), 'court', (v) => view.setSetting(v));
+chipRow('courtRow', Object.entries(SETTINGS).map(([id, st]) => [id, `${st.icon} ${st.name}`]), 'court', (v) => { view.setSetting(v); sound.setTheme(v); });
+sound.setTheme(choice.court);
+sound.setMusic(choice.music !== false);
 const lookBlurb = () => { $('avBlurb').textContent = AVATARS[choice.avatar].blurb; $('courtBlurb').textContent = SETTINGS[choice.court].blurb; };
 $('lookPanelRows').addEventListener('click', lookBlurb); lookBlurb();
 if (!choice.fit) choice.fit = 'auto';
@@ -183,6 +185,8 @@ fitLabel();
 $('fitCycle').onclick = () => setFit(FITS[(FITS.findIndex((f) => f[0] === choice.fit) + 1) % FITS.length][0]);
 $('assist').checked = choice.assist !== false;
 $('haptics').checked = choice.haptics !== false;
+$('music').checked = choice.music !== false;
+$('music').onchange = () => { choice.music = $('music').checked; save(); sound.setMusic(choice.music); };
 $('nameIn').value = choice.name || '';
 const defaultServer = () => {
   if (location.protocol.startsWith('http') && /localhost|127\.0\.0\.1|^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)) return `ws://${location.hostname}:8787`;

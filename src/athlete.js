@@ -11,7 +11,9 @@ const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
  * longer it was wound. `place` ({lat, y}) overrides where the ball is met
  * (tracking) and `rise` scales the low-to-high brush of the swing path.
  */
-const TOP_KNEE = 0.6, TOP_SLOPE = 0.28; // above this, each extra bit of pull adds only 28% as much swing
+const NET_MARGIN = 0.06; // how far over the net the grip aims to clear it
+const ROLL = 1.1; // topspin added by a full swing
+const TOP_KNEE = 0.6, TOP_SLOPE = 0.47; // above this, each extra bit of pull adds only this share as much swing
 export const WIND_FULL = 0.55; // seconds of wind-up for a full-power swing
 export const SWING_T = 0.26;   // how long the forward swing drives
 export function paddleOffset(px, py, wind = 0, swing = null, place = null, rise = 1) {
@@ -216,7 +218,7 @@ export class Athlete {
       const want = { x: sc.pc.x + sc.u.x * k, y: sc.pc.y + sc.u.y * k, z: sc.pc.z + sc.u.z * k };
       const blend = 1 - Math.exp(-dt * 60);
       pd.p.x += (want.x - pd.p.x) * blend; pd.p.y += (want.y - pd.p.y) * blend; pd.p.z += (want.z - pd.p.z) * blend;
-      pd.v = { ...sc.u }; pd.hitV = null; // the planned swing is already the contact velocity
+      pd.v = { ...sc.u }; pd.hitV = null; pd.roll = 0; // the planned swing is already the contact velocity
       pd.n = { ...sc.n };
       return;
     }
@@ -283,6 +285,8 @@ export class Athlete {
     // pace and backing up takes a little off, but the swing sets the power
     // stepping in (toward the net) carries more into the ball than backing up
     const fwd = -bv.z * s, gz = fwd > 0 ? MOVE_FWD : MOVE_GAIN;
+    // a hard swing rolls over the ball: topspin that dips it into the court
+    pd.roll = this.swing ? ROLL * this.swing.power ** 2 : 0;
     pd.hitV = { x: pd.v.x - bv.x * (1 - MOVE_GAIN), y: pd.v.y, z: pd.v.z - bv.z * (1 - gz) };
     // face: toward the net, angled by where the paddle is and how it moves
     const lat = (pd.p.x - this.pos.x) * s;
@@ -313,14 +317,14 @@ export class Athlete {
     // a serve has time to set up, so it's given more net margin as the swipe
     // lengthens, which carries it deeper into the box
     const sv = this.autoServe || this.previewServe;
-    const want = 0.12 + this.input.open * 1.1 + (sv ? SERVE_ARC * (0.3 + 0.7 * Math.max(0.15, clamp(this.input.power, 0, 1))) : 0);
+    const want = NET_MARGIN + this.input.open * 1.1 + (sv ? SERVE_ARC * (0.3 + 0.7 * Math.max(0.15, clamp(this.input.power, 0, 1))) : 0);
     const face = (yaw, phi) => {
       const hx = s * Math.sin(yaw), hz = -s * Math.cos(yaw);
       return { x: hx * Math.cos(phi), y: Math.sin(phi), z: hz * Math.cos(phi) };
     };
     const pitchFor = (yaw) => {
       const at = (phi) => {
-        const v = reflect(ball.v, pad.v, twist(face(yaw, phi)), e, ball.spin);
+        const v = reflect(ball.v, pad.v, twist(face(yaw, phi)), e, ball.spin, pad.roll);
         return v ? netClearance(ball.p, v, v.spin) : -Infinity;
       };
       let lo = -0.7, best = -0.7, bestC = -Infinity, found = null;
@@ -338,7 +342,7 @@ export class Athlete {
     // aim: turn the face until a clean hit heads along the line to the target
     let yaw = this.yawTo(ball.p), phi = pitchFor(yaw);
     for (let i = 0; i < 3; i++) {
-      const v = reflect(ball.v, pad.v, face(yaw, phi), e, ball.spin);
+      const v = reflect(ball.v, pad.v, face(yaw, phi), e, ball.spin, pad.roll);
       if (!v) break;
       const L = flight(ball.p, v, v.spin);
       const got = Math.atan2((L.x - ball.p.x) * s, (ball.p.z - L.z) * s);
