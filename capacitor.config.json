@@ -1,0 +1,27 @@
+{
+  "appId": "com.pickleballshowdown.game",
+  "appName": "Pickleball Showdown",
+  "webDir": "www",
+  "backgroundColor": "#0b1424",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0b1424",
+    "allowsLinkPreview": false,
+    "scrollEnabled": false
+  },
+  "android": {
+    "backgroundColor": "#0b1424"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "launchAutoHide": true,
+      "backgroundColor": "#0b1424",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK"
+    }
+  }
+}

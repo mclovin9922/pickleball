@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Pickleball Showdown</title>
+<meta name="claude:search" content="A 3D singles pickleball game for phones, tablets and computers, played under stadium lights against a computer opponent. You hold the paddle directly with the mouse or a thumb pad, so swing speed, face angle and sweet-spot contact decide every shot, while wobbly physics-driven bodies lean, lunge and stagger. Play the computer or ranked online matches with the official rules enforced: two-bounce rule, kitchen faults, diagonal serves and side-out scoring. Looks like a night-time TV broadcast with a scoreboard and a reactive crowd. A paddle sports or tennis-style mobile game.">
+<meta name="theme-color" content="#0b1424">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<style>
+:root{--ink:#f4f7fb;--night:#0b1424;--orange:#ff7a1a;--ball:#dfff2e;--cpu:#e5484d;--you:#2ec4b6;
+  --st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);
+  --pad:14px;--cond:'Barlow Condensed',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+/* the body is the visible part of the page (see fitVisible in main.js); the
+   transform makes it the box that all fixed-position children are laid out in */
+body{position:fixed;top:var(--ct,0px);left:var(--cl,0px);right:var(--cr,0px);bottom:var(--cb,0px);height:auto;transform:translateZ(0)}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+button{font:inherit;color:inherit}
+.hud{position:fixed;inset:0;pointer-events:none;padding:calc(var(--st) + var(--pad)) calc(var(--sr) + var(--pad)) calc(var(--sb) + var(--pad)) calc(var(--sl) + var(--pad))}
+.bug{position:absolute;top:calc(var(--st) + var(--pad));left:calc(var(--sl) + var(--pad));display:grid;grid-template-columns:auto auto auto;font:700 22px/1 var(--cond);background:rgba(8,14,26,.88);border-radius:6px;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.bug div{padding:7px 11px;display:flex;align-items:center;gap:8px}
+.bug .nm{min-width:108px}
+.bug .sw{width:7px;height:20px;border-radius:2px}
+.bug .g{background:rgba(255,255,255,.08);color:#aab6c8;font-size:18px}
+.bug .p{background:var(--orange);color:#111;font-size:25px;min-width:42px;justify-content:center}
+.bug .srv{width:10px;height:10px;border-radius:50%;background:var(--ball);visibility:hidden}
+.bug .srv.on{visibility:visible}
+.meta{position:absolute;top:calc(var(--st) + var(--pad));right:calc(var(--sr) + var(--pad) + 112px);display:flex;gap:18px;text-align:right;font:700 36px/1 var(--cond)}
+.meta small{display:block;font:500 13px Inter,sans-serif;color:#9fb0c8;margin-top:2px}
+.tbtn{position:absolute;top:calc(var(--st) + var(--pad));pointer-events:auto;width:46px;height:46px;border-radius:50%;border:0;background:rgba(8,14,26,.75);display:grid;place-items:center;cursor:pointer}
+.tbtn svg{width:22px;height:22px;fill:#fff}
+#pauseBtn{right:calc(var(--sr) + var(--pad))}
+#muteBtn{right:calc(var(--sr) + var(--pad) + 54px)}
+#muteBtn.off svg{opacity:.35}
+.call{position:absolute;top:20%;left:0;right:0;text-align:center;font-family:var(--cond);text-shadow:0 3px 18px rgba(0,0,0,.7)}
+.call .sc{font-size:60px;font-weight:800;line-height:1}
+.call .who{font-size:20px;font-weight:500;color:#cfd9e8}
+.call .hint{font:400 14px Inter,sans-serif;color:#cfd9e8;margin-top:4px}
+.call .alert{display:inline-block;margin-top:8px;font-size:22px;font-weight:800;color:#111;background:var(--orange);padding:2px 12px;border-radius:4px}
+.call .alert:empty,.call .hint:empty{display:none}
+.banner{position:absolute;top:26%;left:0;right:0;text-align:center;font-family:var(--cond);opacity:0;transform:scale(.9);transition:opacity .2s,transform .2s;text-shadow:0 4px 24px rgba(0,0,0,.8)}
+.banner.on{opacity:1;transform:none}
+.banner .t{font-size:clamp(44px,9vw,92px);font-weight:800;line-height:1}
+.banner .s{font-size:21px;color:#dfe7f2;font-weight:500}
+.banner.good .t{color:var(--ball)}
+.banner.bad .t{color:#ff6b6b}
+.q{position:absolute;top:58%;left:0;right:0;text-align:center;font:800 28px var(--cond);opacity:0;transition:opacity .25s;text-shadow:0 2px 10px rgba(0,0,0,.7)}
+.q.on{opacity:1}
+.flags{position:absolute;top:calc(var(--st) + 62px + var(--pad));left:0;right:0;text-align:center}
+.flag{font:800 19px var(--cond);padding:2px 10px;border-radius:4px;background:var(--cpu);color:#fff;display:none;margin:0 4px}
+.flag.on{display:inline-block}
+.flag.bnc{background:var(--ball);color:#111}
+.stam{position:absolute;left:calc(var(--sl) + var(--pad));bottom:calc(var(--sb) + var(--pad));width:180px}
+body.touch .stam{left:50%;width:140px;margin-left:-70px}
+@media (max-height:420px){.chks{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.chks .chk{margin:0}#menu .card>p{display:none}#menu .card h1{font-size:34px}#menu .opt{padding:5px 11px}#menu .go{padding-top:6px;padding-bottom:6px;min-height:42px;font-size:21px}#menu .btns{margin-top:4px}}
+@media (max-height:500px){body.touch .stam{width:110px;margin-left:-55px;bottom:calc(var(--sb) + 6px)}body.touch .stam .lbl{display:none}body.touch .stam .bar{height:5px}body.touch .stam .bar:first-of-type{margin-bottom:4px!important}}
+.stam .bar{height:7px;background:rgba(255,255,255,.15);border-radius:4px;overflow:hidden}
+.stam .bar i{display:block;height:100%;width:100%;background:var(--you)}
+.lbl,.tip{font-size:13px;color:#9fb0c8}
+.tip{position:absolute;right:calc(var(--sr) + var(--pad));bottom:calc(var(--sb) + var(--pad))}
+.toast{position:absolute;top:calc(var(--st) + 96px);left:calc(var(--sl) + var(--pad));font-size:14px;background:rgba(8,14,26,.85);padding:6px 12px;border-radius:4px;opacity:0;transition:opacity .3s}
+.toast.on{opacity:1}
+
+body.looking .hud,body.looking #touchUI,body.inmenu .hud,body.inmenu #touchUI{display:none}
+/* touch controls */
+.touch-only{display:none}
+body.touch .touch-only{display:block}
+body.touch .row.touch-only,body.touch .btns.touch-only{display:flex}
+body.touch .desk-only{display:none!important}
+#stickZone{position:fixed;left:0;top:25%;bottom:0;width:44%;pointer-events:auto}
+.stick{position:fixed;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:1.5px solid rgba(255,255,255,.22);background:rgba(8,14,26,.12);pointer-events:none;opacity:.4;transition:opacity .15s}
+.stick.on{opacity:1}
+.stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.stick.sprint{border-color:var(--orange)}
+.stick.sprint i{background:var(--orange)}
+.padz{position:fixed;right:0;top:16%;bottom:0;width:56%;pointer-events:auto}
+/* big pad, raised to leave a lane under it to pull down into; the cancel strip is below that */
+.padbox{position:fixed;right:calc(var(--sr) + 14px);bottom:34%;width:min(44vw,420px,calc(44vh * 1.4));aspect-ratio:1.4;border:1.5px solid rgba(255,255,255,.18);border-radius:14px;background:rgba(8,14,26,.1);pointer-events:none}
+.padbox::before{content:'';position:absolute;left:50%;top:8%;bottom:8%;border-left:1.5px solid rgba(255,255,255,.16)}
+.padbox::after{content:'';position:absolute;top:50%;left:6%;right:6%;border-top:1.5px solid rgba(255,255,255,.16)}
+.padbox i{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 4px rgba(255,122,26,.25);z-index:1}
+.cancel{position:fixed;right:0;bottom:0;width:56%;height:7%;display:grid;place-items:center;font:800 15px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.0);background:rgba(229,72,77,0);border-top:2px dashed rgba(255,255,255,0);pointer-events:none;transition:background .1s,color .1s}
+.cancel.on{color:rgba(255,255,255,.75);background:rgba(229,72,77,.14);border-top-color:rgba(255,255,255,.35)}
+.cancel.hot{background:rgba(229,72,77,.6);color:#fff}
+.padbox b{position:absolute;font:600 10px/1.15 Inter,sans-serif;letter-spacing:.06em;color:rgba(207,217,232,.55);text-transform:uppercase}
+.padbox b small{display:block;font-weight:400;letter-spacing:0;text-transform:none}
+.padbox .q0{left:10px;top:9px}.padbox .q1{right:8px;top:7px;text-align:right}.padbox .q2{left:8px;bottom:7px}.padbox .q3{right:8px;bottom:7px;text-align:right}
+.padbox s{position:absolute;display:none;height:4px;margin-top:-2px;border-radius:2px;transform-origin:0 50%;background:var(--ball);opacity:.85;z-index:1;text-decoration:none}
+.padbox u{position:absolute;width:50%;height:50%;border-radius:12px;background:rgba(46,196,182,.14);transition:left .08s,top .08s}
+
+
+/* menus */
+.panel{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,rgba(43,92,156,.55),rgba(11,20,36,.96) 70%);pointer-events:auto;
+  padding:calc(var(--st) + 16px) calc(var(--sr) + 16px) calc(var(--sb) + 16px) calc(var(--sl) + 16px);overflow:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.panel[hidden]{display:none}
+.card{width:min(720px,100%)}
+.card h1{font:800 clamp(40px,8vw,70px)/1.02 var(--cond);margin:0}
+.card h1 b{color:var(--ball)}
+.card p{color:#c8d3e3;margin:8px 0 16px;max-width:60ch}
+.cols{display:grid;gap:4px 28px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}
+.row>.lbl{width:100%}
+.opt{appearance:none;border:2px solid rgba(255,255,255,.2);background:rgba(255,255,255,.04);font-weight:600;font-size:15px;padding:9px 14px;border-radius:8px;cursor:pointer;min-height:44px}
+.opt[aria-pressed=true]{border-color:var(--orange);background:rgba(255,122,26,.18)}
+.opt:focus-visible,.go:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.go{appearance:none;border:0;background:var(--orange);color:#111;font:800 24px var(--cond);padding:11px 36px;border-radius:8px;cursor:pointer;min-height:50px;margin-top:4px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 18px;margin-top:18px;font-size:14px;color:#c8d3e3}
+.keys kbd{font:600 12px Inter,sans-serif;background:rgba(255,255,255,.12);border-radius:4px;padding:2px 6px;color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
+.stats div{background:rgba(255,255,255,.06);border-radius:8px;padding:10px 12px}
+.stats b{display:block;font:800 32px var(--cond);color:var(--ball)}
+.stats span{font-size:13px;color:#9fb0c8}
+.field{display:block;width:100%;font:16px Inter,sans-serif;color:var(--ink);background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.2);border-radius:8px;padding:10px 12px;margin:4px 0 10px;min-height:44px;user-select:text;-webkit-user-select:text}
+.field:focus-visible{outline:3px solid var(--ball);outline-offset:1px}
+#board{font-size:14px;color:#c8d3e3}#board ol{margin:0 0 12px;padding-left:22px}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;color:#c8d3e3;cursor:pointer;min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--orange)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* portrait phones: the court on top, controls in the lower half */
+@media (orientation:portrait){
+  .bug{font-size:16px}.bug .p{font-size:19px;min-width:32px}.bug div{padding:5px 7px}.bug .nm{min-width:62px}.bug .sw{height:16px;width:5px}.bug .g{font-size:15px}
+  .meta{top:calc(var(--st) + var(--pad) + 76px);left:calc(var(--sl) + var(--pad));right:auto;font-size:24px;gap:14px;text-align:left}.meta small{font-size:10px}
+  .tbtn{width:40px;height:40px}#muteBtn{right:calc(var(--sr) + var(--pad) + 46px)}
+  .call{top:21%}.call .sc{font-size:44px}.call .hint{font-size:12px;padding:0 20px}
+  .banner{top:27%}.q{top:52%}.toast{top:calc(var(--st) + 126px)}
+  .flags{top:calc(var(--st) + 84px + var(--pad));text-align:right}
+  #stickZone{top:40%;width:46%}
+  .padz{top:34%;width:54%}
+  .padbox{width:min(54vw,300px);aspect-ratio:1.1;bottom:22%}
+  .cancel{height:7%}
+  .stam{left:50%;width:150px;margin-left:-75px;bottom:calc(var(--sb) + 8%)}
+  .stam .lbl{display:none}.stam .bar{height:5px}
+  .cols{grid-template-columns:1fr}
+  .tip{display:none}
+}
+/* short landscape phones */
+@media (max-height:500px){
+  :root{--pad:10px}
+  :root{--pad:8px}
+  .bug{font-size:15px}.bug .p{font-size:17px;min-width:30px}.bug div{padding:4px 7px}.bug .nm{min-width:74px}.bug .sw{height:15px;width:5px}.bug .g{font-size:14px}
+  .meta{font-size:22px;gap:10px;right:calc(var(--sr) + var(--pad) + 84px)}.meta small{font-size:10px}
+  .call .sc{font-size:36px}.call{top:11%}.call .who{font-size:15px}.call .hint{font-size:12px}.call .alert{font-size:16px;margin-top:4px}
+  .toast{top:calc(var(--st) + 64px);font-size:12px;padding:4px 9px}
+  .tbtn{width:38px;height:38px}.tbtn svg{width:19px;height:19px}#muteBtn{right:calc(var(--sr) + var(--pad) + 44px)}
+  .card h1{font-size:40px}.card p{font-size:14px;margin:4px 0 10px}
+  .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .opt{padding:7px 11px;font-size:14px}
+  .stam{width:140px}
+  .flags{top:calc(var(--st) + 54px + var(--pad))}
+}
+@media (prefers-reduced-motion:reduce){.banner{transition:none}}
+.opt.look{padding:9px 12px}
+.blurb{font-size:13px;color:#9fb0c8;margin:-4px 0 12px;min-height:1.4em}
+#look{background:linear-gradient(90deg,rgba(8,14,26,.92) 0%,rgba(8,14,26,.78) 46%,rgba(8,14,26,0) 78%);place-items:center start}
+#look .card{width:min(520px,100%)}
+@media (orientation:portrait){#look{background:linear-gradient(0deg,rgba(8,14,26,.94) 0%,rgba(8,14,26,.85) 52%,rgba(8,14,26,0) 82%);place-items:end center}}
+
+/* home */
+#home{background:linear-gradient(0deg,rgba(6,12,24,.92) 0%,rgba(6,12,24,.55) 46%,rgba(6,12,24,.15) 100%);place-items:end center}
+.home{width:min(980px,100%);padding-bottom:6px}
+.home .logo{font:800 clamp(40px,9vw,84px)/.95 var(--cond);margin:0;text-shadow:0 4px 24px rgba(0,0,0,.6)}
+.home .logo b{color:var(--ball);display:block;font-size:.5em;letter-spacing:.16em;text-transform:uppercase;margin-top:6px}
+.home .sub{color:#c8d3e3;margin:6px 0 16px;font-size:15px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{appearance:none;text-align:left;border:2px solid rgba(255,255,255,.16);background:rgba(10,18,34,.78);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:84px;display:flex;flex-direction:column;justify-content:space-between;backdrop-filter:blur(6px)}
+.tile b{font:800 26px/1 var(--cond);letter-spacing:.02em}
+.tile span{font-size:12.5px;color:#aebbd0;line-height:1.3;margin-top:4px}
+.tile:hover,.tile:focus-visible{border-color:var(--orange);outline:none}
+.tile.main{background:var(--orange);border-color:var(--orange);color:#111}.tile.main span{color:#3a2200}
+.tile .ico{font-size:20px;margin-bottom:2px}
+@media (max-height:500px){.home .logo{font-size:40px}.home .logo b{font-size:15px;margin-top:2px}.home .sub{display:none}.tile{min-height:62px;padding:8px 11px}.tile b{font-size:21px}.tile span{display:none}.tile .ico{display:none}.tiles{grid-template-columns:repeat(4,1fr);gap:7px}}
+@media (orientation:portrait){#home .tiles{grid-template-columns:1fr 1fr}}
+.back{appearance:none;border:0;background:none;color:#9fb0c8;font:600 14px Inter,sans-serif;cursor:pointer;padding:6px 0;margin-bottom:6px;min-height:36px}
+/* career / drills lists */
+.list{display:grid;gap:8px;margin:10px 0 14px}
+.item{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.1);border-radius:10px;padding:10px 12px;text-align:left;color:inherit;cursor:pointer;min-height:56px;width:100%}
+.item[disabled]{opacity:.45;cursor:default}
+.item:not([disabled]):hover,.item:not([disabled]):focus-visible{border-color:var(--orange);outline:none}
+.item .n{font:800 28px var(--cond);color:var(--ball);min-width:28px;text-align:center}
+.item b{display:block;font:800 20px/1.1 var(--cond)}
+.item small{display:block;color:#aebbd0;font-size:12.5px;line-height:1.3}
+.item .st{font-size:18px;letter-spacing:2px;color:#ffd23f;white-space:nowrap}
+.item .st i{color:rgba(255,255,255,.22);font-style:normal}
+.item.cur{border-color:var(--ball)}
+.sets{max-height:min(46vh,340px);overflow:auto;padding-right:4px}
+@media (max-height:500px){.sets{max-height:48vh}.item{min-height:46px;padding:6px 10px}.item b{font-size:17px}}
+/* shot shout and drill HUD */
+.shout{position:absolute;top:34%;left:0;right:0;text-align:center;font:800 clamp(34px,7vw,64px)/1 var(--cond);opacity:0;transform:scale(.8);transition:opacity .15s,transform .15s;text-shadow:0 4px 20px rgba(0,0,0,.8);color:#fff;letter-spacing:.02em}
+.shout small{display:block;font:600 16px Inter,sans-serif;letter-spacing:0;color:#dfe7f2;margin-top:2px}
+.shout.on{opacity:1;transform:none}
+@media (orientation:portrait){.shout{top:30%}}
+.drillbar{position:absolute;top:calc(var(--st) + var(--pad));left:50%;transform:translateX(-50%);background:rgba(8,14,26,.88);border-radius:8px;padding:7px 16px;font:700 20px var(--cond);text-align:center;display:none;white-space:nowrap}
+.drillbar small{display:block;font:500 12px Inter,sans-serif;color:#9fb0c8}
+.drillbar.on{display:block}
+body.drilling .bug{display:none}
+body.drilling .meta{right:auto;left:calc(var(--sl) + var(--pad))}
+/* replay */
+.replaybar{position:absolute;left:0;right:0;bottom:calc(var(--sb) + 22px);display:none;text-align:center;pointer-events:auto}
+.replaybar.on{display:flex;align-items:center;justify-content:center;gap:6px 16px;flex-wrap:wrap;padding:0 16px}
+.replaybar .tag{display:inline-block;font:800 20px var(--cond);letter-spacing:.14em;background:var(--cpu);color:#fff;padding:3px 12px;border-radius:4px}
+.replaybar .mph{font:800 clamp(30px,5vw,48px)/1 var(--cond);text-shadow:0 4px 20px rgba(0,0,0,.8)}
+.replaybar .mph:empty{display:none}
+.replaybar #rpTxt{text-shadow:0 2px 10px rgba(0,0,0,.9);font:700 20px var(--cond)}
+.replaybar .mph small{font:600 16px Inter,sans-serif}
+.replaybar button{margin:0}
+body.replaying .hud>*:not(.replaybar):not(.bug):not(.shout){display:none}
+body.replaying #touchUI{display:none}
+.bug .nm2{font-size:.8em;opacity:.8}
+
+/* ===== broadcast / pro polish ===== */
+:root{--glass:rgba(10,17,32,.62);--edge:rgba(255,255,255,.12);--hi:rgba(255,255,255,.06)}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes sweep{from{transform:translateX(-120%) skewX(-20deg)}to{transform:translateX(220%) skewX(-20deg)}}
+@keyframes pop{0%{opacity:0;transform:scale(1.35) skewX(-8deg)}60%{opacity:1;transform:scale(.97) skewX(-8deg)}100%{opacity:1;transform:scale(1) skewX(-8deg)}}
+/* score bug: a TV broadcast strip */
+.bug{background:linear-gradient(180deg,rgba(22,32,54,.94),rgba(8,13,24,.94));border:1px solid var(--edge);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08)}
+.bug div{border-bottom:1px solid rgba(255,255,255,.05)}
+.bug .nm{letter-spacing:.03em;text-transform:uppercase}
+.bug .sw{border-radius:1px;box-shadow:0 0 10px currentColor}
+.bug .g{background:rgba(255,255,255,.05)}
+.bug .p{background:linear-gradient(180deg,#ff9440,#f2680c);color:#140a00;text-shadow:0 1px 0 rgba(255,255,255,.25)}
+.bug .srv{box-shadow:0 0 8px var(--ball)}
+.meta>div{background:linear-gradient(180deg,rgba(22,32,54,.82),rgba(8,13,24,.82));border:1px solid var(--edge);border-radius:8px;padding:4px 10px 3px;min-width:58px;font-variant-numeric:tabular-nums}
+.meta small{text-transform:uppercase;letter-spacing:.12em;font-size:10px;font-weight:600}
+.tbtn{background:rgba(10,17,32,.7);border:1px solid var(--edge);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.toast{background:var(--glass);border:1px solid var(--edge);border-left:3px solid var(--orange);border-radius:6px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+/* the serve call: big italic score, the hint in a pill so it never sits on the court lines */
+.call .sc{font-style:italic;letter-spacing:.02em;background:linear-gradient(180deg,#fff 40%,#c9d6ea);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 14px rgba(0,0,0,.65))}
+.call .who{text-transform:uppercase;letter-spacing:.14em;font-weight:700;font-size:15px;color:var(--ball)}
+.call .hint{display:inline-block;background:var(--glass);border:1px solid var(--edge);border-radius:999px;padding:3px 12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);text-shadow:none;max-width:min(440px,62vw);font-size:12px;line-height:1.35}
+.call .alert{border-radius:3px;transform:skewX(-8deg);box-shadow:0 6px 18px rgba(255,122,26,.35)}
+/* point banner: a skewed broadcast plate with a light sweep */
+.banner .t{display:inline-block;font-style:italic;padding:2px 28px 4px;position:relative;overflow:hidden;transform:skewX(-8deg);background:linear-gradient(90deg,rgba(8,13,24,0),rgba(8,13,24,.82) 18%,rgba(8,13,24,.82) 82%,rgba(8,13,24,0));text-shadow:0 3px 14px rgba(0,0,0,.6)}
+.banner.on .t{animation:pop .35s ease-out both}
+.banner.on .t::after{content:'';position:absolute;top:0;bottom:0;left:0;width:30%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);animation:sweep .7s .15s ease-out both}
+.banner .s{text-transform:uppercase;letter-spacing:.12em;font-size:16px;font-weight:600;margin-top:6px}
+.banner.good .t{color:var(--ball);border-bottom:3px solid var(--ball)}
+.banner.bad .t{color:#ff7070;border-bottom:3px solid #ff5a5a}
+/* shot callouts: italic, ball-yellow, outlined */
+.shout{font-style:italic;color:var(--ball);-webkit-text-stroke:1.5px rgba(0,0,0,.55);text-shadow:0 0 28px rgba(223,255,46,.45),0 5px 18px rgba(0,0,0,.8)}
+.shout.on{animation:pop .3s ease-out both}
+.flag{border-radius:3px;transform:skewX(-8deg);box-shadow:0 6px 16px rgba(0,0,0,.35)}
+.stam .bar{background:rgba(255,255,255,.12);box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.stam .bar i{background:linear-gradient(90deg,var(--you),#7ff0e4);box-shadow:0 0 10px rgba(46,196,182,.6)}
+#wind{background:linear-gradient(90deg,var(--ball),var(--orange))!important}
+/* menus */
+.panel{background:radial-gradient(ellipse at 50% 0%,rgba(46,110,190,.45),rgba(7,12,24,.94) 65%)}
+.card{background:linear-gradient(180deg,rgba(18,28,48,.72),rgba(8,13,24,.78));border:1px solid var(--edge);border-radius:18px;padding:20px 22px;box-shadow:0 24px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:rise .3s ease-out both}
+#look .card{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0}
+.card h1{font-style:italic;letter-spacing:.01em}
+.opt{border:1.5px solid var(--edge);background:var(--hi);transition:border-color .15s,background .15s,transform .1s}
+.opt:active,.tile:active,.go:active,.item:active{transform:scale(.97)}
+.opt[aria-pressed=true]{background:linear-gradient(180deg,rgba(255,122,26,.3),rgba(255,122,26,.12));box-shadow:0 0 0 1px rgba(255,122,26,.25),0 6px 16px rgba(255,122,26,.18)}
+.go{background:linear-gradient(180deg,#ff9440,#f2680c);box-shadow:0 10px 24px rgba(242,104,12,.35),inset 0 1px 0 rgba(255,255,255,.35);font-style:italic;letter-spacing:.03em;text-transform:uppercase;transition:transform .1s,filter .15s}
+.go:hover{filter:brightness(1.08)}
+.item{background:var(--hi);border:1.5px solid var(--edge);transition:border-color .15s,transform .1s}
+.stats div{background:var(--hi);border:1px solid var(--edge)}
+/* home */
+#home{background:linear-gradient(0deg,rgba(5,9,18,.95) 0%,rgba(5,9,18,.6) 42%,rgba(5,9,18,0) 75%),radial-gradient(ellipse at 15% 100%,rgba(255,122,26,.18),transparent 55%)}
+.home .logo{display:flex;align-items:center;gap:14px;font-style:italic;letter-spacing:.01em;animation:rise .45s ease-out both}
+.home .logo .mark{width:.95em;height:.95em;flex:none;filter:drop-shadow(0 6px 18px rgba(223,255,46,.35))}
+.home .logo .wm{display:block;background:linear-gradient(180deg,#fff 30%,#b9c8de);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 18px rgba(0,0,0,.55))}
+.home .logo b{font-style:normal;margin-top:4px;background:none;color:var(--ball);-webkit-text-fill-color:var(--ball);display:flex;align-items:center;gap:10px}
+.home .logo .lk{display:flex;flex-direction:column-reverse}
+.home .logo b::after{content:'';flex:1;max-width:180px;height:2px;background:linear-gradient(90deg,var(--ball),transparent)}
+.tile{position:relative;overflow:hidden;border:1px solid var(--edge);background:linear-gradient(160deg,rgba(26,38,62,.82),rgba(9,14,26,.86));box-shadow:0 12px 28px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.07);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:transform .15s,border-color .15s,box-shadow .15s;animation:rise .4s ease-out both}
+.tile:nth-child(2){animation-delay:.04s}.tile:nth-child(3){animation-delay:.08s}.tile:nth-child(4){animation-delay:.12s}.tile:nth-child(5){animation-delay:.16s}.tile:nth-child(6){animation-delay:.2s}.tile:nth-child(7){animation-delay:.24s}
+.tile:hover,.tile:focus-visible{transform:translateY(-2px);border-color:rgba(255,122,26,.7);box-shadow:0 16px 34px rgba(0,0,0,.45),0 0 0 1px rgba(255,122,26,.3)}
+.tile b{font-style:italic;text-transform:uppercase;letter-spacing:.03em;display:flex;align-items:center;gap:8px}
+.tile b svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+.tile::after{content:'';position:absolute;right:-18px;bottom:-18px;width:70px;height:70px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.07),transparent 70%)}
+.tile.main{background:linear-gradient(150deg,#ffa050,#f2680c 60%,#d9530a);border-color:rgba(255,190,140,.6);box-shadow:0 14px 34px rgba(242,104,12,.4),inset 0 1px 0 rgba(255,255,255,.4)}
+.tile.main::before{content:'';position:absolute;top:0;bottom:0;left:0;width:35%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent);animation:sweep 3.5s 1s ease-in-out infinite}
+@media (max-height:500px){.card{padding:12px 16px;border-radius:14px}.home .logo{gap:10px}}
+@media (prefers-reduced-motion:reduce){.tile,.card,.home .logo,.banner.on .t,.shout.on{animation:none}.tile.main::before{display:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div class="bug">
+    <div class="nm"><span class="sw" style="background:var(--you)"></span><span id="youName">You</span><span class="srv" id="srvH"></span></div><div class="g" id="gH">0</div><div class="p" id="pH">0</div>
+    <div class="nm"><span class="sw" style="background:var(--cpu)"></span><span id="cpuName">CPU</span><span class="srv" id="srvA"></span></div><div class="g" id="gA">0</div><div class="p" id="pA">0</div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="meta"><div><span id="spd">0</span><small>mph</small></div><div><span id="ral">0</span><small>rally</small></div></div>
+  <button class="tbtn" id="muteBtn" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
+  <button class="tbtn" id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg></button>
+  <div class="flags"><span class="flag" id="kit">In the kitchen: no volleys</span><span class="flag bnc" id="lib">Let it bounce</span></div>
+  <div class="call"><div class="sc" id="callSc"></div><div class="who" id="callWho"></div><div class="hint" id="callHint"></div><div class="alert" id="callAl"></div></div>
+  <div class="banner" id="banner"><div class="t" id="bT"></div><div class="s" id="bS"></div></div>
+  <div class="q" id="q"></div>
+  <div class="shout" id="shout"></div>
+  <div class="drillbar" id="drillbar"></div>
+  <div class="replaybar" id="replayBar"><div class="tag">REPLAY</div><div class="mph" id="rpMph"></div><div id="rpTxt" style="color:#dfe7f2"></div><div><button class="go" id="rpSkip" style="font-size:20px;padding:8px 24px;min-height:42px">Skip</button></div></div>
+  <div class="stam"><div class="lbl">Swing power</div><div class="bar" style="margin-bottom:6px"><i id="wind" style="width:0"></i></div><div class="lbl"><span class="desk-only">Stamina (Shift to sprint)</span><span class="touch-only">Stamina</span></div><div class="bar"><i id="stam"></i></div></div>
+  <div class="tip desk-only">Press left/right of centre for backhand/forehand, up/down for high/low · Drag down for power, then forward to aim, release to swing · Hold right to open the face · Esc pause</div>
+</div>
+
+<div class="touch-only" id="touchUI">
+  <div id="stickZone"></div>
+  <div class="stick" id="stick"><i></i></div>
+  <div class="padz" id="padZone"></div>
+  <div class="cancel" id="cancelZone">✕ Release here to cancel</div>
+  <div class="padbox" id="padBox"><u id="padQ"></u><s id="padLine"></s><b class="q0">Backhand<small>high</small></b><b class="q1">Forehand<small>high</small></b><b class="q2">Backhand<small>low</small></b><b class="q3">Forehand<small>low</small></b><i id="padDot"></i></div>
+</div>
+
+<div class="panel" id="home">
+  <div class="home">
+    <h1 class="logo"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="lg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#f6ff9a"/><stop offset=".55" stop-color="#dfff2e"/><stop offset="1" stop-color="#93b300"/></radialGradient></defs><circle cx="32" cy="32" r="29" fill="url(#lg)"/><g fill="#6f8a00" opacity=".55"><circle cx="22" cy="20" r="3.4"/><circle cx="36" cy="16" r="3.4"/><circle cx="46" cy="27" r="3.4"/><circle cx="28" cy="33" r="3.4"/><circle cx="18" cy="42" r="3.4"/><circle cx="41" cy="41" r="3.4"/><circle cx="31" cy="50" r="3.4"/></g></svg><span><span class="lk"><span class="wm">Showdown</span><b>Pickleball</b></span></span></h1>
+    <p class="sub">Skill-based swings, real ball flight, real rules. Pick how you want to play.</p>
+    <div class="tiles">
+      <button class="tile main" id="tQuick"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Quick match</b><span>Play a game against the CPU, singles or doubles.</span></button>
+      <button class="tile" id="tCareer"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Career</b><span>Climb the ladder of rivals. Win to unlock courts and characters.</span></button>
+      <button class="tile" id="tDrills"><b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>Drills</b><span>Learn the swing: dinks, targets and smashes, up to 3 stars.</span></button>
+      <button class="tile" id="tOnline"><b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Online</b><span>Ranked singles against real players.</span></button>
+      <button class="tile" id="tLook"><b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Customize</b><span>Pick your character and where you play.</span></button>
+      <button class="tile" id="tSettings"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</b><span>Graphics, sound, controls.</span></button>
+      <button class="tile" id="tHow"><b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg>How to play</b><span>Controls and rules.</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="panel" id="menu" hidden>
+  <div class="card">
+    <button class="back" data-back="home">‹ Back</button>
+    <h1>Quick <b>match</b></h1>
+    <p>Play the CPU. Set how tough it is and how long the match runs.</p>
+    <div class="cols">
+      <div>
+        <div class="row" id="modeRow"><span class="lbl">Format</span></div>
+        <div class="row" id="diffRow"><span class="lbl">Opponent</span></div>
+      </div>
+      <div>
+        <div class="row" id="ptsRow"><span class="lbl">Game to</span></div>
+        <div class="row" id="gmsRow"><span class="lbl">Match</span></div>
+        <div class="chks"><label class="chk"><input type="checkbox" id="assist" checked> Show the CPU's bounce</label></div>
+      </div>
+    </div>
+    <div class="btns"><button class="go" id="go">Play</button></div>
+  </div>
+</div>
+
+<div class="panel" id="settings" hidden>
+  <div class="card">
+    <button class="back" data-back="home">‹ Back</button>
+    <h1><b>Settings</b></h1>
+    <div class="cols" style="margin-top:12px">
+      <div>
+        <div class="row" id="trkRow"><span class="lbl">Paddle tracking</span></div>
+        <div class="row" id="gfxRow"><span class="lbl">Graphics</span></div>
+        <div class="chks"><label class="chk"><input type="checkbox" id="music" checked> Music</label>
+        <label class="chk"><input type="checkbox" id="replays" checked> Instant replays</label>
+        <label class="chk touch-only"><input type="checkbox" id="haptics" checked> Vibration</label></div>
+      </div>
+      <div>
+        <div class="row touch-only" id="fitRow"><span class="lbl">Bottom cut off? Fit screen</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="panel" id="career" hidden>
+  <div class="card">
+    <button class="back" data-back="home">‹ Back</button>
+    <h1>Career <b>tour</b></h1>
+    <p id="carSub"></p>
+    <div class="list sets" id="carList"></div>
+  </div>
+</div>
+
+<div class="panel" id="drills" hidden>
+  <div class="card">
+    <button class="back" data-back="home">‹ Back</button>
+    <h1>Skill <b>drills</b></h1>
+    <p>Practice alone with a ball machine. Up to 3 stars each.</p>
+    <div class="list sets" id="drillList"></div>
+  </div>
+</div>
+
+<div class="panel" id="look" hidden>
+  <div class="card" id="lookPanelRows">
+    <h1>Your <b>look</b></h1>
+    <p>Pick a character and a place to play. They change how the match looks, never how it plays: every character moves, reaches and swings exactly the same.</p>
+    <div class="row" id="avRow"><span class="lbl">Character</span></div>
+    <div class="blurb" id="avBlurb"></div>
+    <div class="row" id="courtRow"><span class="lbl">Setting</span></div>
+    <div class="blurb" id="courtBlurb"></div>
+    <div class="btns"><button class="go" id="lookDone">Done</button></div>
+  </div>
+</div>
+
+<div class="panel" id="how" hidden>
+  <div class="card">
+    <h1>How to play</h1>
+    <p><b>Pick your stroke.</b> <span class="desk-only">Where the mouse is when you press picks it: left of centre is a backhand, right is a forehand, up takes the ball high, down takes it low.</span><span class="touch-only">Where your right thumb lands on the pad picks it: backhand or forehand, high or low.</span> High meets the ball out in front with a flat punch, or a smash overhead. Low lets it come to you and brushes up for topspin.</p>
+    <p><b>Pull back for power, push forward to aim.</b> <span class="desk-only">Hold the left button</span><span class="touch-only">Keep your thumb down</span> and pull down: the further you pull, the harder the swing (the line turns red at full power). As soon as you push forward, the power is locked in and the forward stroke only aims: its direction points across the other court. A marker on the court shows where a clean hit would land, and turns red if it would find the net. Let go to swing. <b>Slide forward instead</b> (no pull first) for a light, high-arcing shot: the further you slide the more pace, up to about half power, with the paddle face held open for dinks, drops and lobs. <b>Changed your mind?</b> Slide back down past where you locked the power to set it again, or let go in the red strip along the bottom of the screen to cancel the swing.</p>
+    <p><b>Execution decides where it really goes.</b> Release just before the ball arrives. Swing late and the ball goes out to your off side; early and it's pulled across. Edge hits lose pace and fly off line. Your grip sets the face to just clear the net<span class="desk-only">. Hold the right button to open it for lobs and floaty drops</span>.</p>
+    <p><b>Reach.</b> With paddle tracking on (set in the menu), your hands find the ball's line on the side you picked, out to a full stretch. A ball on your other side will be missed. Tracking never times the swing, aims or picks the power.</p>
+    <p><b>Move</b> with <span class="desk-only">WASD and hold Shift to sprint</span><span class="touch-only">your left thumb, and push to the edge to sprint</span>. Bodies have weight, so stopping late and lunging cost you.</p>
+    <p><b>Serve:</b> <span class="desk-only">press</span><span class="touch-only">touch the pad</span> then pull down for power and push toward the diagonal box to aim. Let go and the ball drops and you swing up through it below your waist. <b>Rules:</b> serve diagonally past the kitchen. The return and third shot must bounce. No volleys from the kitchen. Only the server scores.</p>
+    <p><b>Doubles.</b> Pick it under Quick match: you and a CPU partner against two CPUs. Serves go to the server, then their partner, then a side out. Your partner covers the other lane, so call the ball by getting there first. <b>Replays and callouts.</b> Big points replay in slow-mo from a broadcast camera with the speed shown; tap Skip to move on. Shots get named as you hit them (ERNE!, SMASH!, AROUND THE POST!). <b>Career</b> climbs a ladder of eight rivals and unlocks characters and courts. <b>Drills</b> give you a ball machine and three stars per drill.</p>
+    <div class="desk-only keys" style="margin:0 0 14px">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</div><div><kbd>Shift</kbd> sprint</div>
+      <div>Press point: backhand / forehand, high / low</div><div><kbd>Hold left</kbd> drag down = power, then forward = aim · release swing</div><div><kbd>Right button</kbd> open face</div><div><kbd>Esc</kbd> pause · <kbd>M</kbd> mute</div>
+    </div>
+    <button class="go" id="howClose">Got it</button>
+  </div>
+</div>
+
+<div class="panel" id="online" hidden>
+  <div class="card">
+    <h1>Online</h1>
+    <p>Ranked one-game matches to 11 against real players. Wins and losses move your rating.</p>
+    <div class="cols">
+      <div>
+        <label class="lbl" for="nameIn">Player name</label>
+        <input id="nameIn" class="field" maxlength="16" autocomplete="nickname" placeholder="Your name">
+        <label class="lbl" for="srvIn">Match server</label>
+        <input id="srvIn" class="field" autocomplete="off" placeholder="wss://your-server.example">
+      </div>
+      <div>
+        <div class="btns" style="margin-top:20px"><button class="go" id="quickBtn">Quick match</button><button class="opt" id="createBtn">Create room</button></div>
+        <div class="btns" style="margin-top:10px"><input id="codeIn" class="field" maxlength="4" placeholder="Code" style="width:110px;text-transform:uppercase"><button class="opt" id="joinBtn">Join room</button></div>
+      </div>
+    </div>
+    <p id="netStatus" aria-live="polite" style="min-height:1.5em;color:var(--ball)"></p>
+    <div id="board"></div>
+    <div class="btns"><button class="opt" id="onlineBack">Back</button><button class="opt" id="boardBtn">Leaderboard</button></div>
+  </div>
+</div>
+
+<div class="panel" id="pause" hidden>
+  <div class="card" style="text-align:center">
+    <h1>Paused</h1>
+    <p style="margin-inline:auto">Take a breath.</p>
+    <div class="btns" style="justify-content:center"><button class="go" id="resume">Resume</button><button class="opt" id="quit">Quit to menu</button></div>
+    <div class="btns touch-only" style="justify-content:center;margin-top:10px"><button class="opt" id="fitCycle">Screen fit: Auto</button></div>
+  </div>
+</div>
+
+<div class="panel" id="over" hidden>
+  <div class="card">
+    <h1 id="oT"></h1>
+    <p id="oS"></p>
+    <div class="stats" id="oStats"></div>
+    <div class="btns"><button class="go" id="again">Rematch</button><button class="opt" id="menuBtn">Change settings</button></div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
