@@ -583,9 +583,9 @@ const homeStick = () => placeStick(vis.l + Math.max(110, vis.w * 0.13), vis.t + 
 homeStick(); addEventListener('resize', homeStick); addEventListener('viewfit', () => { if (stick.active === null) homeStick(); });
 const zone = $('stickZone');
 zone.addEventListener('pointerdown', (e) => {
-  if (stick.active !== null) return;
+  if (stick.active !== null) stickRelease(); // a stale touch (its release never arrived): the newest finger wins
   stick.active = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; stick.x = stick.y = 0;
-  zone.setPointerCapture(e.pointerId);
+  try { zone.setPointerCapture(e.pointerId); } catch {}
   placeStick(e.clientX, e.clientY); stickEl.classList.add('on');
 });
 zone.addEventListener('pointermove', (e) => {
@@ -598,13 +598,14 @@ zone.addEventListener('pointermove', (e) => {
   knob.style.transform = `translate(${dx}px,${dy}px)`;
   stickEl.classList.toggle('sprint', stick.sprint);
 });
-const stickUp = (e) => {
-  if (e.pointerId !== stick.active) return;
+function stickRelease() {
   stick.active = null; stick.x = stick.y = 0; stick.sprint = false;
   knob.style.transform = ''; stickEl.classList.remove('on', 'sprint'); homeStick();
-};
+}
+const stickUp = (e) => { if (e.pointerId === stick.active) stickRelease(); };
 zone.addEventListener('pointerup', stickUp);
 zone.addEventListener('pointercancel', stickUp);
+zone.addEventListener('lostpointercapture', stickUp);
 
 // The pad is four quadrants: left half backhand, right half forehand, top high, bottom low.
 // With tracking off it's an absolute map of the paddle: where your thumb is, the paddle is.
@@ -615,9 +616,16 @@ const padPick = (e) => {
   ctl.px = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1) * 1.05;
   ctl.py = clamp(1 - ((e.clientY - r.top) / r.height) * 2, -1, 1) * 1.05;
 };
+// Drop whatever swing is in progress with no shot (a lost release, a second finger, the app losing focus).
+function padRelease(cancel = true) {
+  if (padId === null) return;
+  try { padZone.releasePointerCapture(padId); } catch {}
+  padId = null; ctl.hold = false;
+  if (cancel) ctl.cancel = true;
+}
 padZone.addEventListener('pointerdown', (e) => {
-  if (padId !== null) return;
-  padId = e.pointerId; padZone.setPointerCapture(e.pointerId);
+  if (padId !== null) padRelease(); // a stale touch (its release never arrived): the newest finger wins
+  padId = e.pointerId; try { padZone.setPointerCapture(e.pointerId); } catch {}
   sound.init();
   padPick(e); // where you touch down picks the stroke
   startSwipe(e.clientX, e.clientY);
@@ -627,10 +635,30 @@ const padUp = (e) => {
   if (e.pointerId !== padId) return;
   padId = null; ctl.hold = false;
   // lifted in the cancel strip, or the system took the touch: no swing
-  if (e.type === 'pointercancel' || e.clientY >= cancelTop()) ctl.cancel = true; else game.releaseServe();
+  if (e.type !== 'pointerup' || e.clientY >= cancelTop()) ctl.cancel = true; else game.releaseServe();
 };
 padZone.addEventListener('pointerup', padUp);
 padZone.addEventListener('pointercancel', padUp);
+padZone.addEventListener('lostpointercapture', padUp); // the browser took the touch away: no swing
+
+// Some browsers (iOS system gestures, overlays at the screen edge) never deliver the release.
+// Touch events still tell us what is really on the screen, so reconcile against them.
+function reconcileTouches(e) {
+  const live = [...(e.touches || [])];
+  if (padId !== null && !live.some((t) => padZone.contains(t.target))) padRelease();
+  if (stick.active !== null && !live.some((t) => zone.contains(t.target))) stickRelease();
+}
+document.addEventListener('touchend', reconcileTouches, { passive: true });
+document.addEventListener('touchcancel', reconcileTouches, { passive: true });
+function dropTouches() { padRelease(); if (stick.active !== null) stickRelease(); }
+addEventListener('blur', dropTouches);
+addEventListener('pagehide', dropTouches);
+document.addEventListener('visibilitychange', () => { if (document.hidden) dropTouches(); });
+// failsafe: a swing line left on screen for several seconds with no finger movement is stale
+let lastPadMove = 0;
+padZone.addEventListener('pointermove', () => { lastPadMove = performance.now(); });
+padZone.addEventListener('pointerdown', () => { lastPadMove = performance.now(); });
+setInterval(() => { if (padId !== null && performance.now() - lastPadMove > 10000) padRelease(); }, 1000);
 
 function readInput(a) {
   const inp = a.input;
@@ -728,4 +756,4 @@ function frame(now) {
 }
 show('home');
 requestAnimationFrame(frame);
-window.__game = game; window.__view = view;
+window.__game = game; window.__view = view; window.__ctl = ctl;

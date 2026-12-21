@@ -212,7 +212,8 @@ body.drilling .meta{right:auto;left:calc(var(--sl) + var(--pad))}
 .replaybar #rpTxt{text-shadow:0 2px 10px rgba(0,0,0,.9);font:700 20px var(--cond)}
 .replaybar .mph small{font:600 16px Inter,sans-serif}
 .replaybar button{margin:0}
-body.replaying .hud>*:not(.replaybar):not(.bug):not(.shout){display:none}
+body.replaying .hud>*:not(.replaybar):not(.bug):not(.msgs){display:none}
+body.replaying .msgs>*:not(.shout){display:none}
 body.replaying #touchUI{display:none}
 .bug .nm2{font-size:.8em;opacity:.8}
 
@@ -299,6 +300,29 @@ body.replaying #touchUI{display:none}
 .rk .r em{font:800 20px var(--cond);font-style:normal;color:var(--ball);white-space:nowrap}
 .rk .empty{color:#9fb0c8;font-size:14px;padding:10px 2px}
 @media (max-height:500px){.me{margin:4px 0 6px;padding:3px 12px 4px}.me small{display:none}}
+
+/* messages live in one band beside / above the court, never over it */
+.msgs{position:absolute;display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none;z-index:2;
+  left:calc(var(--sl) + var(--pad));top:calc(var(--st) + var(--pad) + 74px);width:min(22vw,230px);text-align:left}
+.msgs>*{position:static;left:auto;right:auto;top:auto;transform:none;margin:0}
+.msgs .flags{text-align:left}.msgs .flag{margin:2px 4px 2px 0}
+.msgs .call{text-align:left}.msgs .call .sc{font-size:34px}.msgs .call .who{font-size:15px}.msgs .call .hint{font-size:12px;padding:0}.msgs .call .alert{font-size:15px;margin-top:3px}
+.msgs .toast,.msgs .banner,.msgs .shout,.msgs .q{position:absolute;left:0;top:0;width:100%;box-sizing:border-box;background:rgba(8,14,26,.9);border-radius:8px;padding:6px 10px;text-align:left;z-index:3}
+.msgs .toast{font-size:12px}
+.msgs .banner .t{font-size:24px}.msgs .banner .s{font-size:13px}
+.msgs .shout{font-size:26px;transform:none}.msgs .shout small{font-size:12px}
+.msgs .q{font-size:18px}
+.msgs .banner:not(.on),.msgs .shout:not(.on),.msgs .q:not(.on){visibility:hidden}
+.msgs .drillbar{position:static;transform:none;font-size:15px;padding:5px 10px;text-align:left}
+body.drilling .bug{display:block}
+@media (orientation:portrait){
+  .meta{top:calc(var(--st) + var(--pad));left:auto;right:calc(var(--sr) + var(--pad) + 96px);text-align:right;font-size:22px;gap:12px}
+  .msgs{left:calc(var(--sl) + var(--pad));right:calc(var(--sr) + var(--pad));width:auto;top:calc(var(--st) + var(--pad) + 62px);align-items:center;text-align:center}
+  .msgs .flags,.msgs .call{text-align:center}
+  .msgs .call{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 10px}
+  .msgs .call .sc{font-size:28px}.msgs .call .who{font-size:14px}.msgs .call .hint{flex-basis:100%;font-size:11.5px}
+  .msgs .toast,.msgs .banner,.msgs .shout,.msgs .q{text-align:center}
+}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
@@ -309,16 +333,18 @@ body.replaying #touchUI{display:none}
     <div class="nm"><span class="sw" style="background:var(--you)"></span><span id="youName">You</span><span class="srv" id="srvH"></span></div><div class="g" id="gH">0</div><div class="p" id="pH">0</div>
     <div class="nm"><span class="sw" style="background:var(--cpu)"></span><span id="cpuName">CPU</span><span class="srv" id="srvA"></span></div><div class="g" id="gA">0</div><div class="p" id="pA">0</div>
   </div>
-  <div class="toast" id="toast"></div>
   <div class="meta"><div><span id="spd">0</span><small>mph</small></div><div><span id="ral">0</span><small>rally</small></div></div>
   <button class="tbtn" id="muteBtn" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
   <button class="tbtn" id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg></button>
+  <div class="msgs">
+  <div class="toast" id="toast"></div>
   <div class="flags"><span class="flag" id="kit">In the kitchen: no volleys</span><span class="flag bnc" id="lib">Let it bounce</span></div>
   <div class="call"><div class="sc" id="callSc"></div><div class="who" id="callWho"></div><div class="hint" id="callHint"></div><div class="alert" id="callAl"></div></div>
   <div class="banner" id="banner"><div class="t" id="bT"></div><div class="s" id="bS"></div></div>
   <div class="q" id="q"></div>
   <div class="shout" id="shout"></div>
   <div class="drillbar" id="drillbar"></div>
+  </div>
   <div class="replaybar" id="replayBar"><div class="tag">REPLAY</div><div class="mph" id="rpMph"></div><div id="rpTxt" style="color:#dfe7f2"></div><div><button class="go" id="rpSkip" style="font-size:20px;padding:8px 24px;min-height:42px">Skip</button></div></div>
   <div class="stam"><div class="lbl">Swing power</div><div class="bar" style="margin-bottom:6px"><i id="wind" style="width:0"></i></div><div class="lbl"><span class="desk-only">Stamina (Shift to sprint)</span><span class="touch-only">Stamina</span></div><div class="bar"><i id="stam"></i></div></div>
   <div class="tip desk-only">Press left/right of centre for backhand/forehand, up/down for high/low · Drag down for power, then forward to aim, release to swing · Hold right to open the face · Esc pause</div>
