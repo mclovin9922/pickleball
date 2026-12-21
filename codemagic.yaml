@@ -1,0 +1,52 @@
+# Builds the iPhone app in the cloud and sends it to TestFlight.
+# Setup is in store/CODEMAGIC.md.
+workflows:
+  ios-testflight:
+    name: iOS to TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      # Must match the name you gave the App Store Connect key in Codemagic
+      # (Team settings > Integrations).
+      app_store_connect: Codemagic
+    environment:
+      node: 24
+      xcode: latest
+      vars:
+        # The number under App Information > General > Apple ID in App Store Connect.
+        APP_STORE_APPLE_ID: 0000000000
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.pickleballshowdown.game
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Build the game and sync it into the iOS project
+        script: |
+          npm run build
+          npx cap sync ios
+      - name: Apply signing profiles
+        script: xcode-project use-profiles
+      - name: Set the build number
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
+          cd ios/App
+          agvtool new-version -all $((LATEST + 1))
+      - name: Build the .ipa
+        script: |
+          xcode-project build-ipa \
+            --project "ios/App/App.xcodeproj" \
+            --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
