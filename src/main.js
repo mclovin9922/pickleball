@@ -66,7 +66,7 @@ const hud = {
     $('gH').textContent = g.ref.games[0]; $('gA').textContent = g.ref.games[1];
     $('srvH').classList.toggle('on', g.ref.server === 0);
     $('srvA').classList.toggle('on', g.ref.server === 1);
-    $('cpuName').textContent = g.names[1];
+    $('cpuName').textContent = g.names[1]; $('youName').textContent = g.names[0];
   },
   call(sc, who, alert) {
     $('callSc').textContent = sc; $('callWho').textContent = who; $('callAl').textContent = alert;
@@ -137,12 +137,17 @@ const hud = {
   },
 };
 
+// 0 you, 1 your opponent, 2 your doubles partner, 3 their partner
 const TEAMS = [
   { shirt: 0x2ec4b6, shorts: 0x1d2433, skin: 0xe0b48f, paddle: 0x2ec4b6, number: '7' },
   { shirt: 0xe5484d, shorts: 0x22252b, skin: 0xb98463, paddle: 0xe5484d, number: '3' },
+  { shirt: 0x1f8f86, shorts: 0x1d2433, skin: 0x8d5a3b, paddle: 0x1f8f86, number: '9' },
+  { shirt: 0xc2383d, shorts: 0x22252b, skin: 0xd9a07a, paddle: 0xc2383d, number: '5' },
 ];
-const bodies = [view.makeBody({ ...TEAMS[0], avatar: 'pro' }), view.makeBody({ ...TEAMS[1], avatar: 'pro' })];
-bodies[0].setFacing(1); bodies[1].setFacing(-1);
+const bodies = TEAMS.map((t) => view.makeBody({ ...t, avatar: 'pro' }));
+bodies.forEach((b, i) => b.setFacing(i % 2 === 0 ? 1 : -1));
+const showDoubles = (on) => { bodies[2].setVisible(on); bodies[3].setVisible(on); };
+showDoubles(false);
 
 const fx = {
   shake: (a) => { view.shake = Math.max(view.shake, a); },
@@ -174,6 +179,8 @@ const opts = (row, key, list, onChange) => {
     el.appendChild(b);
   });
 };
+if (!choice.format) choice.format = 'singles';
+opts('modeRow', 'format', [['singles', 'Singles'], ['doubles', 'Doubles with a CPU partner']]);
 opts('diffRow', 'diff', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]));
 opts('ptsRow', 'points', [[11, '11'], [15, '15'], [21, '21']]);
 opts('gmsRow', 'games', [[1, 'Single game'], [3, 'Best of 3']]);
@@ -189,6 +196,10 @@ if (!AVATARS[choice.avatar] || !career.unlocked().avatars.has(choice.avatar)) ch
 if (!SETTINGS[choice.court] || !career.unlocked().courts.has(choice.court)) choice.court = 'stadium';
 const dressYou = (id) => { choice.avatar = id; bodies[0].dress(id, TEAMS[0]); };
 const dressOpp = (id) => bodies[1].dress(id, TEAMS[1]);
+const dressDoubles = () => {
+  const ids = [...AVATAR_IDS].sort(() => Math.random() - 0.5);
+  bodies[2].dress(ids[0], TEAMS[2]); bodies[1].dress(ids[1], TEAMS[1]); bodies[3].dress(ids[2], TEAMS[3]);
+};
 /** The CPU gets a random look that isn't yours. */
 const randomOpp = () => { const o = AVATAR_IDS.filter((i) => i !== choice.avatar); return o[(Math.random() * o.length) | 0]; };
 dressYou(choice.avatar); dressOpp('pro');
@@ -275,7 +286,7 @@ function beginDrill(d) {
   mode = { kind: 'drill', d };
   document.body.classList.add('drilling');
   view.setSetting(choice.court); sound.setTheme(choice.court);
-  dressOpp('pro');
+  dressOpp('pro'); showDoubles(false);
   show(null);
   view.drillProps(true, null);
   game.startDrill(d, { ...choice });
@@ -311,15 +322,17 @@ function beginCpu(m = { kind: 'quick' }) {
   document.body.classList.remove('drilling'); $('drillbar').classList.remove('on'); view.drillProps(false);
   if (m.kind === 'career') {
     const r = RIVALS[m.i];
-    dressOpp(r.avatar);
+    dressOpp(r.avatar); showDoubles(false);
     view.setSetting(r.court); sound.setTheme(r.court);
     show(null);
     game.startCpu({ ...choice, points: 11, games: r.games, rival: r, assist: false });
   } else {
     view.setSetting(choice.court); sound.setTheme(choice.court);
-    dressOpp(randomOpp());
+    const dbl = choice.format === 'doubles';
+    if (dbl) dressDoubles(); else dressOpp(randomOpp());
+    showDoubles(dbl);
     show(null);
-    game.startCpu({ ...choice, rival: null });
+    game.startCpu({ ...choice, rival: null, doubles: dbl });
   }
 }
 const toMenu = () => {
@@ -380,7 +393,7 @@ async function ensureNet() {
         ? '<ol>' + list.map((r) => `<li>${esc(r.name)}: ${r.rating} (${r.wins}–${r.losses})</li>`).join('') + '</ol>'
         : '<p>No ranked matches yet.</p>';
     },
-    start: (info) => { sound.init(); dressOpp('pro'); show(null); game.startOnline(n, info); },
+    start: (info) => { sound.init(); dressOpp('pro'); showDoubles(false); show(null); game.startOnline(n, info); },
     serve: (s) => { game.ref.score = s.score; game.ref.games = s.games; game.setupServe(s); },
     drop: (b) => game.remoteDrop(b),
     hit: (b, el) => game.remoteHit(b, el),
@@ -612,8 +625,7 @@ function frame(now) {
       view.replayCam = replayCamera(game.ball, view.portrait, rp.clip.hitter);
     }
   } else {
-    bodies[0].update(dt, game.human);
-    bodies[1].update(dt, game.opp);
+    for (let i = 0; i < game.n; i++) bodies[i].update(dt, game.players[i]);
   }
 
   // aim line while it's your ball to hit: your serve, or a ball coming to you

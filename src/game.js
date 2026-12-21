@@ -4,6 +4,7 @@ import { Athlete } from './athlete.js';
 
 const SERVE_CONTACT_T = 0.12; // drop-to-contact time of a timed serve swing
 import { Referee, SIDE } from './referee.js';
+const NAMES = ['Kai', 'Mia', 'Rex', 'Zoe', 'Leo', 'Ana', 'Dev', 'Ivy', 'Sam', 'Noa'];
 import { CpuPlayer } from './ai.js';
 import { Replay } from './replay.js';
 import { Drill } from './drills.js';
@@ -19,7 +20,9 @@ export class Game {
   constructor(hud, sound, fx) {
     this.hud = hud; this.sound = sound; this.fx = fx;
     this.ball = makeBall();
-    this.players = [new Athlete(1), new Athlete(-1)];
+    // 0 is you and 1 your opponent; 2 is your partner and 3 their partner in doubles (even index = your team)
+    this.players = [new Athlete(1), new Athlete(-1), new Athlete(1), new Athlete(-1)];
+    this.cpus = {};
     this.state = 'menu';
     this.t = 0;
     this.mode = 'cpu';
@@ -48,14 +51,25 @@ export class Game {
     this.rival = settings.rival || null;
     this.D = this.rival ? this.rival.d : DIFFICULTY[this.settings.diff];
     this.names = ['You', this.D.name];
-    this.cpu = new CpuPlayer(this.opp, this.human, this.D);
-    this.human.assist = TRACKING[this.settings.tracking] ?? 1;
-    this.opp.assist = 0;
-    this.ref = new Referee({ points: this.settings.points, games: this.settings.games });
+    const dbl = !!settings.doubles && !this.rival;
+    this.n = dbl ? 4 : 2;
+    const [me, o1, mate, o2] = this.players;
+    this.cpus = { 1: new CpuPlayer(o1, me, this.D) };
+    if (dbl) {
+      const pick = [...NAMES].sort(() => Math.random() - 0.5);
+      this.mateName = pick[0];
+      this.names = [`You & ${pick[0]}`, `${pick[1]} & ${pick[2]}`];
+      this.cpus[2] = new CpuPlayer(mate, o1, { ...this.D, err: this.D.err * 1.1, name: pick[0] });
+      this.cpus[3] = new CpuPlayer(o2, me, this.D);
+      this.cpus[1].opps = [me, mate]; this.cpus[3].opps = [me, mate]; this.cpus[2].opps = [o1, o2];
+    }
+    this.cpu = this.cpus[1];
+    this.players.forEach((a, i) => { a.assist = i === 0 ? (TRACKING[this.settings.tracking] ?? 1) : 0; });
+    this.ref = new Referee({ points: this.settings.points, games: this.settings.games, doubles: dbl });
     const first = Math.random() < 0.5 ? 0 : 1;
     this.ref.start(first);
     this.topSpeed = 0;
-    this.hud.toast(first === 0 ? 'You won the toss. Your serve.' : `${this.D.name} won the toss and serves.`);
+    this.hud.toast(first === 0 ? (dbl ? 'Your team won the toss and serves.' : 'You won the toss. Your serve.') : `${this.names[1]} won the toss and serve${dbl ? '' : 's'}.`);
     this.setupServe(this.ref.serveSetup());
   }
 
@@ -63,7 +77,7 @@ export class Game {
     this.drill = null;
     this.mode = 'online';
     this.net = net;
-    this.cpu = null;
+    this.cpu = null; this.cpus = {}; this.n = 2;
     this.names = ['You', info.oppName];
     this.settings = { ...this.settings, ...info.settings, assist: false };
     this.human.assist = TRACKING.ranked; // the same for everyone in ranked play
@@ -78,7 +92,7 @@ export class Game {
   /** Practice: a ball machine feeds you, no opponent. */
   startDrill(def, settings) {
     Object.assign(this.settings, settings);
-    this.mode = 'drill'; this.net = null; this.cpu = null; this.n = 2;
+    this.mode = 'drill'; this.net = null; this.cpu = null; this.cpus = {}; this.n = 2;
     this.drill = new Drill(def);
     this.names = ['You', 'Ball machine'];
     this.ref = new Referee({ points: 99, games: 1 });
@@ -100,10 +114,10 @@ export class Game {
   setupServe(setup) {
     this.setup = setup;
     this.ref.serveX = setup.serveX;
-    this.ref.server = setup.server;
+    this.ref.server = setup.team ?? setup.server;
     this.ref.rally = { last: null, shots: 0, bounces: 0, dropped: false, done: false };
     setup.pos.forEach((p, i) => this.players[i].place(p.x, p.z));
-    this.cpu?.reset();
+    Object.values(this.cpus).forEach((c) => c.reset());
     this.replay.clear();
     this.state = 'serve';
     this.dinks = 0; this.atp = false; this.flair = null;
@@ -111,8 +125,9 @@ export class Game {
     this.cpuServeAt = rand(1.2, 2);
     this.preview = null;
     this.holdBall();
-    const mine = setup.server === 0;
-    this.hud.call(setup.call.text, mine ? 'Your serve' : `${this.names[1]} serving`, setup.call.alert);
+    const sv = setup.server;
+    const who = sv === 0 ? 'Your serve' : this.n === 4 && sv === 2 ? `${this.mateName} serving` : `${this.names[1]} serving`;
+    this.hud.call(setup.call.text, who, setup.call.alert);
     this.hud.rally(0);
     this.hud.update(this);
     this.sound.setTension(setup.call.alert === 'MATCH POINT' ? 0.9 : setup.call.alert ? 0.6 : 0.15);
@@ -158,7 +173,7 @@ export class Game {
     this.hud.call('', '', '');
     if (p === 0 && this.mode === 'online') this.net.sendDrop(this.ball);
     this.trackFor(p, true);
-    if (p === 1 && this.cpu) this.cpu.read(this.ball, this.ref, this.t, true);
+    this.cpus[p]?.read(this.ball, this.ref, this.t, true);
   }
 
   // ---------- contacts & bounces ----------
@@ -178,22 +193,57 @@ export class Game {
     }
     if (this.drill) { this.drill.hit(this); return; }
     const volley = this.ref.rally.bounces === 0 && this.ref.rally.shots > 0;
-    const r = this.ref.hit(i, a.pos, this.ball.p.y);
+    const r = this.ref.hit(i % 2, a.pos, this.ball.p.y);
     if (r) { if (this.mode === 'cpu') this.endPoint(r); return; }
     this.callHit(i, a, res, volley);
     this.state = 'live';
     this.hud.rally(this.ref.rally.shots);
     if (this.ref.rally.shots > 4) this.sound.setTension(this.ref.rally.shots / 16);
-    if (this.cpu) {
-      if (i === 0) this.cpu.read(this.ball, this.ref, this.t);
-      else this.cpu.recover(this.ref, this.t);
+    if (Object.keys(this.cpus).length) {
+      const c = this.cpus[i];
+      if (c) c.recover(this.ref, this.t);
+      // doubles: your partner shifts to cover the other lane
+      const mate = this.cpus[(i + 2) % 4];
+      if (mate && this.n === 4) mate.pairWith(c ? c.plan.target : a.pos, this.t);
+      this.reactTo(1 - (i % 2));
     }
     this.players[i].track = null;
-    this.trackFor(1 - i);
-    if (i === 1) {
+    if (i % 2 === 1) this.trackFor(0);
+    if (i % 2 === 1) {
       const pr = predict(this.ball, 3);
       this.preview = pr.netHit ? null : pr.firstBounce;
     } else this.preview = null;
+  }
+
+  /**
+   * A ball is heading for `team`. In singles their CPU just reads it. In doubles
+   * the CPU who is closest takes it and the other holds a lane beside them.
+   */
+  reactTo(team) {
+    const idx = [team, team + 2].filter((k) => k < this.n && this.cpus[k]);
+    if (!idx.length) return;
+    if (this.n === 2) { this.cpus[idx[0]].read(this.ball, this.ref, this.t); return; }
+    const owner = this.claim(team);
+    for (const k of idx) {
+      if (k === owner) this.cpus[k].read(this.ball, this.ref, this.t);
+      else this.cpus[k].support(this.players[owner], this.t);
+    }
+  }
+
+  /** Which of the team's two players should take this ball. */
+  claim(team) {
+    const R = this.ref.rally, s = SIDE[team];
+    if (R.shots === 1) return this.setup.receiver;                        // the return of serve belongs to the receiver
+    if (R.shots === 2 && this.setup.server % 2 === team) return this.setup.server; // the server takes the third shot
+    const pr = predict(this.ball, 4);
+    const P = pr.path.find((q) => q.z * s > 0.3 && q.y < 1.9 && q.y > 0.15) || pr.firstBounce || { x: 0, z: s * 3 };
+    let best = team, bd = Infinity;
+    for (const k of [team, team + 2]) {
+      const a = this.players[k];
+      const d = Math.abs(a.pos.x - P.x) + 0.25 * Math.abs(a.pos.z - P.z) - (k === 0 ? 0.4 : 0); // you get the benefit of the doubt
+      if (d < bd) { bd = d; best = k; }
+    }
+    return best;
   }
 
   /** Name the shot you just saw. Only the notable ones get a call. */
@@ -301,7 +351,7 @@ export class Game {
     if (mine) { this.sound.cheer(excite); this.fx.cheer(excite); this.fx.won(); }
     else { if (res.shots > 6) this.sound.cheer(excite * 0.6); else this.sound.groan(); this.fx.cheer(excite * 0.4); }
     this.sound.setTension(0.1);
-    const tail = res.sideOut ? 'Side out' : `Point to ${mine ? 'you' : this.names[1]}`;
+    const tail = res.secondServer ? 'Second server' : res.sideOut ? 'Side out' : `Point to ${mine ? (this.n === 4 ? 'your team' : 'you') : this.names[1]}`;
     this.hud.banner(res.title, `${res.sub} · ${tail}`, mine);
     this.ref.score = [...res.finalScore];
     this.ref.games = [...res.games];
@@ -341,20 +391,20 @@ export class Game {
   step(dt) {
     if (!['serve', 'live', 'point', 'wait'].includes(this.state)) return;
     this.t += dt;
-    if (this.cpu) this.cpu.update(this.t);
+    for (const c of Object.values(this.cpus)) c.update(this.t);
     if (this.drill) this.drill.update(this, dt);
     const serving = this.state === 'serve';
-    for (const [i, a] of this.players.entries()) {
+    for (const [i, a] of this.activePlayers.entries()) {
       if (this.mode === 'online' && i === 1) continue; // pose comes from the network
       if (serving && this.setup.server === i) {
         const sx = this.setup.serveX;
         const lo = sx > 0 ? 0.05 : -COURT.HW + 0.1, hi = sx > 0 ? COURT.HW - 0.1 : -0.05;
-        a.step(dt, this.t, SIDE[i] * (COURT.HL + 0.35), [lo, hi]);
+        a.step(dt, this.t, SIDE[i % 2] * (COURT.HL + 0.35), [lo, hi]);
       } else a.step(dt, this.t);
     }
     if (serving) {
       this.holdBall();
-      if (this.cpu && this.setup.server === 1 && (this.serveClock += dt) > this.cpuServeAt) this.drop(1);
+      if (this.cpus[this.setup.server] && (this.serveClock += dt) > this.cpuServeAt) this.drop(this.setup.server);
       return;
     }
     if (this.state === 'wait') return;
@@ -364,7 +414,7 @@ export class Game {
     if (this.state === 'live' && prev.z * this.ball.p.z < 0 && Math.abs(this.ball.p.x) > COURT.POST_X - 0.05 && this.ball.p.y < 1.4) this.atp = true;
     if (this.replayOn && this.mode === 'cpu' && (this.state === 'live' || this.state === 'point')) this.replay.record(dt, this);
     if (this.state === 'live') {
-      const local = this.mode === 'online' ? [0] : [0, 1];
+      const local = this.mode === 'online' ? [0] : this.activePlayers.map((_, k) => k);
       for (const i of local) {
         const a = this.players[i];
         if (a.paddle.cool > 0) continue;
@@ -373,7 +423,7 @@ export class Game {
       }
     }
     if (ev === 'net' || ev === 'cord') { this.sound.net(); if (this.state === 'live' && !this.drill) this.trackFor(this.ref.rally.last === 0 ? 1 : 0); }
-    if (ev === 'cord' && this.cpu && this.ref.rally.last === 0) this.cpu.read(this.ball, this.ref, this.t);
+    if (ev === 'cord' && this.ref.rally.last === 0) this.reactTo(1);
     if (ev === 'bounce') this.onBounce();
     if (this.state === 'point') {
       this.pointClock += dt;

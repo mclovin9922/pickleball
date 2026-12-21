@@ -29,7 +29,9 @@ const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = v3(0, 1, 0);
 
 export class Ragdoll {
-  constructor(scene, colors) {
+  constructor(parent, colors) {
+    // everything of this body hangs off one group so doubles can hide the extra players
+    const scene = new THREE.Group(); parent.add(scene); this.root = scene;
     this.p = J.map(() => v3());
     this.prev = J.map(() => v3());
     this.anchor = J.map(() => v3());
@@ -135,6 +137,8 @@ export class Ragdoll {
    * Put an avatar's look on this body. Purely visual: the skeleton, reach and
    * physics are the same for every avatar. `team` colours the Pro avatar and the paddle.
    */
+  setVisible(v) { this.root.visible = v; }
+
   dress(id, team = this.team) {
     const A = AVATARS[id] || AVATARS.pro;
     this.team = team; this.avatar = AVATARS[id] ? id : 'pro';

@@ -10,7 +10,11 @@ const other = (p) => 1 - p;
  * it too. Feed it events; it returns point results.
  */
 export class Referee {
-  constructor({ points = 11, games = 3 } = {}) {
+  constructor({ points = 11, games = 3, doubles = false } = {}) {
+    this.doubles = doubles;
+    this.serverNo = 1;      // doubles: first or second server of the serving team
+    this.cur = 0;           // player index of the one serving (players 0/1 lead each team, 2/3 are their partners)
+    this.recv = 1;
     this.points = points;
     this.bestOf = games;
     this.score = [0, 0];
@@ -25,6 +29,9 @@ export class Referee {
   start(firstServer) {
     this.server = this.firstServer = firstServer;
     this.score = [0, 0]; this.games = [0, 0]; this.over = false;
+    // the first serve of a doubles game is the serving team's only one: it counts as the second server
+    this.serverNo = this.doubles ? 2 : 1;
+    this.cur = firstServer;
   }
 
   /** Positions for the next serve. serveX is the server's x (sign = side of court). */
@@ -35,6 +42,7 @@ export class Referee {
     this.serveX = serveX;
     this.rally = { last: null, shots: 0, bounces: 0, dropped: false, done: false };
     const r = other(s);
+    if (this.doubles) return this.doublesSetup(s, r, side, serveX);
     return {
       server: s,
       serveX,
@@ -47,11 +55,30 @@ export class Referee {
     };
   }
 
+  /**
+   * Four players. The server serves from the side its team's score says; the receiver
+   * is whoever holds the diagonal box (a team's lead player lives on their right).
+   * The server's partner waits behind the baseline, the receiver's partner at the kitchen line.
+   */
+  doublesSetup(s, r, side, serveX) {
+    const sIdx = this.cur, sMate = (sIdx + 2) % 4;
+    const box = -Math.sign(serveX);                 // which side of the court the target box is on
+    const rIdx = box === SIDE[r] ? r : r + 2, rMate = (rIdx + 2) % 4;
+    this.recv = rIdx;
+    const pos = [];
+    pos[sIdx] = { x: serveX, z: side * (COURT.HL + 0.35) };
+    pos[sMate] = { x: -Math.sign(serveX) * 1.5, z: side * (COURT.HL + 0.5) };
+    pos[rIdx] = { x: box * 1.05, z: -side * (COURT.HL + 0.4) };
+    pos[rMate] = { x: -box * 1.6, z: -side * (COURT.NVZ + 0.45) };
+    return { server: sIdx, team: s, serveX, pos, receiver: rIdx, call: this.call() };
+  }
+
   call() {
     const s = this.server, a = this.score[s], b = this.score[other(s)];
     const gp = a >= this.points - 1 && a - b >= 1;
     const mp = gp && this.games[s] === Math.ceil(this.bestOf / 2) - 1;
-    return { text: `${a} – ${b}`, alert: mp ? 'MATCH POINT' : gp ? 'GAME POINT' : '' };
+    const text = this.doubles ? `${a} – ${b} – ${this.serverNo}` : `${a} – ${b}`;
+    return { text, alert: mp ? 'MATCH POINT' : gp ? 'GAME POINT' : '' };
   }
 
   mustBounce() { return this.rally.shots >= 1 && this.rally.shots <= 2 && this.rally.bounces === 0; }
@@ -109,8 +136,14 @@ export class Referee {
     if (/WINNER|ACE/.test(title)) this.stats.winners[winner]++;
     if (errorBy !== null) this.stats.errors[errorBy]++;
     let sideOut = false;
+    let secondServer = false;
     if (winner === this.server) this.score[winner]++;
-    else { this.server = winner; sideOut = true; }
+    else if (this.doubles && this.serverNo === 1) { this.serverNo = 2; this.cur = (this.cur + 2) % 4; secondServer = true; }
+    else {
+      this.server = winner; sideOut = true; this.serverNo = 1;
+      // the player who was receiving takes the serve; if they were not on the winning team's lead, their partner does
+      this.cur = this.doubles ? (this.recv % 2 === winner ? this.recv : winner) : winner;
+    }
     const s = this.score, need = this.points;
     let gameWon = null, matchWon = null;
     for (const w of [0, 1]) if (s[w] >= need && s[w] - s[other(w)] >= 2) gameWon = w;
@@ -122,8 +155,10 @@ export class Referee {
         this.score = [0, 0];
         this.firstServer = other(this.firstServer);
         this.server = this.firstServer;
+        this.serverNo = this.doubles ? 2 : 1;
+        this.cur = this.server;
       }
     }
-    return { winner, title, sub, sideOut, shots: r.shots, gameWon, matchWon, finalScore, score: [...this.score], games: [...this.games], server: this.server };
+    return { winner, title, sub, sideOut, secondServer, shots: r.shots, gameWon, matchWon, finalScore, score: [...this.score], games: [...this.games], server: this.server };
   }
 }

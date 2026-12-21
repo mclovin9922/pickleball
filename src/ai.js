@@ -12,7 +12,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
  */
 export class CpuPlayer {
   constructor(me, opp, D) {
-    this.me = me; this.opp = opp; this.D = D;
+    this.me = me; this.opp = opp; this.opps = [opp]; this.D = D;
     this.plan = { target: { x: me.pos.x, z: me.pos.z }, reactAt: 0, leave: false };
   }
 
@@ -24,6 +24,8 @@ export class CpuPlayer {
   /** Read the incoming ball and commit to a contact. */
   read(ball, ref, t, serving = false) {
     const D = this.D, me = this.me, s = me.side;
+    // doubles: aim at whoever is closest to the net
+    if (this.opps.length > 1) this.opp = this.opps.reduce((a, b) => (Math.abs(b.pos.z) < Math.abs(a.pos.z) ? b : a));
     const pr = predict(ball, 4);
     const plan = { target: { ...me.pos }, reactAt: t + (serving ? 0 : D.react * rand(0.8, 1.3)), leave: false };
     this.plan = plan;
@@ -157,6 +159,23 @@ export class CpuPlayer {
     else depth = COURT.HL - 0.3;
     const x = clamp((this.lastTarget?.x || 0) * 0.45, -1.6, 1.6);
     this.plan = { target: { x, z: s * depth }, reactAt: t + 0.05, leave: false, recovering: true };
+  }
+
+  /**
+   * Doubles: the other player has this ball, so get out of their way and hold
+   * a lane beside them at the same depth.
+   */
+  support(mate, t) {
+    this.me.script = null;
+    this.pairWith(mate.pos, t);
+  }
+
+  /** Move to the lane opposite a partner standing at `at`, level with them. */
+  pairWith(at, t) {
+    const me = this.me, s = me.side;
+    const lane = Math.abs(at.x) > 0.6 ? -Math.sign(at.x) : (me.pos.x >= 0 ? 1 : -1);
+    const z = s * Math.max(Math.abs(at.z), COURT.NVZ + 0.3);
+    this.plan = { target: { x: lane * 1.5, z }, reactAt: t + 0.08, leave: true, recovering: true };
   }
 
   /** Per-step control: move the body toward the plan, keep the paddle ready. */
