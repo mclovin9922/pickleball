@@ -1,4 +1,4 @@
-# Kitchen Line: Pro Pickleball
+# Pickleball Showdown
 
 A realistic, competitive 3D singles pickleball game that runs in the browser (Three.js, no build step).
 

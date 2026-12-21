@@ -167,7 +167,7 @@ function code() {
 }
 
 const http = createServer((req, res) => {
-  res.writeHead(200, { 'content-type': 'text/plain' }).end('Kitchen Line match server\n');
+  res.writeHead(200, { 'content-type': 'text/plain' }).end('Pickleball Showdown match server\n');
 });
 const wss = new WebSocketServer({ server: http });
 

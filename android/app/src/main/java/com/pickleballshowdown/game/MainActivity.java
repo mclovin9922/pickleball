@@ -1,4 +1,4 @@
-package com.kitchenline.pickleball;
+package com.pickleballshowdown.game;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

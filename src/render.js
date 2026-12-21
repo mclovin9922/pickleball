@@ -135,17 +135,30 @@ export class Renderer {
     this.bloom.setSize = (w, h) => setSize(Math.max(64, Math.round(w * this.q.bloomScale * 2)), Math.max(64, Math.round(h * this.q.bloomScale * 2)));
     cp.addPass(this.bloom);
     cp.addPass(new OutputPass());
-    // vignette and a touch of contrast, after tone mapping
-    cp.addPass(new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, amount: { value: 0.3 } },
+    // colour grade, vignette and a whisper of film grain, after tone mapping (like a broadcast camera)
+    const gp = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, amount: { value: 0.32 }, sat: { value: 1.08 }, warm: { value: 0 }, con: { value: 0.18 }, tint: { value: new THREE.Color(0xffffff) }, time: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float amount; varying vec2 vUv;
-        void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = vUv - 0.5;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float amount, sat, warm, con, time; uniform vec3 tint; varying vec2 vUv;
+        float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + time) * 43758.5453); }
+        void main(){
+          vec2 d = vUv - 0.5;
+          // the faintest colour fringe toward the corners, like a real lens
+          float ca = dot(d, d) * 0.006;
+          vec4 c = texture2D(tDiffuse, vUv);
+          c.r = texture2D(tDiffuse, vUv + d * ca).r; c.b = texture2D(tDiffuse, vUv - d * ca).b;
+          float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+          c.rgb = mix(vec3(l), c.rgb, sat);
+          c.rgb *= tint;
+          c.rgb += vec3(warm, warm * 0.35, -warm) * (1.0 - l) * 0.12;
+          c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), con);
           float v = smoothstep(0.85, 0.25, length(d * vec2(1.0, 1.3)));
           c.rgb = mix(c.rgb * (1.0 - amount), c.rgb, v);
-          c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), 0.15);
+          c.rgb += (hash(vUv * 731.0) - 0.5) * 0.018;
           gl_FragColor = c; }`,
-    }));
+    });
+    cp.addPass(gp);
+    this.grade = gp.uniforms;
     this.composer = cp;
   }
 
@@ -234,6 +247,10 @@ export class Renderer {
     this.sun.color.set(L.sun.color); this.sun.intensity = L.sun.intensity; this.sun.position.set(...L.sun.pos);
     this.fill.color.set(L.fill.color); this.fill.intensity = L.fill.intensity; this.fill.position.set(...L.fill.pos);
     this.r.toneMappingExposure = L.exposure;
+    this.poolMat.opacity = L.pool ?? 0.85;
+    this.pool.visible = (L.pool ?? 0.85) > 0;
+    const G = L.grade || {};
+    this.grade.sat.value = G.sat ?? 1.08; this.grade.warm.value = G.warm ?? 0; this.grade.con.value = G.con ?? 0.18; this.grade.tint.value.set(G.tint ?? 0xffffff);
     this.outMat.color.set(L.ground);
     this.out.visible = !L.hideOut;
     this.sur.visible = !L.hideSurround;
@@ -279,9 +296,24 @@ export class Renderer {
       vl(0, -HL, -NVZ); vl(0, NVZ, HL);
       grain(x, w, h, 6, 1);
     }, { aniso: 16, grain: true });
-    const rough = canvasTex(256, 512, (x, w, h) => { x.fillStyle = '#8a8a8a'; x.fillRect(0, 0, w, h); grain(x, w, h, 50, 4); }, { data: true, grain: true });
+    // roughness: fine, soft variation (coarse blocks showed up as blotches in the spotlights)
+    const rough = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#9a9a9a'; x.fillRect(0, 0, w, h); grain(x, w, h, 22, 1); x.filter = 'blur(1px)'; x.drawImage(x.canvas, 0, 0); x.filter = 'none'; }, { data: true, grain: true, repeat: [CW / 1.5, CL / 1.5] });
     const court = new THREE.Mesh(new THREE.PlaneGeometry(CW, CL), new THREE.MeshStandardMaterial({ map: tex, roughnessMap: rough, roughness: 0.62 }));
     court.rotation.x = -Math.PI / 2; court.position.y = 0.003; court.receiveShadow = true; s.add(court);
+    // light pool: the floodlit court is brightest in the middle and falls off toward the walls.
+    // A dark ring over the floor, clear where the lights are: cheap, and it gives the floor depth at every graphics level.
+    const pool = canvasTex(256, 256, (x, w, h) => {
+      const g = x.createRadialGradient(w / 2, h / 2, w * 0.18, w / 2, h / 2, w * 0.5);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.45, 'rgba(0,0,0,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0.78)');
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+    });
+    this.poolMat = new THREE.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const pm = this.pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.poolMat);
+    pm.rotation.x = -Math.PI / 2; pm.position.y = 0.006; pm.scale.set(W + 12, L + 16, 1); pm.renderOrder = 1; s.add(pm);
+    // fine acrylic texture: catches the floodlights as a soft sheen
+    const bump = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); grain(x, w, h, 60, 1); }, { data: true, grain: true, repeat: [CW * 2, CL * 2] });
+    court.material.bumpMap = bump; court.material.bumpScale = 0.12;
+    this.surMat.bumpMap = bump; this.surMat.bumpScale = 0.15;
   }
 
   buildNet() {
@@ -514,6 +546,7 @@ export class Renderer {
     this.excite = Math.max(0, this.excite - dt * 0.35);
     updateCrowd(cur.crowd, t, this.excite);
     this.stepCamera(dt, game, b);
+    this.grade.time.value = t % 100;
     if (this.q.post) this.composer.render(dt);
     else this.r.render(this.scene, this.camera);
     this.adapt(dt);

@@ -682,4 +682,4 @@ function frame(now) {
 }
 show('home');
 requestAnimationFrame(frame);
-window.__game = game;
+window.__game = game; window.__view = view;

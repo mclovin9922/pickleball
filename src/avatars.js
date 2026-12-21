@@ -32,7 +32,7 @@ export const AVATARS = {
     name: 'Pro', blurb: 'Tour-ready athlete',
     mats: { shirt: P(0x2ec4b6, 0.8), thigh: P(0x1d2433, 0.75), arm: P(0xe0b48f, 0.55), calf: P(0xe0b48f, 0.55), hand: P(0xe0b48f, 0.55), skin: P(0xe0b48f, 0.55), shoe: P(0xf4f4f4, 0.5), sole: P(0x2ec4b6, 0.6), sock: P(0xf8f8f8, 0.9), hair: P(0x2a1c14, 0.9), cap: P(0x1d2433, 0.7) },
     team: ['shirt', 'thigh', 'skin', 'arm', 'calf', 'hand', 'sole', 'cap'],
-    hair: true, cap: true, eyes: true,
+    hair: true, cap: true, eyes: true, bareThigh: true,
     torso(x, w, h, T) {
       x.fillStyle = hex(T.shirt); x.fillRect(0, 0, w, h);
       x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(w * 0.22, 0, w * 0.06, h); x.fillRect(w * 0.72, 0, w * 0.06, h);
@@ -40,7 +40,7 @@ export const AVATARS = {
       x.font = `800 110px ${COND}`; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillStyle = 'rgba(255,255,255,0.92)'; x.fillText(T.number ?? '7', w * 0.5, h * 0.52);
       x.font = `800 46px ${COND}`;
-      both(w, (cx) => { x.fillStyle = 'rgba(255,255,255,0.85)'; x.fillText('KL', cx, h * 0.3); });
+      both(w, (cx) => { x.fillStyle = 'rgba(255,255,255,0.85)'; x.fillText('PS', cx, h * 0.3); });
       speckle(x, w, h, 12);
     },
     build() {},
@@ -81,7 +81,7 @@ export const AVATARS = {
   alien: {
     name: 'Alien', blurb: 'Visiting from Kepler',
     mats: { shirt: P(0x2a2150, 0.5, 0.3), thigh: P(0x2a2150, 0.5, 0.3), arm: P(0x2a2150, 0.5, 0.3), calf: P(0x7ddc6a, 0.5), hand: P(0x7ddc6a, 0.5), skin: P(0x7ddc6a, 0.45), shoe: P(0x2a2150, 0.4, 0.4), sole: P(0x44f0ff, 0.4), sock: P(0x7ddc6a, 0.5), hair: P(0x000000), cap: P(0x000000) },
-    team: [], eyes: false, headS: 1.28, limbK: 0.88,
+    team: [], eyes: false, headS: 1.28, limbK: 0.88, shorts: false,
     torso(x, w, h) {
       x.fillStyle = '#2a2150'; x.fillRect(0, 0, w, h); speckle(x, w, h, 14);
       x.fillStyle = '#3d3175';
@@ -141,7 +141,7 @@ export const AVATARS = {
   boss: {
     name: 'The Boss', blurb: 'Closing the deal, one dink at a time',
     mats: { shirt: P(0x16233f, 0.75), thigh: P(0x16233f, 0.75), arm: P(0x16233f, 0.75), calf: P(0x16233f, 0.75), hand: P(0xe0b48f, 0.55), skin: P(0xe0b48f, 0.55), shoe: P(0x14100e, 0.3, 0.1), sole: P(0x050505, 0.6), sock: P(0x111111, 0.9), hair: P(0x9a9ea6, 0.8), cap: P(0x222222), band: P(0xd9a93a, 0.3, 0.9) },
-    team: [], eyes: true, hair: true,
+    team: [], eyes: true, hair: true, shorts: false, sleeves: false,
     torso(x, w, h) {
       x.fillStyle = '#16233f'; x.fillRect(0, 0, w, h); speckle(x, w, h, 10);
       x.fillStyle = 'rgba(255,255,255,0.07)'; for (let i = 0; i < w; i += 8) x.fillRect(i, 0, 1, h);
@@ -162,7 +162,7 @@ export const AVATARS = {
   robot: {
     name: 'Robo-7', blurb: 'Zero errors. Probably.',
     mats: { shirt: P(0x8c97a8, 0.3, 0.85), thigh: P(0x5a6372, 0.35, 0.8), arm: P(0xaab4c4, 0.25, 0.9), calf: P(0xaab4c4, 0.25, 0.9), hand: P(0x3a4250, 0.35, 0.8), skin: P(0xaab4c4, 0.25, 0.9), shoe: P(0x3a4250, 0.35, 0.8), sole: P(0x44f0ff, 0.4), sock: P(0x5a6372, 0.35, 0.8), hair: P(0x000000), cap: P(0x222222) },
-    team: [], eyes: false, torsoW: 1.08,
+    team: [], eyes: false, torsoW: 1.08, sleeves: false, shorts: false,
     torso(x, w, h) {
       x.fillStyle = '#8c97a8'; x.fillRect(0, 0, w, h); speckle(x, w, h, 18);
       x.strokeStyle = 'rgba(0,0,0,0.45)'; x.lineWidth = 3;

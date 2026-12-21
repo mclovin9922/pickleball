@@ -17,7 +17,7 @@ function makeBoard(R, w, h) {
     g.addColorStop(0, 'rgba(46,196,182,0.25)'); g.addColorStop(1, 'rgba(255,122,26,0.18)');
     x.fillStyle = g; x.fillRect(0, 0, W, H);
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillStyle = '#dfff2e'; x.font = `800 30px ${COND}`; x.fillText('KITCHEN LINE PRO', W / 2, 30);
+    x.fillStyle = '#dfff2e'; x.font = `800 30px ${COND}`; x.fillText('PICKLEBALL SHOWDOWN', W / 2, 30);
     x.font = `800 112px ${COND}`;
     x.fillStyle = '#2ec4b6'; x.fillText(st.a ?? '0', W * 0.28, H * 0.56);
     x.fillStyle = '#ffffff'; x.fillText('–', W / 2, H * 0.53);
@@ -77,8 +77,8 @@ function stadium(R) {
   const drawScreen = (x, w, h) => {
     x.fillStyle = '#0d2a21'; x.fillRect(0, 0, w, h);
     x.font = `800 72px ${COND}`; x.textBaseline = 'middle'; x.textAlign = 'center';
-    x.fillStyle = 'rgba(255,255,255,0.82)'; x.fillText('KITCHEN LINE', w / 2 - 50, h / 2 + 4);
-    x.fillStyle = '#dfff2e'; x.fillText('PRO', w / 2 + 180, h / 2 + 4);
+    x.fillStyle = 'rgba(255,255,255,0.82)'; x.textAlign = 'right'; x.fillText('PICKLEBALL', w / 2 - 8, h / 2 + 4);
+    x.textAlign = 'left'; x.fillStyle = '#dfff2e'; x.fillText('SHOWDOWN', w / 2 + 8, h / 2 + 4);
     x.fillStyle = 'rgba(255,255,255,0.06)';
     for (let i = 0; i < w; i += 3) x.fillRect(i, 0, 1, h);
   };
@@ -96,7 +96,7 @@ function stadium(R) {
     gr.addColorStop(0, '#ff7a1a'); gr.addColorStop(0.5, '#ff3d6e'); gr.addColorStop(1, '#ff7a1a');
     x.fillStyle = '#05070c'; x.fillRect(0, 0, w, h);
     x.font = `800 44px ${COND}`; x.textBaseline = 'middle'; x.textAlign = 'left';
-    const msg = ['KITCHEN LINE', '•', 'PRO TOUR', '•', 'DINK RESPONSIBLY', '•', 'NIGHT SESSION', '•', 'KITCHEN LINE', '•', 'THIRD SHOT DROP', '•'];
+    const msg = ['PICKLEBALL SHOWDOWN', '•', 'PRO TOUR', '•', 'DINK RESPONSIBLY', '•', 'NIGHT SESSION', '•', 'SHOWDOWN', '•', 'THIRD SHOT DROP', '•'];
     let px = 10;
     for (const m of msg) {
       if (px + x.measureText(m).width > w - 10) break;
@@ -214,6 +214,7 @@ function stadium(R) {
       hemi: [0x9bb8ff, 0x10202a, 0.5], sun: { color: 0xfff1dc, intensity: 1.9, pos: [-7, 18, 6] },
       fill: { color: 0x7fa6ff, intensity: 0.5, pos: [8, 10, -12] }, exposure: 1.0,
       ground: 0x1a2c24, surround: { color: '#1e6a4c', grain: 22 }, env: 0.45,
+      pool: 0.85, grade: { sat: 1.12, warm: -0.25, con: 0.2 },
     },
     update(dt, t, game) { led.offset.x = (t * 0.06) % 1; board.update(game); },
   };
@@ -290,7 +291,7 @@ function coliseum(R) {
     x.fillStyle = '#d9a93a'; x.fillRect(0, 0, w, 10); x.fillRect(0, h - 10, w, 10);
     x.strokeStyle = '#d9a93a'; x.lineWidth = 4; x.strokeRect(10, 20, w - 20, h - 40);
     x.save(); x.translate(w / 2, h / 2); x.rotate(-Math.PI / 2); x.fillStyle = '#e8c15a'; x.font = `800 52px ${COND}`; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText('KITCHEN LINE', 0, 0); x.restore();
+    x.fillText('SHOWDOWN', 0, 0); x.restore();
   });
   R.texts.push(banner);
   for (let i = 0; i < 8; i++) {
@@ -315,6 +316,7 @@ function coliseum(R) {
       hemi: [0xffd2a8, 0x3b2a22, 0.8], sun: { color: 0xffc58a, intensity: 2.5, pos: [-10, 10, -8] },
       fill: { color: 0xffe0c0, intensity: 0.55, pos: [6, 8, 14] }, exposure: 1.05, hideOut: true, hideSurround: false,
       ground: 0x8a6d44, surround: { color: '#c2a57a', grain: 30, tiles: true }, env: 0.35,
+      pool: 0.45, grade: { sat: 1.06, warm: 0.7, con: 0.16 },
     },
     update(dt, t) { flicker(flames, t); },
   };
@@ -387,6 +389,7 @@ function pyramid(R) {
       hemi: [0xffd9b0, 0x6a4a30, 0.9], sun: { color: 0xffcf9a, intensity: 3.0, pos: [-22, 9, -4] },
       fill: { color: 0x9fb4ff, intensity: 0.55, pos: [6, 6, 16] }, exposure: 1.05, hideOut: true,
       ground: 0xc99a5a, surround: { color: '#cfae78', grain: 30, tiles: true }, env: 0.4,
+      pool: 0.3, grade: { sat: 1.1, warm: 0.85, con: 0.14 },
     },
     update(dt, t) { flicker(flames, t); },
   };
@@ -411,7 +414,7 @@ function ring(R) {
     x.fillStyle = '#080a10'; x.fillRect(0, 0, w, h);
     x.fillStyle = '#e5484d'; x.fillRect(0, 0, w, 6);
     x.font = `800 40px ${COND}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffffff';
-    x.fillText('KITCHEN LINE PRO  ·  FIGHT NIGHT', w / 2, h / 2 + 3);
+    x.fillText('PICKLEBALL SHOWDOWN  ·  FIGHT NIGHT', w / 2, h / 2 + 3);
   }, { repeat: [3, 1] });
   R.texts.push(skirt);
   const sideMat = std({ map: skirt, roughness: 0.8 });
@@ -491,6 +494,7 @@ function ring(R) {
       hemi: [0x6677aa, 0x0a0a10, 0.34], sun: { color: 0xfff1e0, intensity: 1.35, pos: [0, 22, 3] },
       fill: { color: 0x5f7fff, intensity: 0.35, pos: [-8, 8, 10] }, exposure: 1.1, hideOut: true, hideSurround: true,
       ground: 0x0a0b10, surround: { color: '#16213a', grain: 20 }, env: 0.3,
+      pool: 0.9, grade: { sat: 1.0, warm: 0.1, con: 0.26 },
     },
     update(dt, t, game) { board.update(game); },
   };

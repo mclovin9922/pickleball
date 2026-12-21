@@ -26,6 +26,38 @@ const STIFF = { pelvis: 0.5, chest: 0.14, head: 0.25, sR: 0.3, sL: 0.3, eR: 0.04
 const W = J.map((n) => (n === 'hR' || n === 'fR' || n === 'fL' ? 0 : n === 'pelvis' ? 0.3 : 1));
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+
+/**
+ * A limb segment shaped like muscle: radius ra at the a end (y = -0.5) to rb at
+ * the b end (y = +0.5), swelling by `bulge` around `at` (0..1 from a). Drop-in
+ * for the unit-height cylinder the limbs used to be.
+ */
+function limbGeo(ra, rb, bulge = 1, at = 0.35, seg = 14) {
+  const pts = [], N = 10;
+  for (let j = 0; j <= N; j++) {
+    const t = j / N;
+    const base = ra + (rb - ra) * t;
+    const sw = Math.exp(-((t - at) ** 2) / 0.06) * (bulge - 1);
+    // round the ends in toward the joint spheres
+    const end = Math.min(1, Math.sin(Math.min(t, 1 - t) * Math.PI * 4 + 0.6) * 0.5 + 0.5);
+    pts.push(new THREE.Vector2(base * (1 + sw) * (0.86 + 0.14 * end), t - 0.5));
+  }
+  const g = new THREE.LatheGeometry(pts, seg);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Torso: broad chest and lats, a narrower waist, a little hip, rounded over the shoulders. */
+function torsoGeo() {
+  const prof = [[0.88, 0], [0.9, 0.08], [0.86, 0.22], [0.88, 0.36], [0.96, 0.52], [1.02, 0.68], [1.04, 0.8], [1.0, 0.88], [0.86, 0.95], [0.6, 0.99], [0.3, 1.0]];
+  const pts = prof.map(([r, t]) => new THREE.Vector2(r * 0.165, t - 0.5));
+  const g = new THREE.LatheGeometry(pts, 24);
+  g.computeVertexNormals();
+  return g;
+}
+
+// muscle shape per limb: [bulge, where]
+const SHAPE = { 'sR-eR': [1.14, 0.4], 'sL-eL': [1.14, 0.4], 'eR-hR': [1.16, 0.22], 'eL-hL': [1.16, 0.22], 'hipR-kR': [1.1, 0.3], 'hipL-kL': [1.1, 0.3], 'kR-fR': [1.28, 0.28], 'kL-fL': [1.28, 0.28] };
 const UP = v3(0, 1, 0);
 
 export class Ragdoll {
@@ -53,8 +85,9 @@ export class Ragdoll {
     this.mats.band = mat(colors.paddle, { roughness: 0.8 });
     const shadow = (m) => { m.castShadow = true; scene.add(m); return m; };
     this.limbs = LIMBS.map(([a, b, ra, rb, m]) => {
-      const g = new THREE.CylinderGeometry(rb, ra, 1, 14);
-      return { a: I[a], b: I[b], r: Math.max(ra, rb), mesh: shadow(new THREE.Mesh(g, this.mats[m])) };
+      const sh = SHAPE[`${a}-${b}`];
+      const g = sh ? limbGeo(ra, rb, sh[0], sh[1]) : new THREE.CylinderGeometry(rb, ra, 1, 14);
+      return { a: I[a], b: I[b], m, r: Math.max(ra, rb), mesh: shadow(new THREE.Mesh(g, this.mats[m])) };
     });
     const sph = new THREE.SphereGeometry(1, 16, 12);
     // joints: rounded, in the colour of whatever covers them
@@ -66,7 +99,7 @@ export class Ragdoll {
     });
     // torso: a tapered body oriented to the shoulders. Its texture's middle is the back.
     this.torsoMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-    this.torso = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.145, 1, 20), this.torsoMat));
+    this.torso = shadow(new THREE.Mesh(torsoGeo(), this.torsoMat));
     this.pelvisMesh = shadow(new THREE.Mesh(sph, this.mats.thigh)); this.pelvisMesh.scale.set(0.165, 0.12, 0.13);
     // head: skin, hair, visor cap and eyes; avatars add hats, beards and so on
     this.headG = new THREE.Group(); scene.add(this.headG);
@@ -80,7 +113,17 @@ export class Ragdoll {
     brim.position.set(0, 0.04, 0.06); brim.scale.set(1, 1, 0.9); brim.castShadow = true; this.cap.add(brim);
     this.eyes = new THREE.Group(); this.headG.add(this.eyes);
     const eyeMat = new THREE.MeshStandardMaterial({ color: 0x15100c, roughness: 0.3 });
-    for (const s of [-1, 1]) { const e = new THREE.Mesh(sph, eyeMat); e.scale.setScalar(0.011); e.position.set(s * 0.04, 0.014, 0.1); this.eyes.add(e); }
+    const white = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.4 });
+    for (const s of [-1, 1]) {
+      const w = new THREE.Mesh(sph, white); w.scale.set(0.017, 0.012, 0.008); w.position.set(s * 0.038, 0.014, 0.097); this.eyes.add(w);
+      const e = new THREE.Mesh(sph, eyeMat); e.scale.setScalar(0.0085); e.position.set(s * 0.038, 0.014, 0.103); this.eyes.add(e);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.007, 0.01), this.mats.hair);
+      brow.position.set(s * 0.039, 0.036, 0.1); brow.rotation.z = s * -0.12; this.eyes.add(brow);
+      const ear = new THREE.Mesh(sph, this.mats.skin); ear.scale.set(0.012, 0.026, 0.02); ear.position.set(s * 0.104, 0.0, -0.005); ear.castShadow = true; this.eyes.add(ear);
+    }
+    const nose = new THREE.Mesh(sph, this.mats.skin); nose.scale.set(0.013, 0.02, 0.016); nose.position.set(0, -0.006, 0.108); this.eyes.add(nose);
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.005, 0.006), new THREE.MeshStandardMaterial({ color: 0x7a3a30, roughness: 0.6 }));
+    mouth.position.set(0, -0.045, 0.1); this.eyes.add(mouth);
     this.headAcc = new THREE.Group(); this.headG.add(this.headAcc);
     this.bodyAcc = new THREE.Group(); scene.add(this.bodyAcc);
     this.shAcc = [new THREE.Group(), new THREE.Group()]; this.shAcc.forEach((g) => scene.add(g));
@@ -95,6 +138,17 @@ export class Ragdoll {
     });
     this.socks = [0, 1].map(() => shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.045, 0.09, 12), this.mats.sock)));
     this.band = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.05, 12), this.mats.band));
+    // short sleeves over the top of the upper arms, and shorts over the thighs
+    this.sleeves = [0, 1].map(() => shadow(new THREE.Mesh(limbGeo(0.07, 0.062, 1.04, 0.4), this.mats.shirt)));
+    this.shorts = [0, 1].map(() => shadow(new THREE.Mesh(limbGeo(0.098, 0.08, 1.03, 0.3), this.mats.thigh)));
+    // soft contact shadow under the body: grounds the player even where the shadow map is blurry
+    const cs = document.createElement('canvas'); cs.width = cs.height = 64;
+    const cx = cs.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
+    this.contact = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cs), transparent: true, depthWrite: false }));
+    this.contact.rotation.x = -Math.PI / 2; this.contact.renderOrder = 1;
+    scene.add(this.contact);
     this.torsoW = 1; this.limbK = 1;
     // paddle: textured composite face, edge guard and a wrapped grip
     const faceTex = tex(128, 160, (x, w, h) => {
@@ -104,7 +158,7 @@ export class Ragdoll {
       x.globalAlpha = 1;
       x.fillStyle = '#0d1220'; x.fillRect(0, h * 0.72, w, h * 0.28);
       x.fillStyle = '#dfff2e'; x.fillRect(0, h * 0.7, w, h * 0.03);
-      x.font = `800 30px 'Barlow Condensed', sans-serif`; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText('KL PRO', w / 2, h * 0.88);
+      x.font = `800 26px 'Barlow Condensed', sans-serif`; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText('SHOWDOWN', w / 2, h * 0.88);
     });
     const pad = new THREE.Group();
     const shape = new THREE.Shape();
@@ -148,6 +202,9 @@ export class Ragdoll {
     const from = { shirt: team.shirt, thigh: team.shorts, skin: team.skin, arm: team.skin, calf: team.skin, hand: team.skin, sole: team.paddle, cap: team.shorts };
     for (const k of A.team || []) this.mats[k].color.set(from[k]);
     if (!A.mats.band) this.mats.band.color.set(team.paddle);
+    this.dressed = { sleeves: A.sleeves !== false, shorts: A.shorts !== false };
+    // bare legs below the shorts for athletes; trousers and armour cover the whole thigh
+    for (const l of this.limbs) if (l.m === 'thigh') l.mesh.material = A.bareThigh ? this.mats.calf : this.mats.thigh;
     this.hair.visible = !!A.hair; this.cap.visible = !!A.cap; this.eyes.visible = A.eyes !== false;
     this.torsoW = A.torsoW ?? 1; this.limbK = A.limbK ?? 1; this.headG.scale.setScalar(A.headS ?? 1);
     const paint = (fn) => {
@@ -319,6 +376,20 @@ export class Ragdoll {
       sock.position.copy(P[fi]).addScaledVector(d, 0.07);
       sock.quaternion.setFromUnitVectors(UP, d);
     }
+    // sleeves: the top 45% of each upper arm; shorts: the top 55% of each thigh
+    for (const [m, a, b, f] of [[this.sleeves[0], I.sR, I.eR, 0.42], [this.sleeves[1], I.sL, I.eL, 0.42], [this.shorts[0], I.hipR, I.kR, 0.55], [this.shorts[1], I.hipL, I.kL, 0.55]]) {
+      d.subVectors(P[b], P[a]);
+      const L = d.length() * f;
+      d.normalize();
+      m.position.copy(P[a]).addScaledVector(d, L * 0.5);
+      m.quaternion.setFromUnitVectors(UP, d);
+      m.scale.set(this.limbK, L, this.limbK);
+      m.visible = this.dressed.sleeves && (m === this.sleeves[0] || m === this.sleeves[1]) || this.dressed.shorts && (m === this.shorts[0] || m === this.shorts[1]);
+    }
+    const mid = v3().addVectors(P[I.fR], P[I.fL]).multiplyScalar(0.5).lerp(P[I.pelvis], 0.5);
+    this.contact.position.set(mid.x, 0.007, mid.z);
+    const spread = P[I.fR].distanceTo(P[I.fL]);
+    this.contact.scale.set(0.75 + spread * 0.6, 0.6 + spread * 0.6, 1);
     d.subVectors(P[I.hR], P[I.eR]).normalize();
     this.band.position.copy(P[I.hR]).addScaledVector(d, -0.05);
     this.band.quaternion.setFromUnitVectors(UP, d);

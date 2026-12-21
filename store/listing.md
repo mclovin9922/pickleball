@@ -2,7 +2,7 @@
 
 Paste these into App Store Connect. Character limits are Apple's.
 
-**Name** (30): Kitchen Line: Pro Pickleball
+**Name** (30): Pickleball Showdown
 
 **Subtitle** (30): Physics pickleball. Pure skill.
 
@@ -16,7 +16,7 @@ Paste these into App Store Connect. Character limits are Apple's.
 You hold the paddle. Every shot is your swing: pace, timing, contact and court position. Climb the online rankings or train against a CPU from Rookie to Elite.
 
 **Description** (4000):
-Kitchen Line is physics-driven singles pickleball, built so that only skill wins.
+Pickleball Showdown is physics-driven singles pickleball, built so that only skill wins.
 
 YOU HOLD THE PADDLE
 - The paddle is a physical object in your hand. Hold to wind it back and release to swing through.

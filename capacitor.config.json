@@ -1,6 +1,6 @@
 {
-  "appId": "com.kitchenline.pickleball",
-  "appName": "Kitchen Line",
+  "appId": "com.pickleballshowdown.game",
+  "appName": "Pickleball Showdown",
   "webDir": "www",
   "backgroundColor": "#0b1424",
   "ios": {

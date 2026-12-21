@@ -1,4 +1,4 @@
-# Shipping Kitchen Line to the App Store
+# Shipping Pickleball Showdown to the App Store
 
 The game is a web app wrapped as a native iOS app with [Capacitor](https://capacitorjs.com). The Xcode project is already generated in `ios/`. You need a Mac for the steps below.
 
@@ -6,7 +6,7 @@ The game is a web app wrapped as a native iOS app with [Capacitor](https://capac
 1. Join the [Apple Developer Program](https://developer.apple.com/programs/) ($99/year).
 2. Install Xcode (from the Mac App Store) and Node.js 24 or newer.
 3. In this repo, run `npm install`.
-4. Choose your bundle ID. The placeholder is `com.kitchenline.pickleball` in `capacitor.config.json`. Change it to a reverse domain you own, then run `npx cap sync`.
+4. Choose your bundle ID. The placeholder is `com.pickleballshowdown.game` in `capacitor.config.json`. Change it to a reverse domain you own, then run `npx cap sync`.
 
 ## 2. Build and test on a device
 1. Run `npm run ios`. This copies the game into `www/`, syncs it into `ios/` and opens Xcode.

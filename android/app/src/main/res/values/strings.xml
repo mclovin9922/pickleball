@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Kitchen Line</string>
-    <string name="title_activity_main">Kitchen Line</string>
-    <string name="package_name">com.kitchenline.pickleball</string>
-    <string name="custom_url_scheme">com.kitchenline.pickleball</string>
+    <string name="app_name">Pickleball Showdown</string>
+    <string name="title_activity_main">Pickleball Showdown</string>
+    <string name="package_name">com.pickleballshowdown.game</string>
+    <string name="custom_url_scheme">com.pickleballshowdown.game</string>
 </resources>

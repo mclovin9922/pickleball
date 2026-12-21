@@ -12,6 +12,7 @@ const reasons = {};
 const noop = new Proxy({}, { get: () => () => {} });
 const hud = new Proxy({}, { get: (_, k) => (k === 'banner' ? (t, s, mine) => { const key = `${t} >${mine ? 'you' : 'cpu'}`; if (process.env.DBG2) console.log('  ->', key, 'ball', g.ball.p.x.toFixed(2), g.ball.p.z.toFixed(2)); reasons[key] = (reasons[key] || 0) + 1; } : () => {}) });
 const g = new Game(hud, noop, noop);
+g.replayOn = false; // headless: no slow-mo replays between points
 g.startCpu({ diff, points: 11, games: 3, tracking: level });
 const h = g.human, inp = h.input;
 let faced = 0, hits = 0, inPlay = 0, plan = null, seen = -1, serveAt = 0;

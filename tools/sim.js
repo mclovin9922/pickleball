@@ -9,6 +9,7 @@ const reasons = {};
 const noop = new Proxy({}, { get: () => () => {} });
 const hud = new Proxy({}, { get: (_, k) => (k === 'banner' ? (t, s, mine) => { const key = `${t} >${mine ? 'A' : 'B'}`; reasons[key] = (reasons[key] || 0) + 1; } : () => {}) });
 const g = new Game(hud, noop, noop);
+g.replayOn = false; // headless: no slow-mo replays between points
 g.startCpu({ diff: db, points: 11, games: 3 });
 const cpu0 = new CpuPlayer(g.players[0], g.players[1], DIFFICULTY[da]);
 const contact = g.contact.bind(g);
