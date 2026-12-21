@@ -4,21 +4,19 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { COURT, BALL, clamp } from './constants.js';
 import { netHeight } from './physics.js';
 import { Ragdoll } from './ragdoll.js';
 
 import { canvasTex, glowTex, grain, rnd, setCrowdDensity, updateCrowd } from './gfx.js';
 import { SETTINGS } from './settings.js';
-import { surface, loadEnv, setMaxAniso } from './pbr.js';
 
 const BALL_VIS = 1.7; // draw the ball a touch larger than life so it reads on screen
 
 // Graphics presets. "auto" starts on medium (phones) or high and steps down if frames run long.
 export const QUALITY = {
-  high: { dpr: 2, post: true, ao: true, bloomScale: 0.5, shadow: 2048, soft: true, spots: 2, beams: true, glow: true, env: true, crowd: 1 },
-  medium: { dpr: 1.5, post: false, shadow: 1024, soft: true, spots: 0, beams: false, glow: true, env: true, crowd: 0.7 },
+  high: { dpr: 2, post: true, bloomScale: 0.5, shadow: 2048, soft: true, spots: 2, beams: true, glow: true, env: true, crowd: 1 },
+  medium: { dpr: 1.5, post: false, shadow: 1024, soft: true, spots: 0, beams: false, glow: true, env: false, crowd: 0.7 },
   low: { dpr: 1, post: false, shadow: 512, soft: false, spots: 0, beams: false, glow: false, env: false, crowd: 0.4 },
 };
 const ORDER = ['high', 'medium', 'low'];
@@ -75,9 +73,8 @@ export class Renderer {
     this.auto = auto;
     this.qName = name;
     const q = this.q = QUALITY[name] || QUALITY.high;
-    this.r.shadowMap.type = THREE.PCFShadowMap; // soft edges come from the shadow radius
+    this.r.shadowMap.type = THREE.PCFShadowMap;
     this.sun.shadow.radius = q.soft ? 3 : 1;
-    if (this.ao) this.ao.enabled = !!q.ao;
     this.sun.shadow.mapSize.set(q.shadow, q.shadow);
     if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
     this.scene.environmentIntensity = q.env ? (this.look?.env ?? 0.45) : 0;
@@ -131,27 +128,6 @@ export class Renderer {
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
     const cp = new EffectComposer(this.r, rt);
     cp.addPass(new RenderPass(this.scene, this.camera));
-    // ambient occlusion: soft darkening where things meet (feet on the court, seats in the stands, wall corners)
-    const ao = this.ao = new GTAOPass(this.scene, this.camera, 512, 512);
-    ao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.6, thickness: 1.2, scale: 1.1, samples: 12 });
-    ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
-    ao.blendIntensity = 0.85;
-    // at half resolution: the occlusion is soft anyway, and it's the costliest pass
-    const aoSize = ao.setSize.bind(ao);
-    ao.setSize = (w, h) => aoSize(Math.max(64, Math.round(w / 2)), Math.max(64, Math.round(h / 2)));
-    // glows, beams, flames and see-through overlays aren't solid: keep them out of the occlusion pass
-    const aoRender = ao.render.bind(ao);
-    ao.render = (...args) => {
-      const hide = [];
-      this.scene.traverseVisible((o) => {
-        const m = o.material;
-        if (o.isSprite || o.isPoints || (m && !Array.isArray(m) && (m.transparent || m.blending === THREE.AdditiveBlending || m.isShaderMaterial))) hide.push(o);
-      });
-      hide.forEach((o) => { o.visible = false; });
-      aoRender(...args);
-      hide.forEach((o) => { o.visible = true; });
-    };
-    cp.addPass(ao);
     // only really bright things bloom: lamps, LED boards, the ball's glow
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.45, 1.3);
     // blur at a fraction of the screen's resolution: the glow is soft anyway, and it's much cheaper
@@ -222,9 +198,8 @@ export class Renderer {
     const ring = new THREE.Mesh(new THREE.CylinderGeometry(30, 30, 6, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x1a2438, side: THREE.BackSide }));
     ring.position.y = 3; env.add(ring);
     const pm = new THREE.PMREMGenerator(this.r);
-    this.envDefault = this.scene.environment = pm.fromScene(env, 0.03).texture;
+    this.scene.environment = pm.fromScene(env, 0.03).texture;
     this.scene.environmentIntensity = 0.45;
-    setMaxAniso(Math.min(8, this.r.capabilities.getMaxAnisotropy()));
     pm.dispose();
   }
 
@@ -282,9 +257,6 @@ export class Renderer {
     this.surMat.color.set(L.surround.tint ?? 0xffffff);
     this.surTex.userData.paint(L.surround.color, L.surround.grain);
     if (this.q) { this.scene.environmentIntensity = this.q.env ? L.env : 0; this.applyDetail(); }
-    // a real place's light for reflections; the built-in night arena until it arrives
-    this.scene.environment = this.envDefault;
-    if (L.hdri) loadEnv(this.r, L.hdri).then((t) => { if (this.setting === name) this.scene.environment = t; }).catch(() => {});
   }
 
   // ---------- court ----------
@@ -342,9 +314,6 @@ export class Renderer {
     const bump = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); grain(x, w, h, 60, 1); }, { data: true, grain: true, repeat: [CW * 2, CL * 2] });
     court.material.bumpMap = bump; court.material.bumpScale = 0.12;
     this.surMat.bumpMap = bump; this.surMat.bumpScale = 0.15;
-    // then the scanned surface: acrylic paint over asphalt, a fine grain that catches the lights
-    surface(court.material, 'asphalt_02', { color: false, rough: false, ao: false, normal: 0.35, repeat: [CW / 1.6, CL / 1.6] });
-    surface(this.surMat, 'asphalt_02', { color: false, rough: false, ao: false, normal: 0.45, repeat: [SW / 1.6, SL / 1.6] });
   }
 
   buildNet() {
