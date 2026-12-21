@@ -57,6 +57,7 @@ export class Renderer {
     this.buildNet();
     this.buildBall();
     this.buildReticle();
+    this.buildDrillProps();
     this.buildComposer();
     this.setSetting('stadium');
     this.setQuality(this.qName);
@@ -375,6 +376,38 @@ export class Renderer {
       this.scene.add(sp);
       return sp;
     });
+  }
+
+  /** Ball machine and target cone for drills. */
+  buildDrillProps() {
+    const g = new THREE.Group();
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2b3340, roughness: 0.6, metalness: 0.4 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.8, 0.7), dark); body.position.y = 0.55;
+    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.1), dark);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.55, 12), new THREE.MeshStandardMaterial({ color: 0xe5484d, roughness: 0.5 }));
+    barrel.rotation.x = Math.PI / 2 - 0.12; barrel.position.set(0, 1.0, 0.5);
+    const hopper = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.2, 0.4, 14), new THREE.MeshStandardMaterial({ color: 0xdfff2e, roughness: 0.7 })); hopper.position.y = 1.15;
+    legs.position.y = 0.25;
+    [body, legs, barrel, hopper].forEach((m) => { m.castShadow = true; g.add(m); });
+    g.position.set(0, 0, -(COURT.HL + 0.7));
+    g.visible = false;
+    this.machine = g; this.scene.add(g);
+    const cone = new THREE.Group();
+    const orange = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.5, emissive: 0x401800 });
+    const c = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 20), orange); c.position.y = 0.25; c.castShadow = true;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.27, 48), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.012;
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(1.27, 48), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.16, side: THREE.DoubleSide }));
+    fill.rotation.x = -Math.PI / 2; fill.position.y = 0.01;
+    cone.add(c, ring, fill); cone.visible = false;
+    this.cone = cone; this.scene.add(cone);
+  }
+
+  /** Show the ball machine (and a target at [x, z] when given), or hide both. */
+  drillProps(on, target) {
+    this.machine.visible = !!on;
+    this.cone.visible = !!(on && target);
+    if (on && target) this.cone.position.set(target[0], 0, target[1]);
   }
 
   buildReticle() {

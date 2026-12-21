@@ -6,6 +6,7 @@ const SERVE_CONTACT_T = 0.12; // drop-to-contact time of a timed serve swing
 import { Referee, SIDE } from './referee.js';
 import { CpuPlayer } from './ai.js';
 import { Replay } from './replay.js';
+import { Drill } from './drills.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -36,11 +37,12 @@ export class Game {
   get activePlayers() { return this.players.slice(0, this.n); }
   get human() { return this.players[0]; }
   get opp() { return this.players[1]; }
-  get ballLive() { return this.state === 'live' || this.state === 'serve'; }
+  get ballLive() { return this.drill ? this.drill.ballOn : this.state === 'live' || this.state === 'serve'; }
 
   // ---------- setup ----------
   startCpu(settings) {
     Object.assign(this.settings, settings);
+    this.drill = null;
     this.mode = 'cpu';
     this.net = null;
     this.rival = settings.rival || null;
@@ -58,6 +60,7 @@ export class Game {
   }
 
   startOnline(net, info) {
+    this.drill = null;
     this.mode = 'online';
     this.net = net;
     this.cpu = null;
@@ -70,6 +73,27 @@ export class Game {
     this.hud.toast(`Ranked match vs ${info.oppName} (${info.oppRating})`);
     this.state = 'wait';
     this.hud.update(this);
+  }
+
+  /** Practice: a ball machine feeds you, no opponent. */
+  startDrill(def, settings) {
+    Object.assign(this.settings, settings);
+    this.mode = 'drill'; this.net = null; this.cpu = null; this.n = 2;
+    this.drill = new Drill(def);
+    this.names = ['You', 'Ball machine'];
+    this.ref = new Referee({ points: 99, games: 1 });
+    this.ref.rally = { last: 1, shots: 1, bounces: 0, done: false };
+    this.human.assist = TRACKING[this.settings.tracking] ?? 1;
+    this.opp.assist = 0;
+    this.topSpeed = 0;
+    this.state = 'live';
+    this.hud.call('', '', '');
+    this.drill.begin(this);
+  }
+
+  finishDrill() {
+    this.state = 'over';
+    this.hud.drillOver?.(this.drill);
   }
 
   /** setup comes from the referee (local) or the server (online, mirrored). */
@@ -152,6 +176,7 @@ export class Game {
       this.hud.quality(res.off, sp);
       if (this.mode === 'online') this.net.sendHit(this.ball, a);
     }
+    if (this.drill) { this.drill.hit(this); return; }
     const volley = this.ref.rally.bounces === 0 && this.ref.rally.shots > 0;
     const r = this.ref.hit(i, a.pos, this.ball.p.y);
     if (r) { if (this.mode === 'cpu') this.endPoint(r); return; }
@@ -237,6 +262,7 @@ export class Game {
     const b = this.ball;
     // after the point the ball keeps settling: only real bounces make a sound
     if (this.state !== 'point' || -b.v.y > 2) this.sound.bounce(clamp(-b.v.y / 8 + 0.3, 0.1, 1));
+    if (this.drill) { this.drill.bounce(this, b); return; }
     const rally = this.ref.rally;
     if (!rally || rally.done) return;
     const first = rally.bounces === 0 && rally.shots > 0;
@@ -316,6 +342,7 @@ export class Game {
     if (!['serve', 'live', 'point', 'wait'].includes(this.state)) return;
     this.t += dt;
     if (this.cpu) this.cpu.update(this.t);
+    if (this.drill) this.drill.update(this, dt);
     const serving = this.state === 'serve';
     for (const [i, a] of this.players.entries()) {
       if (this.mode === 'online' && i === 1) continue; // pose comes from the network
@@ -331,10 +358,11 @@ export class Game {
       return;
     }
     if (this.state === 'wait') return;
+    if (this.drill && !this.drill.ballOn) return;
     const prev = { ...this.ball.p };
     const ev = stepBall(this.ball, dt);
     if (this.state === 'live' && prev.z * this.ball.p.z < 0 && Math.abs(this.ball.p.x) > COURT.POST_X - 0.05 && this.ball.p.y < 1.4) this.atp = true;
-    if (this.replayOn && this.mode !== 'online' && (this.state === 'live' || this.state === 'point')) this.replay.record(dt, this);
+    if (this.replayOn && this.mode === 'cpu' && (this.state === 'live' || this.state === 'point')) this.replay.record(dt, this);
     if (this.state === 'live') {
       const local = this.mode === 'online' ? [0] : [0, 1];
       for (const i of local) {
@@ -344,7 +372,7 @@ export class Game {
         if (res) { this.contact(i, res); break; }
       }
     }
-    if (ev === 'net' || ev === 'cord') { this.sound.net(); if (this.state === 'live') this.trackFor(this.ref.rally.last === 0 ? 1 : 0); }
+    if (ev === 'net' || ev === 'cord') { this.sound.net(); if (this.state === 'live' && !this.drill) this.trackFor(this.ref.rally.last === 0 ? 1 : 0); }
     if (ev === 'cord' && this.cpu && this.ref.rally.last === 0) this.cpu.read(this.ball, this.ref, this.t);
     if (ev === 'bounce') this.onBounce();
     if (this.state === 'point') {

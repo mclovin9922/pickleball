@@ -8,6 +8,7 @@ import { Net } from './net.js';
 import { READY } from './athlete.js';
 import { replayCamera } from './replay.js';
 import { RIVALS, career } from './career.js';
+import { DRILLS, drillStars } from './drills.js';
 import { haptic, hapticWin, setHaptics, initNative, isNative } from './native.js';
 
 // Inside the Claude app the page can be taller than the part that's on screen
@@ -88,6 +89,21 @@ const hud = {
     const e = $('shout'); e.innerHTML = `${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}`; e.style.color = color || '#fff';
     e.classList.add('on'); shoutTimer = 1.3;
   },
+  drill(d) {
+    const bar = $('drillbar');
+    bar.classList.add('on');
+    bar.innerHTML = `${esc(d.def.name)} <small>${d.done ? 'Done' : `Ball ${Math.min(d.fed + (d.phase === 'wait' ? 1 : 0), 10)} of 10`} · ${d.score} in · ${'★'.repeat(d.stars)}${'☆'.repeat(3 - d.stars)}</small>`;
+    $('spd').textContent = '0';
+  },
+  drillOver(d) {
+    const st = d.stars;
+    $('oT').textContent = st === 3 ? 'Perfect!' : st ? 'Nice work' : 'Keep practising';
+    $('oS').textContent = `${d.def.name}: ${d.score} of 10. ${st < 3 ? `Next star at ${d.def.stars[st]}.` : 'Three stars.'}`;
+    $('oStats').innerHTML = `<div><b style="color:#ffd23f">${'★'.repeat(st)}<span style="opacity:.25">${'★'.repeat(3 - st)}</span></b><span>stars</span></div><div><b>${d.score}</b><span>in out of 10</span></div><div><b>${Math.round(game.topSpeed * 2.237)}</b><span>fastest ball, mph</span></div>`;
+    $('again').textContent = 'Try again'; $('menuBtn').textContent = 'All drills';
+    $('over').hidden = false;
+    drawDrills();
+  },
   replay(on, rp, res) {
     document.body.classList.toggle('replaying', on);
     $('replayBar').classList.toggle('on', on);
@@ -133,6 +149,7 @@ const fx = {
   mark: (x, z, c) => view.mark(x, z, c),
   cheer: (l) => { view.excite = Math.max(view.excite, l); },
   recoil: (i, sp) => bodies[i].recoil(game.players[i], sp),
+  cone: (t) => view.drillProps(true, t),
   haptic,
   won: () => haptic('LIGHT'),
 };
@@ -240,6 +257,30 @@ function drawCareer() {
   });
   list.querySelector('.cur')?.scrollIntoView({ block: 'nearest' });
 }
+function drawDrills() {
+  const stars = drillStars(), list = $('drillList');
+  list.innerHTML = '';
+  DRILLS.forEach((d, i) => {
+    const b = document.createElement('button'); b.className = 'item';
+    const n = stars[d.id] || 0;
+    b.innerHTML = `<span class="n">${i + 1}</span><span><b>${esc(d.name)}</b><small>${esc(d.goal)}</small><small>${esc(d.tip)}</small></span><span class="st">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
+    b.onclick = () => beginDrill(d);
+    list.appendChild(b);
+  });
+}
+function beginDrill(d) {
+  sound.init();
+  choice.haptics = $('haptics').checked; setHaptics(choice.haptics);
+  leaveOnline();
+  mode = { kind: 'drill', d };
+  document.body.classList.add('drilling');
+  view.setSetting(choice.court); sound.setTheme(choice.court);
+  dressOpp('pro');
+  show(null);
+  view.drillProps(true, null);
+  game.startDrill(d, { ...choice });
+  hud.toast(`${d.goal}. ${d.tip}`);
+}
 const panels = ['home', 'menu', 'settings', 'career', 'drills', 'over', 'pause', 'how', 'online', 'look'];
 const show = (id) => {
   panels.forEach((p) => { $(p).hidden = p !== id; });
@@ -252,6 +293,7 @@ const show = (id) => {
 $('tLook').onclick = () => { lockedRefresh.forEach((f) => f()); show('look'); };
 $('lookDone').onclick = () => show('home');
 $('tQuick').onclick = () => show('menu');
+$('tDrills').onclick = () => { drawDrills(); show('drills'); };
 $('tCareer').onclick = () => { drawCareer(); show('career'); };
 $('tSettings').onclick = () => show('settings');
 $('tHow').onclick = () => { $('how').hidden = false; };
@@ -266,6 +308,7 @@ function beginCpu(m = { kind: 'quick' }) {
   save();
   leaveOnline();
   mode = m;
+  document.body.classList.remove('drilling'); $('drillbar').classList.remove('on'); view.drillProps(false);
   if (m.kind === 'career') {
     const r = RIVALS[m.i];
     dressOpp(r.avatar);
@@ -283,14 +326,16 @@ const toMenu = () => {
   leaveOnline();
   // back to your own court and look after a career match
   view.setSetting(choice.court); sound.setTheme(choice.court); dressOpp('pro');
-  const wasCareer = mode.kind === 'career';
+  const wasCareer = mode.kind === 'career', wasDrill = mode.kind === 'drill';
   game.state = 'menu';
-  show(wasCareer ? 'career' : 'home');
-  if (wasCareer) drawCareer();
+  document.body.classList.remove('drilling'); $('drillbar').classList.remove('on'); view.drillProps(false);
+  if (wasDrill) { drawDrills(); show('drills'); }
+  else { show(wasCareer ? 'career' : 'home'); if (wasCareer) drawCareer(); }
 };
 $('go').onclick = () => beginCpu();
 $('again').onclick = () => {
   if (game.mode === 'online') { show('online'); return; }
+  if (mode.kind === 'drill') { beginDrill(mode.d); return; }
   if (mode.kind === 'career') {
     // after a win, move on to the next rival; after a loss, run it back
     const next = game.ref.games[0] > game.ref.games[1] ? mode.i + 1 : mode.i;
@@ -612,7 +657,7 @@ function frame(now) {
   $('stam').style.background = game.human.stamina < 0.3 ? 'var(--cpu)' : 'var(--you)';
   const r = game.ref.rally;
   $('kit').classList.toggle('on', game.state === 'live' && Math.abs(game.human.pos.z) < COURT.NVZ);
-  $('lib').classList.toggle('on', game.state === 'live' && r?.last === 1 && r.shots <= 2 && r.bounces === 0);
+  $('lib').classList.toggle('on', !game.drill && game.state === 'live' && r?.last === 1 && r.shots <= 2 && r.bounces === 0);
 
   if ((bannerTimer -= dt) <= 0) $('banner').classList.remove('on');
   if ((qTimer -= dt) <= 0) $('q').classList.remove('on');
