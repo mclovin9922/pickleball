@@ -5,7 +5,7 @@
   "description": "A realistic 3D singles pickleball game for the browser.",
   "type": "module",
   "scripts": {
-    "start": "node server.js",
+    "start": "node tools/dev-server.js",
     "build": "node tools/build.js",
     "sim": "node tools/sim.js",
     "icons": "node design/render.cjs && npx capacitor-assets generate --ios --android --iconBackgroundColor \"#0b1424\" --splashBackgroundColor \"#0b1424\"",
