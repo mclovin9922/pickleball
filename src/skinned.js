@@ -10,8 +10,13 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 const BASE = new URL('../assets/chars/', import.meta.url).href;
 const loader = new GLTFLoader();
 const cache = new Map();
+// urls.json can send a model elsewhere (hosts that store .glb files apart from the page)
+let where = null;
+const urlFor = (name) => (where ||= fetch(`${BASE}urls.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})))
+  .then((m) => (m[name] ? new URL(m[name], location.href).href : `${BASE}${name}.glb`));
+
 export function loadModel(name) {
-  if (!cache.has(name)) cache.set(name, loader.loadAsync(`${BASE}${name}.glb`).then((g) => g.scene));
+  if (!cache.has(name)) cache.set(name, urlFor(name).then((u) => loader.loadAsync(u)).then((g) => g.scene));
   return cache.get(name);
 }
 
