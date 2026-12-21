@@ -232,9 +232,9 @@ export class Net {
   }
   sendDrop(ball) { this.send({ t: 'drop', st: this.now(), ball: this.ballOut(ball) }); }
 
-  /** ~20 Hz body + paddle state for the opponent's screen. */
+  /** ~15 Hz body + paddle state for the opponent's screen. */
   sendPose(a, t) {
-    if (t - this.lastPose < 1 / 20) return;
+    if (t - this.lastPose < 1 / 15) return;
     this.lastPose = t;
     const s = a.snapshot(), m = this.mirror;
     if (m) { s.x = -s.x; s.z = -s.z; s.vx = -s.vx; s.vz = -s.vz; s.p = arr(s.p, m); s.v = arr(s.v, m); s.n = arr(s.n, m); }
@@ -244,7 +244,7 @@ export class Net {
 
   /** Render the opponent ~100 ms in the past, interpolating between poses. */
   applyRemote(a) {
-    const target = this.now() - 100;
+    const target = this.now() - 130;
     const P = this.poses;
     while (P.length > 2 && P[1].st <= target) P.shift();
     if (!P.length) return;
