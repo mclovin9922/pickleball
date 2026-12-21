@@ -7,13 +7,14 @@ npm run server     # match server on ws://localhost:8787
 ```
 Open the game in two windows, choose **Play online**, and pick names. In one window choose **Create room**, then enter the code in the other. When the page is served from localhost, the server address fills itself in.
 
-## Deploy the match server
-The server is one small Node process with no database. Any host that runs a container and supports WebSockets works, such as Fly.io, Render, Railway or a VPS.
-```bash
-docker build -f server/Dockerfile -t kitchen-line-server .
-docker run -p 8787:8787 kitchen-line-server
-```
-Put it behind TLS and give players the `wss://` address. A phone app needs `wss://`, because iOS blocks plain `ws://`. To skip typing it, change the default in `defaultServer()` in `src/main.js`.
+## Deploy the match server (Render)
+1. In Supabase (project Plumb CA): **Project Settings → API Keys**, copy the **service_role** secret key. It lets the server write ratings; never put it in the game or the repo.
+2. On render.com: **New → Blueprint**, pick this GitHub repo. Render reads `render.yaml` and creates `pickleball-showdown-server`.
+3. When it asks for `SUPABASE_SERVICE_ROLE_KEY`, paste the key. Choose the **Starter** plan to keep it always on (the free plan sleeps after 15 idle minutes, so the first player waits about a minute).
+4. When it's live, Render shows an address like `https://pickleball-showdown-server.onrender.com`. Opening it shows `{"ok":true,...,"accounts":true}`.
+5. Put the `wss://` form of that address in `MATCH_SERVER` in `src/net.js` and deploy the game. The server field disappears.
+
+Any other container host with WebSockets (Fly.io, Railway, a VPS) works the same way with `server/Dockerfile`. Players also need **Allow anonymous sign-ins** turned on in Supabase (Authentication → Sign In / Providers), because ranked play uses their guest account.
 
 ## Netcode design
 Pickleball is a 1v1 game where the ball only changes course when a paddle touches it, so the netcode is built around **hit events**, not streaming the ball.
@@ -33,13 +34,17 @@ In ranked play, paddle tracking is fixed at Full for both players (`TRACKING.ran
 The swipe aim and the landing marker are client-side too: the grip turns the face toward the swiped target, but the hit itself is still the reported paddle state. A modified client could aim perfectly, so server-side validation should also check that the face angle is one the grip could produce and that timing pull was applied.
 
 ## Ranking
-Ranked matches are one game to 11. Ratings use Elo with K = 32, starting at 1200. Leaving a match counts as a loss.
-
-**Ratings are kept in memory and keyed by player name.** That works for testing with friends, but it isn't secure or permanent. The next steps are listed below.
+- **Who you are:** the game sends the player's Supabase session token; the server checks it with Supabase and loads their `pb_players` row. Ratings, wins, losses, best rating and season are written only by the server (clients have no write grant on those columns).
+- **Matchmaking:** Find ranked match joins a queue. Players are paired when their ratings are within 100, and the window widens by 25 a second. After 30 seconds the game offers a CPU match.
+- **Format:** ranked is best of three games to 11. Private rooms are friendly: one game, no rating change.
+- **Rating:** Elo from 1200, K = 48 for a player's first ten games of a season, then 24. Leaving a match counts as a loss.
+- **Seasons:** monthly (`2026-12`). The first time a player connects in a new season their rating moves halfway back to 1200 and their record resets. The leaderboard shows the current season.
+- **Tiers:** Bronze under 1200, Silver from 1200, Gold from 1350, Pro from 1500.
+- Without `SUPABASE_SERVICE_ROLE_KEY` (local testing) ratings are kept in memory by name.
 
 ## Roadmap to real competitive play
-1. **Accounts and persistent ratings.** Use Sign in with Apple (required on iOS if you offer any third-party login) or Game Center. Store ratings and match history in a database. Supabase (Postgres plus auth) is one option.
+1. **Sign in with Apple or Game Center** so a ranked account survives a new phone (today it is a guest account tied to the device).
 2. **Server-side replay validation.** Also check the hitter's reported paddle state: was the paddle within reach of their body, and was the swing speed under the physical cap? That stops "perfect shot" cheats.
-3. **Regional servers and matchmaking by rating band**, with a cap on ping.
-4. **Seasons, leaderboards and replays.** Hit events are tiny, so whole matches can be stored and replayed.
+3. **Regional servers**, matching players on the same server first, with a cap on ping.
+4. **More modes:** King of the Court, weekly brackets, Rally Rush, skinny singles.
 5. **Doubles.** The referee and netcode generalise to four players: the server would also check who is allowed to hit.

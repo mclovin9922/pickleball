@@ -1,5 +1,5 @@
 # Match server image. Build from the repo root:
-#   docker build -f server/Dockerfile -t kitchen-line-server .
+#   docker build -f server/Dockerfile -t pickleball-showdown-server .
 FROM node:24-alpine
 WORKDIR /app
 COPY package.json package-lock.json ./

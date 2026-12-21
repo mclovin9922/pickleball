@@ -481,22 +481,24 @@ body.drilling .bug{display:block}
 <div class="panel" id="online" hidden>
   <div class="card">
     <h1>Online</h1>
-    <p>Ranked one-game matches to 11 against real players. Wins and losses move your rating.</p>
+    <p>Ranked matches are best of three games to 11 against players near your rating. Seasons reset every month: climb from Bronze to Silver, Gold and Pro. Leaving a match counts as a loss.</p>
+    <p id="myRank" style="min-height:1.4em"></p>
     <div class="cols">
-      <div>
+      <div id="nameRow">
         <label class="lbl" for="nameIn">Player name</label>
         <input id="nameIn" class="field" maxlength="16" autocomplete="nickname" placeholder="Your name">
+      </div>
+      <div id="srvRow">
         <label class="lbl" for="srvIn">Match server</label>
         <input id="srvIn" class="field" autocomplete="off" placeholder="wss://your-server.example">
       </div>
-      <div>
-        <div class="btns" style="margin-top:20px"><button class="go" id="quickBtn">Quick match</button><button class="opt" id="createBtn">Create room</button></div>
-        <div class="btns" style="margin-top:10px"><input id="codeIn" class="field" maxlength="4" placeholder="Code" style="width:110px;text-transform:uppercase"><button class="opt" id="joinBtn">Join room</button></div>
-      </div>
     </div>
+    <div class="btns" style="margin-top:14px"><button class="go" id="quickBtn">Find ranked match</button><button class="opt" id="cancelQ" hidden>Cancel search</button><button class="opt" id="cpuInstead" hidden>Play the CPU instead</button></div>
+    <p class="lbl" style="margin-top:14px">Friendly match with a friend (no rating change)</p>
+    <div class="btns"><button class="opt" id="createBtn">Create room</button><input id="codeIn" class="field" maxlength="4" placeholder="Code" style="width:110px;text-transform:uppercase"><button class="opt" id="joinBtn">Join room</button></div>
     <p id="netStatus" aria-live="polite" style="min-height:1.5em;color:var(--ball)"></p>
     <div id="board"></div>
-    <div class="btns"><button class="opt" id="onlineBack">Back</button><button class="opt" id="boardBtn">Leaderboard</button></div>
+    <div class="btns"><button class="opt" id="onlineBack">Back</button><button class="opt" id="boardBtn">Season leaderboard</button></div>
   </div>
 </div>
 

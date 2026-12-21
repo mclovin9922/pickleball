@@ -84,7 +84,7 @@ export class Game {
     this.ref = new Referee(info.settings);
     this.ref.rally = { last: null, shots: 0, bounces: 0, done: true };
     this.topSpeed = 0;
-    this.hud.toast(`Ranked match vs ${info.oppName} (${info.oppRating})`);
+    this.hud.toast(`${info.ranked ? "Ranked match, best of 3" : "Friendly match"} vs ${info.oppName} (${info.oppRating})`);
     this.state = 'wait';
     this.hud.update(this);
   }

@@ -109,6 +109,12 @@ export const cloud = {
     } catch (e) { return { ok: false, error: nice(e) }; }
   },
 
+  /** A fresh session token, to prove who this player is to the match server (null without a profile). */
+  async token() {
+    if (!session?.named) return null;
+    try { await ensure(); return session.access_token; } catch { return null; }
+  },
+
   /** Count a finished CPU match (quick match or career). */
   recordCpu(won) {
     const s = read(STATS, { wins: 0, losses: 0 });
@@ -145,7 +151,7 @@ export const cloud = {
   /** Top players. kind: 'tour' (career, then drill stars, then CPU wins) or 'ranked' (online rating). */
   async leaderboard(kind = 'tour') {
     const order = kind === 'ranked' ? 'rating.desc,ranked_wins.desc' : 'career_beaten.desc,drill_stars.desc,cpu_wins.desc,created_at.asc';
-    const filter = kind === 'ranked' ? '&or=(ranked_wins.gt.0,ranked_losses.gt.0)' : '';
+    const filter = kind === 'ranked' ? `&season=eq.${new Date().toISOString().slice(0, 7)}&or=(ranked_wins.gt.0,ranked_losses.gt.0)` : '';
     try {
       const rows = await call(`/rest/v1/pb_players?select=id,name,avatar,career_beaten,drill_stars,cpu_wins,rating,ranked_wins,ranked_losses&order=${order}${filter}&limit=50`, { auth: false });
       return { ok: true, rows };

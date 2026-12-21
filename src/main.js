@@ -4,7 +4,7 @@ import { SETTINGS } from './settings.js';
 import { AVATARS, AVATAR_IDS } from './avatars.js';
 import { Sound } from './audio.js';
 import { Game } from './game.js';
-import { Net } from './net.js';
+import { Net, MATCH_SERVER, tier } from './net.js';
 import { READY } from './athlete.js';
 import { replayCamera } from './replay.js';
 import { RIVALS, career } from './career.js';
@@ -253,7 +253,11 @@ const defaultServer = () => {
   if (location.protocol.startsWith('http') && /localhost|127\.0\.0\.1|^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)) return `ws://${location.hostname}:8787`;
   return '';
 };
+// the built-in server, unless a ?server= link or (with no built-in one) the custom field says otherwise
+const linkServer = new URLSearchParams(location.search).get('server');
+const serverUrl = () => linkServer || MATCH_SERVER || $('srvIn').value.trim();
 $('srvIn').value = choice.server || defaultServer();
+if (MATCH_SERVER || linkServer) $('srvRow').hidden = true;
 
 function drawCareer() {
   const n = career.beaten, list = $('carList');
@@ -425,21 +429,33 @@ let net = null;
 const status = (t) => { $('netStatus').textContent = t; };
 function leaveOnline() { if (net) { const n = net; net = null; n.close(); } }
 async function ensureNet() {
-  const name = $('nameIn').value.trim().slice(0, 16);
-  const url = $('srvIn').value.trim();
+  // your Tour name and account: ranked results are tied to it, so no one can play as you
+  const name = (cloud.me?.name || $('nameIn').value.trim()).slice(0, 16);
+  const url = serverUrl();
   if (!name) { status('Pick a player name first.'); $('nameIn').focus(); return null; }
-  if (!/^wss?:\/\//.test(url)) { status('Enter the match server address (starts with ws:// or wss://).'); $('srvIn').focus(); return null; }
-  choice.name = name; choice.server = url; save();
+  if (!/^wss?:\/\//.test(url)) { status(MATCH_SERVER ? 'Online play is down right now.' : 'Online play is not open yet: the match server is not hosted.'); return null; }
+  choice.name = name; if (!MATCH_SERVER) choice.server = url; save();
   if (net) return net;
   status('Connecting…');
   const n = new Net({
     status,
+    welcome: (m) => {
+      const T = tier(m.rating);
+      $('myRank').innerHTML = `<b style="color:${T.color}">${T.icon} ${T.name}</b> ${esc(m.name)} · ${m.rating}` +
+        (m.ranked ? ` · ${m.wins}–${m.losses} this season` : ' · <i>guest: pick a name on the home screen to play ranked</i>');
+      status('');
+    },
+    queued: (q) => {
+      searching(true);
+      status(`Searching for an opponent… ${q.waited}s · within ${q.range} rating · ${q.players} in queue`);
+      $('cpuInstead').hidden = !q.cpu;
+    },
     top: (list) => {
       $('board').innerHTML = list.length
-        ? '<ol>' + list.map((r) => `<li>${esc(r.name)}: ${r.rating} (${r.wins}–${r.losses})</li>`).join('') + '</ol>'
-        : '<p>No ranked matches yet.</p>';
+        ? '<ol>' + list.map((r) => { const T = tier(r.rating); return `<li>${T.icon} ${esc(r.name)}: ${r.rating} (${r.wins}–${r.losses})</li>`; }).join('') + '</ol>'
+        : '<p>No ranked matches this season yet.</p>';
     },
-    start: (info) => { sound.init(); dressOpp('pro'); showDoubles(false); show(null); game.startOnline(n, info); },
+    start: (info) => { searching(false); sound.init(); dressOpp(randomOpp()); showDoubles(false); show(null); game.startOnline(n, info); },
     serve: (s) => { game.ref.score = s.score; game.ref.games = s.games; game.setupServe(s); },
     drop: (b) => game.remoteDrop(b),
     hit: (b, el) => game.remoteHit(b, el),
@@ -448,23 +464,32 @@ async function ensureNet() {
     end: (e) => {
       game.state = 'over';
       const why = e.reason === 'forfeit' ? (e.won ? 'Your opponent left.' : 'You left the match.') : '';
-      hud.over(e.won, game, `${why} Rating ${e.rating} (${e.delta >= 0 ? '+' : ''}${e.delta}).`);
+      const T = tier(e.rating), was = tier(e.rating - e.delta);
+      const up = T.name !== was.name ? ` ${e.delta > 0 ? 'Promoted' : 'Down'} to ${T.icon} ${T.name}!` : '';
+      hud.over(e.won, game, e.ranked ? `${why} Rating ${e.rating} (${e.delta >= 0 ? '+' : ''}${e.delta}).${up}` : `${why} Friendly match: no rating change.`);
     },
     closed: () => {
       if (net !== n) return;
-      net = null;
+      net = null; searching(false);
       if (game.mode === 'online' && game.state !== 'over') { game.state = 'menu'; show('online'); }
       status('Disconnected from the match server.');
     },
   });
-  try { await n.connect(url, name); } catch (e) { status(e.message); return null; }
+  try { await n.connect(url, name, await cloud.token()); } catch (e) { status(e.message); return null; }
   net = n;
   return n;
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-$('tOnline').onclick = () => { sound.init(); show('online'); status(''); };
-$('onlineBack').onclick = () => { leaveOnline(); show('home'); };
+$('tOnline').onclick = () => {
+  sound.init(); show('online'); status('');
+  if (cloud.me) { $('nameRow').hidden = true; $('myRank').textContent = `Playing as ${cloud.me.name}`; }
+  ensureNet(); // connect straight away to show your rating and tier
+};
+$('onlineBack').onclick = () => { net?.leaveQueue(); searching(false); leaveOnline(); show('home'); };
+function searching(on) { $('quickBtn').hidden = on; $('cancelQ').hidden = !on; if (!on) $('cpuInstead').hidden = true; }
 $('quickBtn').onclick = async () => { const n = await ensureNet(); n?.quick(); };
+$('cancelQ').onclick = () => { net?.leaveQueue(); searching(false); status('Stopped searching.'); };
+$('cpuInstead').onclick = () => { net?.leaveQueue(); searching(false); leaveOnline(); beginCpu(); };
 $('createBtn').onclick = async () => { const n = await ensureNet(); n?.create(); };
 $('joinBtn').onclick = async () => {
   const c = $('codeIn').value.trim();

@@ -1,0 +1,15 @@
+# One-click hosting for the match server on Render (render.com → New → Blueprint → this repo).
+services:
+  - type: web
+    name: pickleball-showdown-server
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    plan: starter        # always on; "free" works too but sleeps after 15 idle minutes
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: SUPABASE_URL
+        value: https://yadkdkhfbwabkqapoapk.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false      # paste it in Render's dashboard; never commit it

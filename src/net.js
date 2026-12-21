@@ -1,3 +1,15 @@
+// The hosted match server. Empty until one is deployed (see docs/MULTIPLAYER.md);
+// a ?server=wss://… link or the custom server field can still point at another one.
+export const MATCH_SERVER = '';
+
+/** Ranked tier for a rating. */
+export function tier(r) {
+  if (r >= 1500) return { name: 'Pro', icon: '💎', color: '#7fe3ff' };
+  if (r >= 1350) return { name: 'Gold', icon: '🥇', color: '#f2c14e' };
+  if (r >= 1200) return { name: 'Silver', icon: '🥈', color: '#cfd6e0' };
+  return { name: 'Bronze', icon: '🥉', color: '#d08a52' };
+}
+
 // Online play client. Everyone sees themselves on the near side: the server
 // works in a canonical frame where player 0 is near, so player 1 mirrors
 // (x, z) -> (-x, -z) on everything it sends and receives.
@@ -21,12 +33,12 @@ export class Net {
   /** canonical player index <-> local index (local 0 is always me) */
   local(c) { return c === this.id ? 0 : 1; }
 
-  connect(url, name) {
+  connect(url, name, token) {
     return new Promise((resolve, reject) => {
       let ws;
       try { ws = new WebSocket(url); } catch (e) { reject(e); return; }
       this.ws = ws;
-      ws.onopen = () => { this.send({ t: 'hello', name }); this.ping(); this.pinger = setInterval(() => this.ping(), 2000); resolve(); };
+      ws.onopen = () => { this.send({ t: 'hello', name, token }); this.ping(); this.pinger = setInterval(() => this.ping(), 2000); resolve(); };
       ws.onerror = () => reject(new Error('Could not reach the match server'));
       ws.onclose = () => { clearInterval(this.pinger); this.h.closed?.(); };
       ws.onmessage = (e) => this.recv(JSON.parse(e.data));
@@ -38,6 +50,7 @@ export class Net {
   ping() { this.send({ t: 'ping', c: performance.now() }); }
 
   quick() { this.send({ t: 'quick' }); }
+  leaveQueue() { this.send({ t: 'leave' }); }
   create() { this.send({ t: 'create' }); }
   join(code) { this.send({ t: 'join', code: code.toUpperCase() }); }
   leaderboard() { this.send({ t: 'top' }); }
@@ -100,15 +113,15 @@ export class Net {
         this.offset = this.offset ? this.offset * 0.8 + off * 0.2 : off;
         break;
       }
-      case 'welcome': h.status?.(`Signed in as ${m.name} · rating ${m.rating}`, m); break;
-      case 'queued': h.status?.('Looking for an opponent…'); break;
+      case 'welcome': this.me = m; h.welcome?.(m); break;
+      case 'queued': h.queued?.(m); break;
       case 'room': h.status?.(`Room code ${m.code}. Share it with your opponent.`, m); break;
       case 'error': h.status?.(m.msg, m); break;
       case 'top': h.top?.(m.list); break;
       case 'start':
         this.id = m.you;
         this.poses = [];
-        h.start?.({ oppName: m.opp.name, oppRating: m.opp.rating, settings: m.settings });
+        h.start?.({ oppName: m.opp.name, oppRating: m.opp.rating, settings: m.settings, ranked: m.ranked });
         break;
       case 'serve': {
         const s = m.setup;
@@ -131,7 +144,7 @@ export class Net {
         h.point?.({ ...r, winner: L(r.winner), gameWon: L(r.gameWon), matchWon: L(r.matchWon), server: L(r.server), finalScore: sw(r.finalScore), score: sw(r.score), games: sw(r.games) });
         break;
       }
-      case 'end': h.end?.({ won: m.winner === this.id, reason: m.reason, rating: m.ratings[this.id], delta: m.deltas[this.id] }); break;
+      case 'end': h.end?.({ won: m.winner === this.id, reason: m.reason, ranked: m.ranked, rating: m.ratings[this.id], delta: m.deltas[this.id] }); break;
       default: break;
     }
   }

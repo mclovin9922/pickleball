@@ -46,3 +46,8 @@ create or replace function public.pb_touch() returns trigger language plpgsql se
 begin new.updated_at := now(); return new; end $$;
 create trigger pb_players_touch before update on public.pb_players for each row execute function public.pb_touch();
 create trigger pb_saves_touch before update on public.pb_saves for each row execute function public.pb_touch();
+
+-- ranked seasons (match server writes these with the service role)
+alter table public.pb_players add column if not exists season text not null default '';
+alter table public.pb_players add column if not exists best_rating integer not null default 1200;
+create index if not exists pb_players_season_rating on public.pb_players (season, rating desc);
