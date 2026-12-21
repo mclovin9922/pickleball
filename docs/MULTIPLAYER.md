@@ -34,7 +34,7 @@ The swipe aim and the landing marker are client-side too: the grip turns the fac
 ## Ranking
 - **Who you are:** the game sends the player's Supabase session token; the server checks it with Supabase and loads their `pb_players` row. Ratings, wins, losses, best rating and season are written only by the server (clients have no write grant on those columns).
 - **Matchmaking:** Find ranked match joins a queue. Players are paired when their ratings are within 100, and the window widens by 25 a second. After 30 seconds the game offers a CPU match.
-- **Format:** ranked is best of three games to 11. Private rooms are friendly: one game, no rating change.
+- **Format:** all online matches are best of three games to 7, win by 2. Private rooms are friendly: no rating change.
 - **Rating:** Elo from 1200, K = 48 for a player's first ten games of a season, then 24. Leaving a match counts as a loss.
 - **Seasons:** monthly (`2026-12`). The first time a player connects in a new season their rating moves halfway back to 1200 and their record resets. The leaderboard shows the current season.
 - **Tiers:** Bronze under 1200, Silver from 1200, Gold from 1350, Pro from 1500.

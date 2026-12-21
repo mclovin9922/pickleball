@@ -18,8 +18,8 @@ const DT = 1 / 240;
 const GRACE = 0.16;       // seconds a bounce waits before it is final
 const MAX_DRIFT = 0.8;    // metres a reported hit may differ from the server's ball
 const SERVE_CLOCK = 15;   // seconds to serve before a fault
-const RANKED = { points: 11, games: 3 };   // matchmaking: best of three
-const FRIENDLY = { points: 11, games: 1 }; // private rooms: one game, no rating change
+const RANKED = { points: 7, games: 3 };   // matchmaking: games to 7, best of three
+const FRIENDLY = { points: 7, games: 3 }; // private rooms: same format, no rating change
 
 const now = () => performance.now();
 const rooms = new Map();

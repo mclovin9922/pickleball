@@ -30,7 +30,7 @@ REAL PICKLEBALL
 - Official rules: drop serves, the two-bounce rule, kitchen faults, side-out scoring and win by two.
 
 RANKED ONLINE
-- One-game matches to 11 against real players.
+- Best-of-three matches, games to 7, against real players.
 - Lag-compensated so the shot you made on your screen counts.
 - A rating that rises and falls with every match, and private rooms to play friends.
 
