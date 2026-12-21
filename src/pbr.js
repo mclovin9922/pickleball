@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
 // Photo-scanned surface textures (CC0, from Poly Haven) and real-world light maps.
 // Everything loads in the background: a material shows its painted colour until
@@ -53,18 +52,43 @@ export function surface(mat, name, { repeat = [1, 1], color = true, normal = 1, 
 }
 
 // Light maps: a real place's light, used for reflections and soft fill.
+// Stored as two PNGs (colour + shared exponent, the Radiance RGBE format split in two)
+// so any web host serves them; decoded here into a half-float image.
+async function pixels(url) {
+  const blob = await (await fetch(url)).blob();
+  const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(bmp, 0, 0);
+  return x.getImageData(0, 0, bmp.width, bmp.height);
+}
 const envs = new Map();
 export function loadEnv(renderer, name) {
   if (!envs.has(name)) {
-    envs.set(name, new Promise((res, rej) => {
-      new HDRLoader().load(BASE + 'env/' + name + '.hdr', (hdr) => {
-        const pm = new THREE.PMREMGenerator(renderer);
-        hdr.mapping = THREE.EquirectangularReflectionMapping;
-        const t = pm.fromEquirectangular(hdr).texture;
-        hdr.dispose(); pm.dispose();
-        res(t);
-      }, undefined, rej);
-    }));
+    envs.set(name, (async () => {
+      const [rgb, ex] = await Promise.all([pixels(`${BASE}env/${name}_rgb.png`), pixels(`${BASE}env/${name}_e.png`)]);
+      const { width: w, height: h } = rgb, n = w * h;
+      const half = new Uint16Array(n * 4), one = THREE.DataUtils.toHalfFloat(1);
+      for (let i = 0; i < n; i++) {
+        const e = ex.data[i * 4];
+        const f = e ? Math.pow(2, e - 136) : 0;
+        // equirect images run top to bottom; DataTextures bottom to top
+        const o = ((h - 1 - Math.floor(i / w)) * w + (i % w)) * 4;
+        half[o] = THREE.DataUtils.toHalfFloat((rgb.data[i * 4] + 0.5) * f);
+        half[o + 1] = THREE.DataUtils.toHalfFloat((rgb.data[i * 4 + 1] + 0.5) * f);
+        half[o + 2] = THREE.DataUtils.toHalfFloat((rgb.data[i * 4 + 2] + 0.5) * f);
+        half[o + 3] = one;
+      }
+      const t = new THREE.DataTexture(half, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+      t.mapping = THREE.EquirectangularReflectionMapping;
+      t.colorSpace = THREE.LinearSRGBColorSpace;
+      t.magFilter = t.minFilter = THREE.LinearFilter;
+      t.needsUpdate = true;
+      const pm = new THREE.PMREMGenerator(renderer);
+      const env = pm.fromEquirectangular(t).texture;
+      t.dispose(); pm.dispose();
+      return env;
+    })());
   }
   return envs.get(name);
 }

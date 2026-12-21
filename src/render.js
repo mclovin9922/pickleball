@@ -75,7 +75,7 @@ export class Renderer {
     this.auto = auto;
     this.qName = name;
     const q = this.q = QUALITY[name] || QUALITY.high;
-    this.r.shadowMap.type = q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.r.shadowMap.type = THREE.PCFShadowMap; // soft edges come from the shadow radius
     this.sun.shadow.radius = q.soft ? 3 : 1;
     if (this.ao) this.ao.enabled = !!q.ao;
     this.sun.shadow.mapSize.set(q.shadow, q.shadow);
