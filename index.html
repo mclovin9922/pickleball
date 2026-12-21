@@ -142,7 +142,7 @@ body.touch .desk-only{display:none!important}
 }
 @media (prefers-reduced-motion:reduce){.rotate svg{animation:none}.banner{transition:none}}
 </style>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -160,7 +160,7 @@ body.touch .desk-only{display:none!important}
   <div class="banner" id="banner"><div class="t" id="bT"></div><div class="s" id="bS"></div></div>
   <div class="q" id="q"></div>
   <div class="stam"><div class="lbl">Swing power</div><div class="bar" style="margin-bottom:6px"><i id="wind" style="width:0"></i></div><div class="lbl"><span class="desk-only">Stamina (Shift to sprint)</span><span class="touch-only">Stamina</span></div><div class="bar"><i id="stam"></i></div></div>
-  <div class="tip desk-only">Press left/right of centre for backhand/forehand, up/down for high/low · Drag to aim and power, release to swing · Hold right to open the face · Esc pause</div>
+  <div class="tip desk-only">Press left/right of centre for backhand/forehand, up/down for high/low · Drag down for power, then forward to aim, release to swing · Hold right to open the face · Esc pause</div>
 </div>
 
 <div class="touch-only" id="touchUI">
@@ -183,6 +183,7 @@ body.touch .desk-only{display:none!important}
         <div class="row touch-only" id="fitRow"><span class="lbl">Bottom cut off? Fit screen</span></div>
         <div class="row" id="gmsRow"><span class="lbl">Match</span></div>
         <div class="row" id="trkRow"><span class="lbl">Paddle tracking</span></div>
+        <div class="row" id="gfxRow"><span class="lbl">Graphics</span></div>
         <div class="chks"><label class="chk"><input type="checkbox" id="assist" checked> Show the CPU's bounce</label>
         <label class="chk touch-only"><input type="checkbox" id="haptics" checked> Vibration</label></div>
       </div>
@@ -195,14 +196,14 @@ body.touch .desk-only{display:none!important}
   <div class="card">
     <h1>How to play</h1>
     <p><b>Pick your stroke.</b> <span class="desk-only">Where the mouse is when you press picks it: left of centre is a backhand, right is a forehand, up takes the ball high, down takes it low.</span><span class="touch-only">Where your right thumb lands on the pad picks it: backhand or forehand, high or low.</span> High meets the ball out in front with a flat punch, or a smash overhead. Low lets it come to you and brushes up for topspin.</p>
-    <p><b>Swipe to aim and power.</b> <span class="desk-only">Hold the left button and drag</span><span class="touch-only">Keep your thumb down and swipe</span>: the direction aims across the other court, and the length sets power. A short swipe is a dink or drop, a medium one a solid drive, and only a long, deliberate one a rip that's easy to put long. A marker on the court shows where a clean hit would land, and turns red if it would find the net. Let go to swing.</p>
+    <p><b>Pull back for power, push forward to aim.</b> <span class="desk-only">Hold the left button</span><span class="touch-only">Keep your thumb down</span> and pull down: the further you pull, the harder the swing (the line turns red at full power). As soon as you push forward, the power is locked in and the forward stroke only aims: its direction points across the other court. A marker on the court shows where a clean hit would land, and turns red if it would find the net. Let go to swing.</p>
     <p><b>Execution decides where it really goes.</b> Release just before the ball arrives. Swing late and the ball goes out to your off side; early and it's pulled across. Edge hits lose pace and fly off line. Your grip sets the face to just clear the net<span class="desk-only">. Hold the right button to open it for lobs and floaty drops</span>.</p>
     <p><b>Reach.</b> With paddle tracking on (set in the menu), your hands find the ball's line on the side you picked, out to a full stretch. A ball on your other side will be missed. Tracking never times the swing, aims or picks the power.</p>
     <p><b>Move</b> with <span class="desk-only">WASD and hold Shift to sprint</span><span class="touch-only">your left thumb, and push to the edge to sprint</span>. Bodies have weight, so stopping late and lunging cost you.</p>
-    <p><b>Serve:</b> <span class="desk-only">press</span><span class="touch-only">touch the pad</span> to drop the ball, swipe toward the diagonal box, then let go to swing up through it below your waist. <b>Rules:</b> serve diagonally past the kitchen. The return and third shot must bounce. No volleys from the kitchen. Only the server scores.</p>
+    <p><b>Serve:</b> <span class="desk-only">press</span><span class="touch-only">touch the pad</span> then pull down for power and push toward the diagonal box to aim. Let go and the ball drops and you swing up through it below your waist. <b>Rules:</b> serve diagonally past the kitchen. The return and third shot must bounce. No volleys from the kitchen. Only the server scores.</p>
     <div class="desk-only keys" style="margin:0 0 14px">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</div><div><kbd>Shift</kbd> sprint</div>
-      <div>Press point: backhand / forehand, high / low</div><div><kbd>Hold left</kbd> + drag to aim and power · release swing</div><div><kbd>Right button</kbd> open face</div><div><kbd>Esc</kbd> pause · <kbd>M</kbd> mute</div>
+      <div>Press point: backhand / forehand, high / low</div><div><kbd>Hold left</kbd> drag down = power, then forward = aim · release swing</div><div><kbd>Right button</kbd> open face</div><div><kbd>Esc</kbd> pause · <kbd>M</kbd> mute</div>
     </div>
     <button class="go" id="howClose">Got it</button>
   </div>

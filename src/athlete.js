@@ -43,7 +43,8 @@ const WIND_RATE = WIND_FULL / 0.3;  // the paddle takes 0.3 s to wind all the wa
 export const AIM_X = COURT.HW;      // full swipe left or right aims at that sideline
 const TIMING_PULL = 1.1;            // radians of pull or push per second early or late
 const PULL_MAX = 0.14;
-const MOVE_GAIN = 0.3; // share of body speed that goes into the ball
+const MOVE_GAIN = 0.3; // share of body speed that goes into the ball (sideways, backing up)
+const MOVE_FWD = 0.5;  // share when stepping in
 const SERVE_DELAY = 0.05; // drop-to-swing time for a serve
 // swing power of a serve from the swipe: even a tap gets a soft serve over
 const servePow = (p) => 0.75 + 0.25 * Math.max(0.15, clamp(p ?? 0, 0, 1));
@@ -252,7 +253,7 @@ export class Athlete {
     if (!sc) this.updateAim(t);
     const tg = sc && t < sc.t0 ? sc.wind : this.paddleTarget();
     const bv = { x: this.vel.x, y: 0, z: this.vel.z };
-    const k = this.swing ? 110 + this.swing.power ** 2 * 750 : PADDLE.K;
+    const k = this.swing ? 110 + this.swing.power ** 1.7 * 750 : PADDLE.K;
     const c = 2 * Math.sqrt(k) * (this.swing ? 0.9 : PADDLE.ZETA);
     for (const ax of ['x', 'y', 'z']) {
       const acc = k * (tg[ax] - pd.p[ax]) - c * (pd.v[ax] - bv[ax]);
@@ -277,8 +278,9 @@ export class Athlete {
     pd.p.y = clamp(pd.p.y, 0.06, 2.5);
     // the ball feels only part of your running speed: stepping in adds a little
     // pace and backing up takes a little off, but the swing sets the power
-    const mv = 1 - MOVE_GAIN;
-    pd.hitV = { x: pd.v.x - bv.x * mv, y: pd.v.y, z: pd.v.z - bv.z * mv };
+    // stepping in (toward the net) carries more into the ball than backing up
+    const fwd = -bv.z * s, gz = fwd > 0 ? MOVE_FWD : MOVE_GAIN;
+    pd.hitV = { x: pd.v.x - bv.x * (1 - MOVE_GAIN), y: pd.v.y, z: pd.v.z - bv.z * (1 - gz) };
     // face: toward the net, angled by where the paddle is and how it moves
     const lat = (pd.p.x - this.pos.x) * s;
     const vLat = rv.x * s;
@@ -381,7 +383,8 @@ export class Athlete {
     const sp = swingSpeed(pw) * (serveAt ? 0.81 : 0.9); // calibrated against real swings
     const ball = { p: { x: aim.x, y: aim.y, z: aim.z ?? this.paddle.p.z }, v: { ...aim.v }, spin: 0 };
     const yaw = this.yawTo(ball.p);
-    const pad = { p: ball.p, v: { x: this.vel.x * MOVE_GAIN + s * Math.sin(yaw) * sp * 0.15, y: 0, z: this.vel.z * MOVE_GAIN - s * sp } };
+    const gz = -this.vel.z * s > 0 ? MOVE_FWD : MOVE_GAIN;
+    const pad = { p: ball.p, v: { x: this.vel.x * MOVE_GAIN + s * Math.sin(yaw) * sp * 0.15, y: 0, z: this.vel.z * gz - s * sp } };
     this.preview = true; this.previewServe = !!serveAt;
     const n = this.instinct(ball, pad);
     this.preview = false; this.previewServe = false;

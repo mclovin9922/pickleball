@@ -44,7 +44,8 @@ if ('IntersectionObserver' in window) {
 addEventListener('resize', () => fitVisible());
 
 const $ = (id) => document.getElementById(id);
-const view = new Renderer($('c'));
+const savedGfx = (() => { try { return JSON.parse(localStorage.getItem('pb-settings') || '{}').gfx; } catch { return null; } })();
+const view = new Renderer($('c'), savedGfx || (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high'));
 const sound = new Sound();
 
 let touchMode = isNative || matchMedia('(pointer: coarse)').matches;
@@ -64,7 +65,7 @@ const hud = {
   call(sc, who, alert) {
     $('callSc').textContent = sc; $('callWho').textContent = who; $('callAl').textContent = alert;
     $('callHint').textContent = who === 'Your serve'
-      ? (touchMode ? 'Touch the pad, swipe toward the box, lift to serve' : 'Press, drag toward the box, release to serve')
+      ? (touchMode ? 'Touch the pad, pull down for power, push toward the box to aim, lift to serve' : 'Press, drag down for power, then toward the box to aim, release to serve')
       : '';
   },
   speed(mps) { $('spd').textContent = Math.round(mps * 2.237); },
@@ -133,6 +134,8 @@ opts('diffRow', 'diff', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]))
 opts('ptsRow', 'points', [[11, '11'], [15, '15'], [21, '21']]);
 opts('gmsRow', 'games', [[1, 'Single game'], [3, 'Best of 3']]);
 opts('trkRow', 'tracking', [['full', 'Full'], ['light', 'Light'], ['off', 'Off']]);
+if (!choice.gfx) choice.gfx = savedGfx || (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high');
+opts('gfxRow', 'gfx', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], (v) => view.setQuality(v));
 if (!choice.fit) choice.fit = 'auto';
 const FITS = [['auto', 'Auto'], ['full', 'Full'], ['s', 'Raise'], ['m', 'More'], ['l', 'Most']];
 const fitLabel = () => { $('fitCycle').textContent = `Screen fit: ${(FITS.find((f) => f[0] === choice.fit) || FITS[0])[1]}`; };
@@ -246,21 +249,37 @@ $('boardBtn').onclick = async () => { const n = await ensureNet(); n?.leaderboar
 // ---------- input: keyboard & mouse ----------
 const keys = new Set();
 const ctl = { px: READY.px, py: READY.py, open: 0, hold: false, power: 0, aimX: 0 };
-// A swipe from where you touched down: its direction aims across the
-// opponent's court, its length is power. full = pixels for a full-power swipe.
-const swipe = { x0: 0, y0: 0, dx: 0, dy: 0 };
-function startSwipe(x, y) { swipe.x0 = x; swipe.y0 = y; swipe.dx = swipe.dy = 0; ctl.power = 0; ctl.aimX = 0; ctl.hold = true; }
-function moveSwipe(x, y, full) {
-  swipe.dx = x - swipe.x0; swipe.dy = y - swipe.y0;
-  const len = Math.hypot(swipe.dx, swipe.dy);
-  // a little dead zone, then an easing curve: quick flicks land in the medium
-  // range and only a long, deliberate swipe reaches full power
-  ctl.power = clamp((len - SWIPE_DEAD) / (full - SWIPE_DEAD), 0, 1) ** SWIPE_CURVE;
-  // aim from the swipe's angle off straight up: about 35 degrees reaches a sideline
-  if (len > 10) ctl.aimX = clamp(Math.atan2(swipe.dx, Math.max(-swipe.dy, 8)) / 0.62, -1, 1);
+// A swing gesture in two parts. Pull down from where you touched to set the
+// power (further = harder). The moment the finger turns and moves forward,
+// the power is locked in and the rest of the swipe only aims: its direction
+// from the turning point points across the other court.
+const swipe = { x0: 0, y0: 0, px: 0, py: 0, x: 0, y: 0, pull: 0, aiming: false, dx: 0, dy: 0 };
+function startSwipe(x, y) {
+  Object.assign(swipe, { x0: x, y0: y, px: x, py: y, x, y, pull: 0, aiming: false, dx: 0, dy: 0, ox: x, oy: y });
+  // a full pull is about a third of the screen, or as far as the screen's edge allows
+  swipe.full = clamp(Math.min(vis.h * 0.3, vis.t + vis.h - y - 8), 60, 220);
+  ctl.power = 0; ctl.aimX = 0; ctl.hold = true;
 }
-const SWIPE_DEAD = 12, SWIPE_CURVE = 2;
-const swipeFull = () => clamp(vis.h * 0.6, 170, 400);
+function moveSwipe(x, y, full) {
+  swipe.x = x; swipe.y = y;
+  if (!swipe.aiming) {
+    // pulling back: the lowest point reached is the power
+    if (y >= swipe.py) { swipe.py = y; swipe.px = x; }
+    swipe.pull = Math.max(0, swipe.py - swipe.y0);
+    ctl.power = clamp((swipe.pull - SWIPE_DEAD) / ((swipe.full || full) - SWIPE_DEAD), 0, 1) ** SWIPE_CURVE;
+    if (swipe.py - y > SWIPE_TURN) swipe.aiming = true; // turned forward: power locked
+  }
+  if (swipe.aiming) {
+    const dx = x - swipe.px, dy = y - swipe.py;
+    // aim from the forward stroke's angle off straight up: about 35 degrees reaches a sideline
+    if (Math.hypot(dx, dy) > 10) ctl.aimX = clamp(Math.atan2(dx, Math.max(-dy, 8)) / 0.62, -1, 1);
+  }
+  // the line drawn on the pad: the pull, then the forward stroke
+  const ox = swipe.aiming ? swipe.px : swipe.x0, oy = swipe.aiming ? swipe.py : swipe.y0;
+  swipe.ox = ox; swipe.oy = oy; swipe.dx = x - ox; swipe.dy = y - oy;
+}
+const SWIPE_DEAD = 6, SWIPE_CURVE = 1.3, SWIPE_TURN = 12;
+const swipeFull = () => clamp(vis.h * 0.32, 90, 220);
 const typing = () => document.activeElement?.tagName === 'INPUT';
 addEventListener('keydown', (e) => {
   if (typing() || e.repeat) return;
@@ -402,10 +421,11 @@ function frame(now) {
   if (ctl.hold && touchMode) {
     const len = Math.hypot(swipe.dx, swipe.dy), r = padBox.getBoundingClientRect();
     padLine.style.display = 'block';
-    padLine.style.left = `${swipe.x0 - r.left}px`; padLine.style.top = `${swipe.y0 - r.top}px`;
+    padLine.style.left = `${(swipe.ox ?? swipe.x0) - r.left}px`; padLine.style.top = `${(swipe.oy ?? swipe.y0) - r.top}px`;
     padLine.style.width = `${len}px`;
     padLine.style.transform = `rotate(${Math.atan2(swipe.dy, swipe.dx)}rad)`;
-    padLine.style.background = ctl.power >= 1 ? 'var(--cpu)' : 'var(--ball)';
+    // pulling: yellow, red at full power; aiming: teal
+    padLine.style.background = swipe.aiming ? 'var(--you)' : ctl.power >= 1 ? 'var(--cpu)' : 'var(--ball)';
     padDot.style.left = `${swipe.x0 - r.left}px`; padDot.style.top = `${swipe.y0 - r.top}px`;
   } else padLine.style.display = 'none';
   padQ.style.left = ctl.px >= 0 ? '50%' : '0';

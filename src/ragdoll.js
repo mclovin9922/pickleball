@@ -13,12 +13,13 @@ const BONES = [
   ['pelvis', 'hipR', 0.11], ['pelvis', 'hipL', 0.11], ['hipR', 'kR', 0.45], ['kR', 'fR', 0.45],
   ['hipL', 'kL', 0.45], ['kL', 'fL', 0.45], ['sR', 'sL', 0.4], ['hipR', 'hipL', 0.22],
 ];
-// what gets drawn: [a, b, radius, material]
+// what gets drawn: [a, b, radius at a, radius at b, material]
 const LIMBS = [
-  ['pelvis', 'chest', 0.15, 'shirt'], ['sR', 'eR', 0.05, 'skin'], ['eR', 'hR', 0.045, 'skin'],
-  ['sL', 'eL', 0.05, 'skin'], ['eL', 'hL', 0.045, 'skin'], ['hipR', 'kR', 0.075, 'shorts'],
-  ['kR', 'fR', 0.058, 'skin'], ['hipL', 'kL', 0.075, 'shorts'], ['kL', 'fL', 0.058, 'skin'],
-  ['sR', 'sL', 0.07, 'shirt'],
+  ['sR', 'eR', 0.056, 0.046, 'skin'], ['eR', 'hR', 0.044, 0.034, 'skin'],
+  ['sL', 'eL', 0.056, 0.046, 'skin'], ['eL', 'hL', 0.044, 0.034, 'skin'],
+  ['hipR', 'kR', 0.085, 0.062, 'shorts'], ['kR', 'fR', 0.058, 0.04, 'skin'],
+  ['hipL', 'kL', 0.085, 0.062, 'shorts'], ['kL', 'fL', 0.058, 0.04, 'skin'],
+  ['sR', 'sL', 0.075, 0.075, 'shirt'], ['chest', 'head', 0.045, 0.04, 'skin'],
 ];
 const STIFF = { pelvis: 0.5, chest: 0.14, head: 0.25, sR: 0.3, sL: 0.3, eR: 0.04, eL: 0.05, hR: 0, hL: 0.07, hipR: 0.7, hipL: 0.7, kR: 0.12, kL: 0.12, fR: 0, fL: 0 };
 const W = J.map((n) => (n === 'hR' || n === 'fR' || n === 'fL' ? 0 : n === 'pelvis' ? 0.3 : 1));
@@ -33,32 +34,93 @@ export class Ragdoll {
     this.anchor = J.map(() => v3());
     this.feet = [{ at: v3(), step: null }, { at: v3(), step: null }];
     this.init = false;
-    const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.65 });
-    this.mats = { shirt: mat(colors.shirt), shorts: mat(colors.shorts), skin: mat(colors.skin), shoe: mat(0xf2f2f2), joint: mat(colors.joint ?? 0x2a2f38) };
-    const cyl = new THREE.CylinderGeometry(1, 1, 1, 10);
-    const sph = new THREE.SphereGeometry(1, 14, 10);
-    this.limbs = LIMBS.map(([a, b, r, m]) => {
-      const mesh = new THREE.Mesh(cyl, this.mats[m]);
-      mesh.castShadow = true; scene.add(mesh);
-      return { a: I[a], b: I[b], r, mesh };
+    const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.65, ...o });
+    const tex = (w, h, draw) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      draw(c.getContext('2d'), w, h);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      return t;
+    };
+    const hex = (c) => `#${new THREE.Color(c).getHexString()}`;
+    // shirt: fabric with side panels and a number on the back
+    const shirtTex = tex(256, 256, (x, w, h) => {
+      x.fillStyle = hex(colors.shirt); x.fillRect(0, 0, w, h);
+      x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(w * 0.22, 0, w * 0.06, h); x.fillRect(w * 0.72, 0, w * 0.06, h);
+      x.fillStyle = 'rgba(255,255,255,0.9)'; x.fillRect(0, 0, w, h * 0.05);
+      x.font = `800 110px 'Barlow Condensed', 'Arial Narrow', sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = 'rgba(255,255,255,0.92)'; x.fillText(colors.number ?? '7', w * 0.5, h * 0.52);
+      for (let i = 0; i < 4000; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},0.05)`; x.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
     });
-    this.joints = ['eR', 'eL', 'kR', 'kL', 'hL', 'sR', 'sL'].map((n) => {
-      const mesh = new THREE.Mesh(sph, this.mats.joint);
-      mesh.scale.setScalar(n[0] === 'k' ? 0.07 : n[0] === 's' ? 0.075 : 0.05);
-      mesh.castShadow = true; scene.add(mesh);
+    this.mats = {
+      shirt: mat(colors.shirt, { roughness: 0.8 }), shorts: mat(colors.shorts, { roughness: 0.75 }),
+      skin: mat(colors.skin, { roughness: 0.55 }), shoe: mat(0xf4f4f4, { roughness: 0.5 }),
+      sole: mat(colors.sole ?? 0x2ec4b6, { roughness: 0.6 }), sock: mat(0xf8f8f8, { roughness: 0.9 }),
+      cap: mat(colors.cap ?? colors.shorts, { roughness: 0.7 }), band: mat(colors.paddle, { roughness: 0.8 }),
+      hair: mat(colors.hair ?? 0x2a1c14, { roughness: 0.9 }),
+    };
+    const shadow = (m) => { m.castShadow = true; scene.add(m); return m; };
+    this.limbs = LIMBS.map(([a, b, ra, rb, m]) => {
+      const g = new THREE.CylinderGeometry(rb, ra, 1, 14);
+      return { a: I[a], b: I[b], r: Math.max(ra, rb), mesh: shadow(new THREE.Mesh(g, this.mats[m])) };
+    });
+    const sph = new THREE.SphereGeometry(1, 16, 12);
+    // joints: rounded, in the colour of whatever covers them
+    this.joints = [['eR', 0.047, 'skin'], ['eL', 0.047, 'skin'], ['kR', 0.063, 'skin'], ['kL', 0.063, 'skin'],
+      ['sR', 0.078, 'shirt'], ['sL', 0.078, 'shirt'], ['hR', 0.045, 'skin'], ['hL', 0.045, 'skin']].map(([n, r, m]) => {
+      const mesh = shadow(new THREE.Mesh(sph, this.mats[m]));
+      mesh.scale.setScalar(r);
       return { i: I[n], mesh };
     });
-    this.head = new THREE.Mesh(sph, this.mats.skin); this.head.scale.setScalar(0.12); this.head.castShadow = true; scene.add(this.head);
-    this.cap = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 8, 0, Math.PI * 2, 0, 1.25), this.mats.shorts); this.cap.castShadow = true; scene.add(this.cap);
-    this.pelvisMesh = new THREE.Mesh(sph, this.mats.shorts); this.pelvisMesh.scale.set(0.17, 0.12, 0.13); this.pelvisMesh.castShadow = true; scene.add(this.pelvisMesh);
-    this.shoes = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.26), this.mats.shoe); m.castShadow = true; scene.add(m); return m; });
-    // paddle
+    // torso: a tapered body that's oriented to the shoulders, so the number sits on the back
+    const tg = new THREE.CylinderGeometry(0.17, 0.145, 1, 20);
+    this.torso = shadow(new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ map: shirtTex, roughness: 0.8 })));
+    this.pelvisMesh = shadow(new THREE.Mesh(sph, this.mats.shorts)); this.pelvisMesh.scale.set(0.165, 0.12, 0.13);
+    // head with hair and a visor cap
+    this.headG = new THREE.Group(); scene.add(this.headG);
+    const head = new THREE.Mesh(sph, this.mats.skin); head.scale.set(0.105, 0.12, 0.11); head.castShadow = true; this.headG.add(head);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 10, 0, Math.PI * 2, 0, 1.4), this.mats.hair);
+    hair.position.set(0, 0.012, -0.012); hair.castShadow = true; this.headG.add(hair);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 8, 0, Math.PI * 2, 0, 1.05), this.mats.cap);
+    cap.position.y = 0.02; cap.castShadow = true; this.headG.add(cap);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 16, 1, false, -Math.PI / 2, Math.PI), this.mats.cap);
+    brim.position.set(0, 0.04, 0.06); brim.scale.set(1, 1, 0.9); brim.castShadow = true; this.headG.add(brim);
+    // shoes: white upper on a coloured sole, with a sock above
+    this.shoes = [0, 1].map(() => {
+      const g = new THREE.Group();
+      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.15, 4, 10), this.mats.shoe);
+      upper.rotation.x = Math.PI / 2; upper.scale.set(1.05, 1, 0.8); upper.position.y = 0.035; upper.castShadow = true; g.add(upper);
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.27), this.mats.sole);
+      sole.position.y = 0.0; sole.castShadow = true; g.add(sole);
+      scene.add(g); return g;
+    });
+    this.socks = [0, 1].map(() => shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.045, 0.09, 12), this.mats.sock)));
+    this.band = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.05, 12), this.mats.band));
+    // paddle: textured composite face, edge guard and a wrapped grip
+    const faceTex = tex(128, 160, (x, w, h) => {
+      x.fillStyle = hex(colors.paddle); x.fillRect(0, 0, w, h);
+      x.globalAlpha = 0.18; x.fillStyle = '#000';
+      for (let j = 0; j < h; j += 6) for (let i = (j / 6) % 2 ? 3 : 0; i < w; i += 6) x.fillRect(i, j, 3, 3);
+      x.globalAlpha = 1;
+      x.fillStyle = '#0d1220'; x.fillRect(0, h * 0.72, w, h * 0.28);
+      x.fillStyle = '#dfff2e'; x.fillRect(0, h * 0.7, w, h * 0.03);
+      x.font = `800 30px 'Barlow Condensed', sans-serif`; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText('KL PRO', w / 2, h * 0.88);
+    });
     const pad = new THREE.Group();
-    const face = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.016), mat(colors.paddle));
+    const shape = new THREE.Shape();
+    const pw = 0.1, ph = 0.13, rr = 0.035;
+    shape.moveTo(-pw, -ph); shape.lineTo(pw, -ph); shape.lineTo(pw, ph - rr); shape.quadraticCurveTo(pw, ph, pw - rr, ph);
+    shape.lineTo(-pw + rr, ph); shape.quadraticCurveTo(-pw, ph, -pw, ph - rr); shape.lineTo(-pw, -ph);
+    const fg = new THREE.ExtrudeGeometry(shape, { depth: 0.014, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.004, bevelSegments: 2, curveSegments: 8 });
+    fg.translate(0, 0, -0.007);
+    // map the face texture across the front and back
+    const uv = fg.attributes.uv, ps = fg.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (ps.getX(i) + pw) / (2 * pw), (ps.getY(i) + ph) / (2 * ph));
+    const face = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.35, metalness: 0.1 }));
     face.castShadow = true; pad.add(face);
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.27, 0.01), mat(0x111111)); pad.add(edge);
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.13, 8), mat(0x15171b));
-    handle.position.y = -0.19; pad.add(handle);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.13, 10), mat(0x15171b, { roughness: 0.9 }));
+    handle.position.y = -0.195; handle.castShadow = true; pad.add(handle);
+    const butt = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.012, 10), mat(colors.paddle));
+    butt.position.y = -0.262; pad.add(butt);
     scene.add(pad);
     this.pad = pad;
     // ground shadow under the paddle: lines the paddle up with the ball's shadow
@@ -183,22 +245,44 @@ export class Ragdoll {
       l.mesh.position.copy(P[l.a]).addScaledVector(d, 0.5);
       q.setFromUnitVectors(UP, d.normalize());
       l.mesh.quaternion.copy(q);
-      l.mesh.scale.set(l.r, L + (l.r > 0.1 ? 0.12 : 0), l.r);
+      l.mesh.scale.set(1, L, 1);
     }
     for (const j of this.joints) j.mesh.position.copy(P[j.i]);
-    this.head.position.copy(P[I.head]);
-    this.cap.position.copy(P[I.head]).y += 0.02;
+    // body frame from the shoulders: x across, y up the spine, z forward
+    const across = v3().subVectors(P[I.sR], P[I.sL]).normalize();
+    const spine = v3().subVectors(P[I.chest], P[I.pelvis]);
+    const sl = spine.length();
+    spine.normalize();
+    const fwd = v3().crossVectors(across, spine).normalize();
+    const x = v3().crossVectors(spine, fwd).normalize();
+    this.tmpM.makeBasis(x, spine, fwd);
+    this.torso.quaternion.setFromRotationMatrix(this.tmpM);
+    // the shirt texture's middle (the number) faces backwards
+    this.torso.rotateY(Math.PI / 2);
+    this.torso.position.copy(P[I.pelvis]).addScaledVector(spine, sl * 0.55);
+    this.torso.scale.set(1, sl + 0.14, 0.78);
     this.pelvisMesh.position.copy(P[I.pelvis]);
-    for (const [k, fi] of [[0, I.fR], [1, I.fL]]) {
+    this.pelvisMesh.quaternion.copy(this.torso.quaternion);
+    const hf = v3(fwd.x, 0, fwd.z).normalize();
+    this.headG.position.copy(P[I.head]);
+    this.headG.lookAt(P[I.head].x + hf.x, P[I.head].y + 0.15 * fwd.y, P[I.head].z + hf.z);
+    for (const [k, fi, ki] of [[0, I.fR, I.kR], [1, I.fL, I.kL]]) {
       const shoe = this.shoes[k];
-      shoe.position.copy(P[fi]);
+      shoe.position.copy(P[fi]).y -= 0.015;
       shoe.rotation.y = shoe.userData.yaw ?? 0;
+      const sock = this.socks[k];
+      d.subVectors(P[ki], P[fi]).normalize();
+      sock.position.copy(P[fi]).addScaledVector(d, 0.07);
+      sock.quaternion.setFromUnitVectors(UP, d);
     }
+    d.subVectors(P[I.hR], P[I.eR]).normalize();
+    this.band.position.copy(P[I.hR]).addScaledVector(d, -0.05);
+    this.band.quaternion.setFromUnitVectors(UP, d);
     // paddle: face normal n, handle toward the hand
     const y = this.handle.clone().negate();
-    const x = new THREE.Vector3().crossVectors(y, n).normalize();
-    const z = new THREE.Vector3().crossVectors(x, y).normalize();
-    this.tmpM.makeBasis(x, y, z);
+    const px = v3().crossVectors(y, n).normalize();
+    const z = v3().crossVectors(px, y).normalize();
+    this.tmpM.makeBasis(px, y, z);
     this.pad.quaternion.setFromRotationMatrix(this.tmpM);
     this.pad.position.copy(padP);
     this.padShadow.position.set(padP.x, 0.009, padP.z);

@@ -12,12 +12,13 @@ npm start          # the game, on http://localhost:8080
 npm run server     # the online match server, on ws://localhost:8787
 ```
 
-**Touch, swipe, lift.** Every shot is one gesture on the pad under your right thumb (or a press and drag with the left mouse button):
+**Touch, pull, push, lift.** Every shot is one gesture on the pad under your right thumb (or a press and drag with the left mouse button):
 - **Where you touch down picks the stroke.** Left or right half: backhand or forehand. Top half: meet the ball out in front with a flat punch, or a smash overhead. Bottom half: let it come to you and brush up for topspin.
-- **The swipe aims and sets power.** Its direction points across the other court; its length is how hard you swing. Short is a dink or drop, medium a drive, long a rip that's easy to put long.
+- **Pull down for power.** The further you pull, the harder the swing. Short is a dink or drop, medium a drive, a full pull a rip that's easy to put long.
+- **Push forward to aim.** The moment the finger turns forward, power is locked; the forward stroke's direction points across the other court.
 - **Lifting swings.** A marker on the court shows where a clean, on-time hit would land, and turns red if it would find the net.
 - **Execution decides where it really goes.** Swing late and the ball is pushed to your off side; early and it's pulled across. Off-centre hits lose pace and fly off line.
-- **Serve:** touch and swipe toward the diagonal box, then lift. The ball drops as you let go and the swing is timed to meet it below the waist, so the serve is about placement: the swipe's length sets how deep it goes.
+- **Serve:** touch, pull down for depth, push toward the diagonal box, then lift. The ball drops as you let go and the swing is timed to meet it below the waist, so the serve is about placement: the pull sets how deep it goes.
 
 **Paddle tracking** is set in the menu: Full, Light or Off. Ranked online uses Full for everyone.
 - Your hands follow the incoming ball's line on the side you picked, out to a full stretch of about 1.5 m.
