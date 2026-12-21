@@ -27,9 +27,32 @@ const add = (g, geo, mat, x = 0, y = 0, z = 0, o = {}) => {
   return m;
 };
 
+/**
+ * Steel for the rigged knight: a great helm on the head bone and pauldrons on the
+ * shoulders. at(bone, x, y, z) places a group at a spot given in the model's rest
+ * pose (metres, from that bone; +z is the way the character faces).
+ */
+function knightGear({ at, M }) {
+  const steel = M(0xaab3bf, 0.28, 0.9), dark = M(0x101216, 0.4, 0.3), red = M(0xa3171f, 0.8), gold = M(0xd9a93a, 0.35, 0.9);
+  const h = at('Head', 0, 0.1, 0.01);
+  add(h, new THREE.CylinderGeometry(0.118, 0.112, 0.25, 20), steel, 0, 0, 0);
+  add(h, sph, steel, 0, 0.125, 0, { s: [0.118, 0.05, 0.118] });
+  add(h, new THREE.BoxGeometry(0.2, 0.018, 0.04), dark, 0, 0.025, 0.105);
+  add(h, new THREE.BoxGeometry(0.012, 0.13, 0.03), gold, 0, -0.03, 0.118);
+  for (const y of [-0.05, -0.08]) for (const x of [-0.05, 0.05]) add(h, new THREE.BoxGeometry(0.02, 0.008, 0.02), dark, x, y, 0.112);
+  add(h, new THREE.BoxGeometry(0.03, 0.1, 0.24), red, 0, 0.2, -0.04, { r: [-0.3, 0, 0] });
+  for (const side of [-1, 1]) {
+    const g = at(side < 0 ? 'RightArm' : 'LeftArm', 0, 0.04, 0);
+    add(g, sph, steel, 0, 0, 0, { s: [0.1, 0.07, 0.105] });
+    add(g, new THREE.TorusGeometry(0.088, 0.01, 8, 20), gold, 0, 0.012, 0, { r: [Math.PI / 2, 0, 0] });
+  }
+  const c = at('Spine2', 0, 0, 0.02);
+  add(c, new THREE.CylinderGeometry(0.17, 0.15, 0.3, 18, 1, true, -1.2, 2.4), M(0xaab3bf, 0.28, 0.9), 0, 0, 0, { s: [1, 1, 0.75] });
+}
+
 export const AVATARS = {
   pro: {
-    name: 'Pro', blurb: 'Tour-ready athlete',
+    name: 'Pro', blurb: 'Tour-ready athlete', model: 'pro',
     mats: { shirt: P(0x2ec4b6, 0.8), thigh: P(0x1d2433, 0.75), arm: P(0xe0b48f, 0.55), calf: P(0xe0b48f, 0.55), hand: P(0xe0b48f, 0.55), skin: P(0xe0b48f, 0.55), shoe: P(0xf4f4f4, 0.5), sole: P(0x2ec4b6, 0.6), sock: P(0xf8f8f8, 0.9), hair: P(0x2a1c14, 0.9), cap: P(0x1d2433, 0.7) },
     team: ['shirt', 'thigh', 'skin', 'arm', 'calf', 'hand', 'sole', 'cap'],
     hair: true, cap: true, eyes: true, bareThigh: true,
@@ -47,7 +70,7 @@ export const AVATARS = {
   },
 
   knight: {
-    name: 'Knight', blurb: 'Full plate, steady nerves',
+    name: 'Knight', blurb: 'Full plate, steady nerves', model: 'knight', gear: knightGear,
     mats: { shirt: P(0x9aa4b2, 0.35, 0.8), thigh: P(0x3b2f2a, 0.9), arm: P(0x9aa4b2, 0.35, 0.8), calf: P(0x8a94a2, 0.35, 0.8), hand: P(0x7e8896, 0.3, 0.85), skin: P(0x9aa4b2, 0.3, 0.85), shoe: P(0x5a6270, 0.35, 0.8), sole: P(0x2a2e36, 0.6), sock: P(0x3b2f2a, 0.9), hair: P(0x2a1c14), cap: P(0x222222) },
     team: [], eyes: false, torsoW: 1.12, limbK: 1.12,
     torso(x, w, h) {
@@ -78,68 +101,8 @@ export const AVATARS = {
     },
   },
 
-  alien: {
-    name: 'Alien', blurb: 'Visiting from Kepler',
-    mats: { shirt: P(0x2a2150, 0.5, 0.3), thigh: P(0x2a2150, 0.5, 0.3), arm: P(0x2a2150, 0.5, 0.3), calf: P(0x7ddc6a, 0.5), hand: P(0x7ddc6a, 0.5), skin: P(0x7ddc6a, 0.45), shoe: P(0x2a2150, 0.4, 0.4), sole: P(0x44f0ff, 0.4), sock: P(0x7ddc6a, 0.5), hair: P(0x000000), cap: P(0x000000) },
-    team: [], eyes: false, headS: 1.28, limbK: 0.88, shorts: false,
-    torso(x, w, h) {
-      x.fillStyle = '#2a2150'; x.fillRect(0, 0, w, h); speckle(x, w, h, 14);
-      x.fillStyle = '#3d3175';
-      for (let i = 0; i < 8; i++) x.fillRect(w * i / 8, 0, 3, h);
-      both(w, (cx) => { x.fillStyle = '#7fe9ff'; x.beginPath(); x.moveTo(cx - 30, h * 0.2); x.lineTo(cx, h * 0.5); x.lineTo(cx + 30, h * 0.2); x.lineTo(cx + 30, h * 0.3); x.lineTo(cx, h * 0.6); x.lineTo(cx - 30, h * 0.3); x.fill(); });
-      x.fillStyle = '#7fe9ff'; x.fillRect(w / 2 - 4, 0, 8, h);
-    },
-    glow(x, w, h) {
-      x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#44f0ff';
-      both(w, (cx) => { x.beginPath(); x.moveTo(cx - 30, h * 0.2); x.lineTo(cx, h * 0.5); x.lineTo(cx + 30, h * 0.2); x.lineTo(cx + 30, h * 0.3); x.lineTo(cx, h * 0.6); x.lineTo(cx - 30, h * 0.3); x.fill(); });
-      x.fillRect(w / 2 - 4, 0, 8, h);
-    },
-    build({ head, M }) {
-      const eye = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 0.1, metalness: 0.6 });
-      for (const s of [-1, 1]) {
-        add(head, sph, eye, s * 0.052, 0.012, 0.088, { s: [0.052, 0.03, 0.025], r: [0, 0, -s * 0.55] });
-        add(head, new THREE.CylinderGeometry(0.005, 0.006, 0.15, 6), M(0x5cb84c, 0.6), s * 0.045, 0.19, 0.01, { r: [0, 0, -s * 0.25] });
-        add(head, sph, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 2.4, 2.6) }), s * 0.074, 0.262, 0.01, { s: [0.019, 0.019, 0.019], shadow: false });
-      }
-    },
-  },
-
-  dwarf: {
-    name: 'Dwarf', blurb: 'Iron helm, iron will',
-    mats: { shirt: P(0x6b4528, 0.9), thigh: P(0x4a3422, 0.9), arm: P(0xd9a07a, 0.6), calf: P(0x4a3422, 0.9), hand: P(0xd9a07a, 0.6), skin: P(0xd9a07a, 0.6), shoe: P(0x3a2819, 0.8), sole: P(0x1a120b, 0.9), sock: P(0x4a3422, 0.9), hair: P(0xb5561e, 0.9), cap: P(0x222222) },
-    team: [], eyes: true, torsoW: 1.25, limbK: 1.22, headS: 1.08,
-    torso(x, w, h) {
-      x.fillStyle = '#6b4528'; x.fillRect(0, 0, w, h); speckle(x, w, h, 30);
-      x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 2;
-      for (let i = 0; i < 12; i++) { x.beginPath(); x.moveTo(0, h * i / 12); x.lineTo(w, h * i / 12 + 8); x.stroke(); }
-      both(w, (cx) => {
-        x.fillStyle = '#c7b28a'; x.fillRect(cx - 18, 0, 36, h);
-        x.strokeStyle = '#2f1d10'; x.lineWidth = 4; x.beginPath(); x.moveTo(cx - 18, 0); x.lineTo(cx - 18, h); x.moveTo(cx + 18, 0); x.lineTo(cx + 18, h); x.stroke();
-        x.fillStyle = '#d9a93a'; for (let i = 0; i < 5; i++) { x.beginPath(); x.arc(cx, h * (0.1 + i * 0.17), 3.5, 0, 7); x.fill(); }
-      });
-      x.fillStyle = '#d9a93a'; x.font = `800 60px ${COND}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ᛞ', w / 2, h * 0.45);
-    },
-    build({ head, body, sh, M }) {
-      const iron = M(0x80858f, 0.4, 0.8), beard = M(0xb5561e, 0.95), bone = M(0xe9e0c8, 0.6), brown = M(0x2f1d10, 0.7), gold = M(0xd9a93a, 0.35, 0.9);
-      add(head, new THREE.SphereGeometry(0.128, 16, 8, 0, Math.PI * 2, 0, 1.35), iron, 0, 0.025, 0);
-      add(head, new THREE.CylinderGeometry(0.13, 0.13, 0.025, 16, 1, true), iron, 0, 0.045, 0);
-      add(head, new THREE.BoxGeometry(0.02, 0.07, 0.03), iron, 0, 0.0, 0.125);
-      for (const s of [-1, 1]) {
-        add(head, new THREE.ConeGeometry(0.03, 0.17, 8), bone, s * 0.13, 0.1, 0, { r: [0, 0, -s * 0.9] });
-        add(head, sph, beard, s * 0.045, 0.04, 0.1, { s: [0.035, 0.012, 0.012] }); // brows
-      }
-      add(head, sph, beard, 0, -0.1, 0.07, { s: [0.105, 0.12, 0.08] });
-      add(head, new THREE.ConeGeometry(0.075, 0.24, 10), beard, 0, -0.26, 0.07, { r: [Math.PI, 0, 0] });
-      add(head, sph, beard, 0, -0.04, 0.108, { s: [0.075, 0.022, 0.025] });
-      add(head, sph, M(0xc77f5c, 0.6), 0, 0.0, 0.118, { s: [0.028, 0.028, 0.028] });
-      add(body, new THREE.CylinderGeometry(0.17, 0.165, 0.05, 16), brown, 0, -0.22, 0);
-      add(body, new THREE.BoxGeometry(0.06, 0.05, 0.02), gold, 0, -0.22, 0.158);
-      for (const g of sh) add(g, sph, M(0x8a5a35, 0.95), 0, 0.02, 0, { s: [0.1, 0.07, 0.1] });
-    },
-  },
-
   boss: {
-    name: 'The Boss', blurb: 'Closing the deal, one dink at a time',
+    name: 'The Boss', blurb: 'Closing the deal, one dink at a time', model: 'corporate-high-flier',
     mats: { shirt: P(0x16233f, 0.75), thigh: P(0x16233f, 0.75), arm: P(0x16233f, 0.75), calf: P(0x16233f, 0.75), hand: P(0xe0b48f, 0.55), skin: P(0xe0b48f, 0.55), shoe: P(0x14100e, 0.3, 0.1), sole: P(0x050505, 0.6), sock: P(0x111111, 0.9), hair: P(0x9a9ea6, 0.8), cap: P(0x222222), band: P(0xd9a93a, 0.3, 0.9) },
     team: [], eyes: true, hair: true, shorts: false, sleeves: false,
     torso(x, w, h) {
@@ -159,39 +122,18 @@ export const AVATARS = {
     },
   },
 
-  robot: {
-    name: 'Robo-7', blurb: 'Zero errors. Probably.',
-    mats: { shirt: P(0x8c97a8, 0.3, 0.85), thigh: P(0x5a6372, 0.35, 0.8), arm: P(0xaab4c4, 0.25, 0.9), calf: P(0xaab4c4, 0.25, 0.9), hand: P(0x3a4250, 0.35, 0.8), skin: P(0xaab4c4, 0.25, 0.9), shoe: P(0x3a4250, 0.35, 0.8), sole: P(0x44f0ff, 0.4), sock: P(0x5a6372, 0.35, 0.8), hair: P(0x000000), cap: P(0x222222) },
-    team: [], eyes: false, torsoW: 1.08, sleeves: false, shorts: false,
-    torso(x, w, h) {
-      x.fillStyle = '#8c97a8'; x.fillRect(0, 0, w, h); speckle(x, w, h, 18);
-      x.strokeStyle = 'rgba(0,0,0,0.45)'; x.lineWidth = 3;
-      for (let i = 1; i < 6; i++) { x.beginPath(); x.moveTo(w * i / 6, 0); x.lineTo(w * i / 6, h); x.stroke(); }
-      x.beginPath(); x.moveTo(0, h * 0.62); x.lineTo(w, h * 0.62); x.stroke();
-      both(w, (cx) => {
-        x.fillStyle = '#2b323e'; x.beginPath(); x.arc(cx, h * 0.34, 36, 0, 7); x.fill();
-        x.fillStyle = '#9fe9ff'; x.beginPath(); x.arc(cx, h * 0.34, 20, 0, 7); x.fill();
-      });
-      x.fillStyle = '#2b323e'; for (let i = 0; i < 6; i++) x.fillRect(w / 2 - 36, h * (0.18 + i * 0.09), 72, 7);
-    },
-    glow(x, w, h) {
-      x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#44f0ff';
-      both(w, (cx) => { x.beginPath(); x.arc(cx, h * 0.34, 20, 0, 7); x.fill(); });
-      x.fillStyle = '#ff8a2a'; for (let i = 0; i < 6; i++) x.fillRect(w / 2 - 30, h * (0.18 + i * 0.09) + 2, 60, 3);
-    },
-    build({ head, body, sh, M }) {
-      const dark = new THREE.MeshStandardMaterial({ color: 0x07090c, roughness: 0.1, metalness: 0.7 });
-      const cyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 2.4, 2.8) });
-      const steel = M(0x5a6372, 0.35, 0.8);
-      add(head, new THREE.BoxGeometry(0.19, 0.075, 0.06), dark, 0, 0.018, 0.092);
-      add(head, new THREE.BoxGeometry(0.15, 0.014, 0.01), cyan, 0, 0.02, 0.125, { shadow: false });
-      add(head, new THREE.CylinderGeometry(0.005, 0.005, 0.13, 6), steel, 0, 0.18, 0);
-      add(head, sph, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.0, 0.2) }), 0, 0.25, 0, { s: [0.02, 0.02, 0.02], shadow: false });
-      for (const s of [-1, 1]) add(head, new THREE.CylinderGeometry(0.032, 0.032, 0.04, 12), steel, s * 0.108, 0, 0, { r: [0, 0, Math.PI / 2] });
-      add(body, new THREE.BoxGeometry(0.2, 0.26, 0.08), steel, 0, 0.1, -0.14);
-      for (const g of sh) add(g, sph, steel, 0, 0, 0, { s: [0.09, 0.09, 0.09] });
-    },
-  },
 };
+
+// More realistic people: rigged models over the same skeleton (see skinned.js).
+// The built-up look underneath is only seen for a moment while a model loads.
+for (const [id, name, blurb, model] of [
+  ['retiree', 'Grandpa Gus', 'Seventy-eight and still owns the kitchen', 'retiree'],
+  ['viking', 'The Viking', 'Raids the net, takes no prisoners', 'viking'],
+  ['hooper', 'Hooper', 'Seven feet of reach. Same as everyone else.', 'basketball-player'],
+  ['sarge', 'Sarge', 'Drop shot, drop and give me twenty', 'soldier'],
+  ['sheriff', 'The Sheriff', 'This kitchen ain\'t big enough for the two of us', 'sheriff'],
+  ['chef', 'The Chef', 'Serves it hot', 'chef'],
+  ['clown', 'Bonkers', 'Nobody laughs at his serve twice', 'clown'],
+]) AVATARS[id] = { ...AVATARS.pro, name, blurb, model, team: [] };
 
 export const AVATAR_IDS = Object.keys(AVATARS);

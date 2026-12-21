@@ -17,7 +17,7 @@ npm run server     # the online match server, on ws://localhost:8787
 - **Pull down for power.** The further you pull, the harder the swing. Short is a dink or drop, medium a drive, a full pull the fastest shot, rolled over with topspin so it dips in, with the least margin for error.
 - **Or slide forward for a soft, high shot.** Sliding forward from where you touched (no pull first) is a light power slider with the paddle face held open: dinks, drops and lobs. Up to about half power.
 - **Cancel.** Slide back down past the lock point to set the power again, or let go in the red strip at the bottom of the screen to cancel the swing.
-- **Look.** Menu, Customize: six characters (Pro, Knight, Alien, Dwarf, The Boss, Robo-7) and four settings (Night Stadium, Coliseum, Pyramid Summit, Boxing Ring). Visual only: every character plays identically. Graphics can be Auto (steps down if frames run long), High, Medium or Low.
+- **Look.** Menu, Customize: ten characters (Pro, Knight, The Boss, Grandpa Gus, The Viking, Hooper, Sarge, The Sheriff, The Chef, Bonkers), realistic rigged people driven by the ragdoll, and four settings (Night Stadium, Coliseum, Pyramid Summit, Boxing Ring). Visual only: every character plays identically. Graphics can be Auto (steps down if frames run long), High, Medium or Low.
 - **Push forward to aim.** The moment the finger turns forward, power is locked; the forward stroke's direction points across the other court.
 - **Lifting swings.** A marker on the court shows where a clean, on-time hit would land, and turns red if it would find the net.
 - **Execution decides where it really goes.** Swing late and the ball is pushed to your off side; early and it's pulled across. Off-centre hits lose pace and fly off line.

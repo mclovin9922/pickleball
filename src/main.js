@@ -223,7 +223,7 @@ const chipRow = (row, list, key, onPick, locked = () => false) => {
     el.appendChild(b);
   });
 };
-const ICON = { pro: '🏓', knight: '🛡️', alien: '👽', dwarf: '⛏️', boss: '💼', robot: '🤖' };
+const ICON = { pro: '🏓', knight: '🛡️', boss: '💼', retiree: '👴', viking: '🪓', hooper: '🏀', sarge: '🪖', sheriff: '🤠', chef: '👨‍🍳', clown: '🤡' };
 chipRow('avRow', AVATAR_IDS.map((id) => [id, `${ICON[id]} ${AVATARS[id].name}`]), 'avatar', dressYou, (id) => !career.unlocked().avatars.has(id));
 chipRow('courtRow', Object.entries(SETTINGS).map(([id, st]) => [id, `${st.icon} ${st.name}`]), 'court', (v) => { view.setSetting(v); sound.setTheme(v); }, (id) => !career.unlocked().courts.has(id));
 sound.setTheme(choice.court);

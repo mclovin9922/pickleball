@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from './constants.js';
 import { AVATARS } from './avatars.js';
+import { loadModel, SkinnedBody } from './skinned.js';
 
 // Joints of the body. Each is a verlet particle pulled toward a posed anchor
 // by a spring of its own stiffness; bones are distance constraints. Soft
@@ -227,6 +228,29 @@ export class Ragdoll {
       head: this.headAcc, body: this.bodyAcc, sh: this.shAcc,
       M: (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }),
     });
+    // realistic avatars: a rigged model replaces the built-up body once it has loaded
+    if (this.skin) { this.root.remove(this.skin.obj); this.skin = null; }
+    this.setBuilt(true);
+    const want = this.wantModel = A.model || null;
+    if (want) {
+      loadModel(want).then((tpl) => {
+        if (this.wantModel !== want) return; // dressed as someone else meanwhile
+        if (this.skin) this.root.remove(this.skin.obj); // dressed twice: keep one
+        this.skin = new SkinnedBody(tpl);
+        if (A.gear) this.skin.addGear(A.gear, (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }));
+        this.root.add(this.skin.obj);
+        this.setBuilt(false);
+        if (this.init) this.skin.pose(this.p, I);
+      }).catch(() => {}); // offline: keep the built-up body
+    }
+  }
+
+  /** Show or hide the body built from shapes (hidden while a rigged model stands in). */
+  setBuilt(on) {
+    for (const l of this.limbs) l.mesh.visible = on;
+    for (const j of this.joints) j.mesh.visible = on;
+    for (const o of [this.torso, this.pelvisMesh, this.headG, this.band, this.bodyAcc, ...this.shAcc, ...this.shoes, ...this.socks]) o.visible = on;
+    this.built = on;
   }
 
   /** Push the chest back on a hard hit. */
@@ -384,8 +408,9 @@ export class Ragdoll {
       m.position.copy(P[a]).addScaledVector(d, L * 0.5);
       m.quaternion.setFromUnitVectors(UP, d);
       m.scale.set(this.limbK, L, this.limbK);
-      m.visible = this.dressed.sleeves && (m === this.sleeves[0] || m === this.sleeves[1]) || this.dressed.shorts && (m === this.shorts[0] || m === this.shorts[1]);
+      m.visible = this.built !== false && (this.dressed.sleeves && (m === this.sleeves[0] || m === this.sleeves[1]) || this.dressed.shorts && (m === this.shorts[0] || m === this.shorts[1]));
     }
+    if (this.skin) this.skin.pose(P, I);
     const mid = v3().addVectors(P[I.fR], P[I.fL]).multiplyScalar(0.5).lerp(P[I.pelvis], 0.5);
     this.contact.position.set(mid.x, 0.007, mid.z);
     const spread = P[I.fR].distanceTo(P[I.fL]);
