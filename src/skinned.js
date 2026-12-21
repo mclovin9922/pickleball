@@ -83,7 +83,7 @@ export class SkinnedBody {
       at: (name, x, y, z) => {
         const b = this.bones[name], g = new THREE.Group();
         o.add(g);
-        g.position.copy(b.getWorldPosition(v())).divideScalar(s).add(v(x, y, z).divideScalar(s));
+        g.position.copy(b.getWorldPosition(v())).divideScalar(s).add(new THREE.Vector3(x, y, z).divideScalar(s));
         g.scale.setScalar(1 / s);
         o.updateMatrixWorld(true);
         b.attach(g); // keeps where it is now, then follows the bone

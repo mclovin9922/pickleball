@@ -114,7 +114,7 @@ export class Renderer {
   frameCamera() {
     const asp = this.w / this.h, cam = this.camera;
     this.portrait = asp < 1;
-    cam.fov = this.replayCam ? this.replayCam.fov : this.portrait ? 46 : 40;
+    cam.fov = this.replayCam ? this.replayCam.fov : this.portrait ? 46 : 32; // landscape: a longer lens from further back, so wide phones don't stretch the sides
     // positive offset moves the view window down, so everything on screen moves up
     const lift = this.portrait ? 0.1 : 0.15; // portrait leaves a band at the top for the score call and messages
     // the character preview sits to the right of the menu (or above it in portrait)

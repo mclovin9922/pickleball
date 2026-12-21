@@ -34,7 +34,7 @@ const add = (g, geo, mat, x = 0, y = 0, z = 0, o = {}) => {
  */
 function knightGear({ at, M }) {
   const steel = M(0xaab3bf, 0.28, 0.9), dark = M(0x101216, 0.4, 0.3), red = M(0xa3171f, 0.8), gold = M(0xd9a93a, 0.35, 0.9);
-  const h = at('Head', 0, 0.1, 0.01);
+  const h = at('Head', 0, 0.06, 0.01);
   add(h, new THREE.CylinderGeometry(0.118, 0.112, 0.25, 20), steel, 0, 0, 0);
   add(h, sph, steel, 0, 0.125, 0, { s: [0.118, 0.05, 0.118] });
   add(h, new THREE.BoxGeometry(0.2, 0.018, 0.04), dark, 0, 0.025, 0.105);
@@ -50,9 +50,30 @@ function knightGear({ at, M }) {
   add(c, new THREE.CylinderGeometry(0.17, 0.15, 0.3, 18, 1, true, -1.2, 2.4), M(0xaab3bf, 0.28, 0.9), 0, 0, 0, { s: [1, 1, 0.75] });
 }
 
+/** A sand-felt cowboy hat with a badge. */
+function sheriffGear({ at, M }) {
+  const felt = M(0xc9b08a, 0.9), band = M(0x2a1a10, 0.7), gold = M(0xd9a93a, 0.3, 0.9);
+  const h = at('Head', 0, 0.135, -0.005);
+  add(h, new THREE.CylinderGeometry(0.085, 0.1, 0.11, 18), felt, 0, 0.04, 0, { s: [1, 1, 1.12] });
+  add(h, new THREE.CylinderGeometry(0.102, 0.102, 0.022, 18), band, 0, -0.005, 0, { s: [1, 1, 1.12] });
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.012, 28), felt);
+  brim.scale.set(1, 1, 1.15); brim.position.y = -0.015; brim.castShadow = true; h.add(brim);
+  for (const sx of [-1, 1]) add(h, new THREE.BoxGeometry(0.06, 0.012, 0.22), felt, sx * 0.17, 0.012, 0, { r: [0, 0, sx * 0.45] });
+  add(h, new THREE.CylinderGeometry(0.016, 0.016, 0.006, 5), gold, 0, 0.03, 0.105, { r: [Math.PI / 2, 0, 0] });
+}
+
+/** A sun visor in the Pro's colours. */
+function visorGear({ at, M }) {
+  const c = M(0xffffff, 0.6), o = M(0xff6a2a, 0.6);
+  const h = at('Head', 0, 0.1, 0.01);
+  add(h, new THREE.CylinderGeometry(0.1, 0.1, 0.035, 22, 1, true), c, 0, 0, 0, { s: [1, 1, 1.15] });
+  const bill = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.008, 22, 1, false, -1.3, 2.6), o);
+  bill.scale.set(1.05, 1, 1.5); bill.position.set(0, -0.012, 0.02); bill.rotation.x = 0.12; bill.castShadow = true; h.add(bill);
+}
+
 export const AVATARS = {
   pro: {
-    name: 'Pro', blurb: 'Tour-ready athlete', model: 'pro',
+    name: 'Pro', blurb: 'Tour-ready athlete', model: 'pro', gear: visorGear,
     mats: { shirt: P(0x2ec4b6, 0.8), thigh: P(0x1d2433, 0.75), arm: P(0xe0b48f, 0.55), calf: P(0xe0b48f, 0.55), hand: P(0xe0b48f, 0.55), skin: P(0xe0b48f, 0.55), shoe: P(0xf4f4f4, 0.5), sole: P(0x2ec4b6, 0.6), sock: P(0xf8f8f8, 0.9), hair: P(0x2a1c14, 0.9), cap: P(0x1d2433, 0.7) },
     team: ['shirt', 'thigh', 'skin', 'arm', 'calf', 'hand', 'sole', 'cap'],
     hair: true, cap: true, eyes: true, bareThigh: true,
@@ -134,6 +155,8 @@ for (const [id, name, blurb, model] of [
   ['sheriff', 'The Sheriff', 'This kitchen ain\'t big enough for the two of us', 'sheriff'],
   ['chef', 'The Chef', 'Serves it hot', 'chef'],
   ['clown', 'Bonkers', 'Nobody laughs at his serve twice', 'clown'],
-]) AVATARS[id] = { ...AVATARS.pro, name, blurb, model, team: [] };
+]) AVATARS[id] = { ...AVATARS.pro, name, blurb, model, team: [], gear: null };
+AVATARS.sheriff.gear = sheriffGear;
+AVATARS.retiree.tint = { 'Cargo shorts': 0x5a6b7d }; // khaki read as bare skin from the baseline
 
 export const AVATAR_IDS = Object.keys(AVATARS);

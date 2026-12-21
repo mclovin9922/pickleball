@@ -237,6 +237,7 @@ export class Ragdoll {
         if (this.wantModel !== want) return; // dressed as someone else meanwhile
         if (this.skin) this.root.remove(this.skin.obj); // dressed twice: keep one
         this.skin = new SkinnedBody(tpl);
+        if (A.tint) this.skin.obj.traverse((n) => { const c = n.isMesh && A.tint[n.material.name]; if (c) { n.material = n.material.clone(); n.material.color.setHex(c); } });
         if (A.gear) this.skin.addGear(A.gear, (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }));
         this.root.add(this.skin.obj);
         this.setBuilt(false);

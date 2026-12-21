@@ -98,8 +98,8 @@ export class Replay {
 export function replayCamera(ball, portrait, hitter) {
   const s = hitter === 1 ? -1 : 1;
   return {
-    pos: { x: ball.p.x * 0.3 - 2.4, y: portrait ? 2.4 : 2.8, z: s * (COURT.HL + (portrait ? 4.5 : 5.2)) },
+    pos: { x: ball.p.x * 0.3 - (portrait ? 2.4 : 3.4), y: portrait ? 2.4 : 3.6, z: s * (COURT.HL + (portrait ? 4.5 : 8.6)) },
     look: { x: ball.p.x * 0.6, y: 0.9, z: ball.p.z * 0.6 },
-    fov: portrait ? 50 : 36,
+    fov: portrait ? 50 : 26, // longer lens in landscape: wide phones stretch the edges at wider angles
   };
 }
