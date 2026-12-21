@@ -5,6 +5,7 @@ import { Athlete } from './athlete.js';
 const SERVE_CONTACT_T = 0.12; // drop-to-contact time of a timed serve swing
 import { Referee, SIDE } from './referee.js';
 import { CpuPlayer } from './ai.js';
+import { Replay } from './replay.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -27,8 +28,12 @@ export class Game {
     this.ref.rally = { last: null, shots: 0, bounces: 0, done: true };
     this.D = DIFFICULTY.club;
     this.topSpeed = 0;
+    this.n = 2;
+    this.replay = new Replay();
+    this.replayOn = true;
   }
 
+  get activePlayers() { return this.players.slice(0, this.n); }
   get human() { return this.players[0]; }
   get opp() { return this.players[1]; }
   get ballLive() { return this.state === 'live' || this.state === 'serve'; }
@@ -74,7 +79,9 @@ export class Game {
     this.ref.rally = { last: null, shots: 0, bounces: 0, dropped: false, done: false };
     setup.pos.forEach((p, i) => this.players[i].place(p.x, p.z));
     this.cpu?.reset();
+    this.replay.clear();
     this.state = 'serve';
+    this.dinks = 0; this.atp = false; this.flair = null;
     this.serveClock = 0;
     this.cpuServeAt = rand(1.2, 2);
     this.preview = null;
@@ -144,8 +151,10 @@ export class Game {
       this.hud.quality(res.off, sp);
       if (this.mode === 'online') this.net.sendHit(this.ball, a);
     }
+    const volley = this.ref.rally.bounces === 0 && this.ref.rally.shots > 0;
     const r = this.ref.hit(i, a.pos, this.ball.p.y);
     if (r) { if (this.mode === 'cpu') this.endPoint(r); return; }
+    this.callHit(i, a, res, volley);
     this.state = 'live';
     this.hud.rally(this.ref.rally.shots);
     if (this.ref.rally.shots > 4) this.sound.setTension(this.ref.rally.shots / 16);
@@ -159,6 +168,34 @@ export class Game {
       const pr = predict(this.ball, 3);
       this.preview = pr.netHit ? null : pr.firstBounce;
     } else this.preview = null;
+  }
+
+  /** Name the shot you just saw. Only the notable ones get a call. */
+  callHit(i, a, res, volley) {
+    const b = this.ball, mph = Math.round(res.speed * 2.237), R = this.ref.rally;
+    const mine = i % 2 === 0;
+    const col = mine ? '#dfff2e' : '#ff8a8a';
+    this.flair = null;
+    this.lastShotMph = mph;
+    this.replay.hit(i, mph);
+    if (volley && R.shots >= 2 && Math.abs(a.pos.x) > COURT.HW + 0.1 && Math.abs(a.pos.z) < COURT.NVZ + 0.5) {
+      this.shout('ERNE!', 'Volleyed from outside the sideline', col, mph); this.sound.cheer(0.5);
+    } else if (b.p.y > 1.55 && b.v.y < -1.5 && res.speed > 11) {
+      this.shout('SMASH!', `${mph} mph`, col, mph);
+    } else if (res.speed > 20.5) {
+      this.shout('ROCKET!', `${mph} mph`, col, mph);
+    } else if (b.v.y > 5.2 && res.speed < 15 && R.shots >= 3) {
+      this.shout('LOB!', 'Over their head', col, mph);
+    } else if (R.shots > 0 && R.shots % 10 === 0) {
+      this.shout(`RALLY ${R.shots}!`, 'Keep it going', '#9fe8ff', mph);
+    }
+    // soft shots are judged where they land (see onBounce)
+    this.flair = { soft: res.speed < 5.2, shots: R.shots, by: i, mph };
+  }
+
+  shout(text, sub, color, mph = 0) {
+    this.hud.shout?.(text, sub, color);
+    this.replay?.mark(text, mph);
   }
 
   /** A hit by the remote player, already mirrored into our frame. */
@@ -204,7 +241,26 @@ export class Game {
     const first = rally.bounces === 0 && rally.shots > 0;
     const r = this.ref.bounce(b.p.x, b.p.z, b.inNet);
     if (first) this.fx.mark(b.p.x, b.p.z, r ? 0xff4444 : 0xffffff);
+    if (first && !r && this.flair) this.callBounce(b);
     if (r && this.mode === 'cpu') this.endPoint(r);
+  }
+
+  /** Calls that depend on where the ball landed. */
+  callBounce(b) {
+    const f = this.flair, mine = f.by % 2 === 0, col = mine ? '#dfff2e' : '#ff8a8a';
+    this.flair = null;
+    if (this.atp) { this.atp = false; this.shout('AROUND THE POST!', `${f.mph} mph`, col, f.mph); return; }
+    const inKitchen = Math.abs(b.p.z) < COURT.NVZ - 0.05;
+    if (f.soft && inKitchen && f.shots >= 3) {
+      this.dinks = (this.dinks || 0) + 1;
+      if (f.shots === 3) this.shout('THIRD SHOT DROP!', 'Soft and in the kitchen', col, f.mph);
+      else if (this.dinks >= 4) this.shout(`DINK BATTLE x${this.dinks}`, 'Soft hands', '#9fe8ff', f.mph);
+      else this.shout('DINK', '', col, f.mph);
+      return;
+    }
+    this.dinks = 0;
+    const lineX = Math.abs(Math.abs(b.p.x) - COURT.HW) < 0.05, lineZ = Math.abs(Math.abs(b.p.z) - COURT.HL) < 0.05;
+    if (lineX || lineZ) this.shout('ON THE LINE!', 'Inches', '#fff', f.mph);
   }
 
   // ---------- points ----------
@@ -230,6 +286,18 @@ export class Game {
   }
 
   afterPoint() {
+    const res = this.lastResult;
+    if (this.replayOn && this.mode === 'cpu' && this.replay.worthy(res, this)) {
+      this.state = 'replay';
+      this.replay.start(res, this, () => { this.hud.replay?.(false); this.replay.clear(); this.advance(); });
+      this.hud.replay?.(true, this.replay, res);
+      return;
+    }
+    this.replay.clear();
+    this.advance();
+  }
+
+  advance() {
     const res = this.lastResult;
     if (res.matchWon !== null) {
       this.state = 'over';
@@ -264,6 +332,8 @@ export class Game {
     if (this.state === 'wait') return;
     const prev = { ...this.ball.p };
     const ev = stepBall(this.ball, dt);
+    if (this.state === 'live' && prev.z * this.ball.p.z < 0 && Math.abs(this.ball.p.x) > COURT.POST_X - 0.05 && this.ball.p.y < 1.4) this.atp = true;
+    if (this.replayOn && this.mode !== 'online' && (this.state === 'live' || this.state === 'point')) this.replay.record(dt, this);
     if (this.state === 'live') {
       const local = this.mode === 'online' ? [0] : [0, 1];
       for (const i of local) {

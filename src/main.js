@@ -6,6 +6,7 @@ import { Sound } from './audio.js';
 import { Game } from './game.js';
 import { Net } from './net.js';
 import { READY } from './athlete.js';
+import { replayCamera } from './replay.js';
 import { haptic, hapticWin, setHaptics, initNative, isNative } from './native.js';
 
 // Inside the Claude app the page can be taller than the part that's on screen
@@ -56,7 +57,7 @@ const setTouch = (on) => { touchMode = on; document.body.classList.toggle('touch
 setTouch(touchMode);
 
 // ---------- HUD ----------
-let bannerTimer = 0, qTimer = 0, toastTimer = 0;
+let bannerTimer = 0, qTimer = 0, toastTimer = 0, shoutTimer = 0;
 const hud = {
   update(g) {
     $('pH').textContent = g.ref.score[0]; $('pA').textContent = g.ref.score[1];
@@ -81,6 +82,19 @@ const hud = {
   banner(t, s, good) {
     $('bT').textContent = t; $('bS').textContent = s;
     $('banner').className = `banner on ${good ? 'good' : 'bad'}`; bannerTimer = 2;
+  },
+  shout(t, sub, color) {
+    const e = $('shout'); e.innerHTML = `${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}`; e.style.color = color || '#fff';
+    e.classList.add('on'); shoutTimer = 1.3;
+  },
+  replay(on, rp, res) {
+    document.body.classList.toggle('replaying', on);
+    $('replayBar').classList.toggle('on', on);
+    if (on) {
+      const c = rp.clip;
+      $('rpMph').innerHTML = c.mph ? `${c.mph} <small>mph</small>` : '';
+      $('rpTxt').textContent = c.label === res.title ? res.title : `${c.label} · ${res.title}`;
+    } else { view.replayCam = null; bodies.forEach((b) => { b.init = false; }); }
   },
   toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); toastTimer = 3.4; },
   over(won, g, extra = '') {
@@ -184,6 +198,10 @@ opts('fitRow', 'fit', FITS, setFit);
 fitLabel();
 $('fitCycle').onclick = () => setFit(FITS[(FITS.findIndex((f) => f[0] === choice.fit) + 1) % FITS.length][0]);
 $('assist').checked = choice.assist !== false;
+$('replays').checked = choice.replays !== false;
+$('replays').onchange = () => { choice.replays = $('replays').checked; save(); game.replayOn = choice.replays; };
+$('rpSkip').onclick = () => game.replay.skip();
+game.replayOn = choice.replays !== false;
 $('haptics').checked = choice.haptics !== false;
 $('music').checked = choice.music !== false;
 $('music').onchange = () => { choice.music = $('music').checked; save(); sound.setMusic(choice.music); };
@@ -487,8 +505,17 @@ function frame(now) {
   if (ctl.loft && !ctl.hold && !game.human.swing && !game.human.pending) ctl.loft = 0;
   if (game.mode === 'online' && net && ['serve', 'live', 'point'].includes(game.state)) net.sendPose(game.human, game.t);
 
-  bodies[0].update(dt, game.human);
-  bodies[1].update(dt, game.opp);
+  if (game.replay.active) {
+    const rp = game.replay, rt = rp.rate(Math.floor(rp.clip.t)), f = rp.step(dt);
+    if (f) {
+      Object.assign(game.ball.p, f.ball.p); Object.assign(game.ball.v, f.ball.v); game.ball.spin = f.ball.spin;
+      f.pl.forEach((a, i) => bodies[i].update(dt * rt, a));
+      view.replayCam = replayCamera(game.ball, view.portrait, rp.clip.hitter);
+    }
+  } else {
+    bodies[0].update(dt, game.human);
+    bodies[1].update(dt, game.opp);
+  }
 
   // aim line while it's your ball to hit: your serve, or a ball coming to you
   const me = game.human, R = game.ref.rally;
@@ -535,6 +562,7 @@ function frame(now) {
 
   if ((bannerTimer -= dt) <= 0) $('banner').classList.remove('on');
   if ((qTimer -= dt) <= 0) $('q').classList.remove('on');
+  if ((shoutTimer -= dt) <= 0) $('shout').classList.remove('on');
   if ((toastTimer -= dt) <= 0) $('toast').classList.remove('on');
   if (game.state !== 'serve' && $('callSc').textContent) hud.call('', '', '');
 

@@ -113,12 +113,12 @@ export class Renderer {
   frameCamera() {
     const asp = this.w / this.h, cam = this.camera;
     this.portrait = asp < 1;
-    cam.fov = this.portrait ? 46 : 40;
+    cam.fov = this.replayCam ? this.replayCam.fov : this.portrait ? 46 : 40;
     // positive offset moves the view window down, so everything on screen moves up
     const lift = this.portrait ? 0.2 : 0.15;
     // the character preview sits to the right of the menu (or above it in portrait)
     const sx = this.showcase && !this.portrait ? -this.w * 0.2 : 0;
-    const sy = this.showcase ? (this.portrait ? this.h * 0.22 : 0) : this.h * lift;
+    const sy = this.showcase ? (this.portrait ? this.h * 0.22 : 0) : this.replayCam ? 0 : this.h * lift;
     cam.setViewOffset(this.w, this.h, Math.round(sx), Math.round(sy), this.w, this.h);
     cam.updateProjectionMatrix();
   }
@@ -439,7 +439,7 @@ export class Renderer {
   update(dt, t, game) {
     const b = game.ball, bm = this.ballMesh;
     bm.position.set(b.p.x, b.p.y, b.p.z);
-    bm.visible = game.ballLive || game.state === 'point';
+    bm.visible = game.ballLive || game.state === 'point' || game.state === 'replay';
     // roll the ball with its flight and spin
     const sp = Math.hypot(b.v.x, b.v.y, b.v.z), R = BALL.R * BALL_VIS;
     bm.rotation.x -= (b.v.z / R) * dt * 0.25 + (b.spin || 0) * dt * 20;
@@ -494,7 +494,16 @@ export class Renderer {
   stepCamera(dt, game, b) {
     const k = 1 - Math.exp(-dt * 3);
     if (!!this.showcase !== !!this._sc) { this._sc = !!this.showcase; this.frameCamera(); }
-    if (this.attract && !this.showcase) {
+    if (!!this.replayCam !== !!this._rc) {
+      this._rc = !!this.replayCam; this.frameCamera();
+      if (this.replayCam) { this.camPos.set(this.replayCam.pos.x, this.replayCam.pos.y, this.replayCam.pos.z); this.camLook.set(this.replayCam.look.x, this.replayCam.look.y, this.replayCam.look.z); }
+    }
+    if (this.replayCam) {
+      const rc = this.replayCam;
+      this.camPos.lerp(new THREE.Vector3(rc.pos.x, rc.pos.y, rc.pos.z), 1 - Math.exp(-dt * 2.5));
+      this.camLook.lerp(new THREE.Vector3(rc.look.x, rc.look.y, rc.look.z), 1 - Math.exp(-dt * 6));
+      this.key.intensity = 0;
+    } else if (this.attract && !this.showcase) {
       // menu backdrop: a slow orbit around the court
       const a = this.attractT = (this.attractT || 0) + dt * 0.12;
       const R = this.portrait ? 24 : 17;
