@@ -43,7 +43,8 @@ export class Game {
     Object.assign(this.settings, settings);
     this.mode = 'cpu';
     this.net = null;
-    this.D = DIFFICULTY[this.settings.diff];
+    this.rival = settings.rival || null;
+    this.D = this.rival ? this.rival.d : DIFFICULTY[this.settings.diff];
     this.names = ['You', this.D.name];
     this.cpu = new CpuPlayer(this.opp, this.human, this.D);
     this.human.assist = TRACKING[this.settings.tracking] ?? 1;

@@ -7,6 +7,7 @@ import { Game } from './game.js';
 import { Net } from './net.js';
 import { READY } from './athlete.js';
 import { replayCamera } from './replay.js';
+import { RIVALS, career } from './career.js';
 import { haptic, hapticWin, setHaptics, initNative, isNative } from './native.js';
 
 // Inside the Claude app the page can be taller than the part that's on screen
@@ -98,6 +99,14 @@ const hud = {
   },
   toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); toastTimer = 3.4; },
   over(won, g, extra = '') {
+    if (g.mode === 'cpu' && mode.kind === 'career') {
+      const r = RIVALS[mode.i], prize = won ? career.win(mode.i) : null;
+      if (prize) extra += ` Unlocked: ${prize.avatar ? AVATARS[prize.avatar].name : SETTINGS[prize.court].name}!`;
+      else if (won && mode.i < career.beaten) extra += ' (Already beaten.)';
+      const last = mode.i + 1 >= RIVALS.length;
+      $('again').textContent = won ? (last ? 'Rematch' : `Next: ${RIVALS[mode.i + 1].name}`) : 'Try again';
+      $('menuBtn').textContent = 'Career ladder';
+    } else { $('again').textContent = 'Rematch'; $('menuBtn').textContent = 'Main menu'; }
     $('oT').textContent = won ? 'Match won' : 'Match lost';
     $('oS').textContent = `${won ? 'You beat' : 'You fell to'} ${g.names[1]}, ${g.ref.games[0]}–${g.ref.games[1]} in games. ${extra}`;
     const st = [
@@ -159,30 +168,33 @@ applyGfx(choice.gfx);
 view.onAdapt = (q) => { hud.toast(`Graphics set to ${q} for smoother play`); };
 
 // who you play as, and where
-if (!AVATARS[choice.avatar]) choice.avatar = 'pro';
-if (!SETTINGS[choice.court]) choice.court = 'stadium';
+if (!AVATARS[choice.avatar] || !career.unlocked().avatars.has(choice.avatar)) choice.avatar = 'pro';
+if (!SETTINGS[choice.court] || !career.unlocked().courts.has(choice.court)) choice.court = 'stadium';
 const dressYou = (id) => { choice.avatar = id; bodies[0].dress(id, TEAMS[0]); };
 const dressOpp = (id) => bodies[1].dress(id, TEAMS[1]);
 /** The CPU gets a random look that isn't yours. */
 const randomOpp = () => { const o = AVATAR_IDS.filter((i) => i !== choice.avatar); return o[(Math.random() * o.length) | 0]; };
 dressYou(choice.avatar); dressOpp('pro');
 view.setSetting(choice.court);
-const chipRow = (row, list, key, onPick) => {
+const lockedRefresh = [];
+const chipRow = (row, list, key, onPick, locked = () => false) => {
   const el = $(row);
   list.forEach(([val, label]) => {
     const b = document.createElement('button');
-    b.className = 'opt look'; b.textContent = label; b.id = `${row}-${val}`;
+    b.className = 'opt look'; b.id = `${row}-${val}`;
     b.setAttribute('aria-pressed', String(choice[key] === val));
     b.onclick = () => {
       choice[key] = val; save(); onPick(val);
       el.querySelectorAll('.opt').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
     };
+    const refresh = () => { const l = locked(val); b.disabled = l; b.textContent = l ? `🔒 ${label.replace(/^\S+\s/, '')}` : label; b.title = l ? 'Win the career tour to unlock' : ''; };
+    refresh(); lockedRefresh.push(refresh);
     el.appendChild(b);
   });
 };
 const ICON = { pro: '🏓', knight: '🛡️', alien: '👽', dwarf: '⛏️', boss: '💼', robot: '🤖' };
-chipRow('avRow', AVATAR_IDS.map((id) => [id, `${ICON[id]} ${AVATARS[id].name}`]), 'avatar', dressYou);
-chipRow('courtRow', Object.entries(SETTINGS).map(([id, st]) => [id, `${st.icon} ${st.name}`]), 'court', (v) => { view.setSetting(v); sound.setTheme(v); });
+chipRow('avRow', AVATAR_IDS.map((id) => [id, `${ICON[id]} ${AVATARS[id].name}`]), 'avatar', dressYou, (id) => !career.unlocked().avatars.has(id));
+chipRow('courtRow', Object.entries(SETTINGS).map(([id, st]) => [id, `${st.icon} ${st.name}`]), 'court', (v) => { view.setSetting(v); sound.setTheme(v); }, (id) => !career.unlocked().courts.has(id));
 sound.setTheme(choice.court);
 sound.setMusic(choice.music !== false);
 const lookBlurb = () => { $('avBlurb').textContent = AVATARS[choice.avatar].blurb; $('courtBlurb').textContent = SETTINGS[choice.court].blurb; };
@@ -212,6 +224,22 @@ const defaultServer = () => {
 };
 $('srvIn').value = choice.server || defaultServer();
 
+function drawCareer() {
+  const n = career.beaten, list = $('carList');
+  $('carSub').textContent = n >= RIVALS.length ? 'You are the champion. Replay any rival.' : `Beat ${RIVALS.length - n} more ${RIVALS.length - n === 1 ? 'rival' : 'rivals'} to take the tour. Each win unlocks something.`;
+  list.innerHTML = '';
+  RIVALS.forEach((r, i) => {
+    const b = document.createElement('button');
+    const done = i < n, open = i <= n;
+    b.className = `item${i === n ? ' cur' : ''}`;
+    b.disabled = !open;
+    const prize = r.reward.avatar ? `Unlocks character: ${AVATARS[r.reward.avatar].name}` : `Unlocks setting: ${SETTINGS[r.reward.court].name}`;
+    b.innerHTML = `<span class="n">${i + 1}</span><span><b>${esc(r.name)} · ${esc(r.style)}</b><small>${esc(r.blurb)} ${r.games > 1 ? '' : ''}</small><small>${done ? 'Beaten' : open ? prize : 'Locked'}${open && !done ? '' : ''}</small></span><span class="st">${done ? '✓' : open ? '▶' : '🔒'}</span>`;
+    b.onclick = () => beginCpu({ kind: 'career', i });
+    list.appendChild(b);
+  });
+  list.querySelector('.cur')?.scrollIntoView({ block: 'nearest' });
+}
 const panels = ['home', 'menu', 'settings', 'career', 'drills', 'over', 'pause', 'how', 'online', 'look'];
 const show = (id) => {
   panels.forEach((p) => { $(p).hidden = p !== id; });
@@ -221,29 +249,55 @@ const show = (id) => {
   document.body.classList.toggle('inmenu', view.attract);
   view.showcase = id === 'look' ? { x: game.human.pos.x, y: 1.0, z: game.human.pos.z, r: 3.3, angle: Math.PI } : null;
 };
-$('tLook').onclick = () => show('look');
+$('tLook').onclick = () => { lockedRefresh.forEach((f) => f()); show('look'); };
 $('lookDone').onclick = () => show('home');
 $('tQuick').onclick = () => show('menu');
+$('tCareer').onclick = () => { drawCareer(); show('career'); };
 $('tSettings').onclick = () => show('settings');
 $('tHow').onclick = () => { $('how').hidden = false; };
 document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => show(b.dataset.back); });
 
-function beginCpu() {
+let mode = { kind: 'quick' }; // what the next rematch should be: a quick match or a career rival
+function beginCpu(m = { kind: 'quick' }) {
   sound.init();
   choice.assist = $('assist').checked;
   choice.haptics = $('haptics').checked;
   setHaptics(choice.haptics);
   save();
   leaveOnline();
-  dressOpp(randomOpp());
-  show(null);
-  game.startCpu({ ...choice });
+  mode = m;
+  if (m.kind === 'career') {
+    const r = RIVALS[m.i];
+    dressOpp(r.avatar);
+    view.setSetting(r.court); sound.setTheme(r.court);
+    show(null);
+    game.startCpu({ ...choice, points: 11, games: r.games, rival: r, assist: false });
+  } else {
+    view.setSetting(choice.court); sound.setTheme(choice.court);
+    dressOpp(randomOpp());
+    show(null);
+    game.startCpu({ ...choice, rival: null });
+  }
 }
-const toMenu = () => { leaveOnline(); show('home'); game.state = 'menu'; };
-$('go').onclick = beginCpu;
-$('again').onclick = () => (game.mode === 'online' ? show('online') : beginCpu());
+const toMenu = () => {
+  leaveOnline();
+  // back to your own court and look after a career match
+  view.setSetting(choice.court); sound.setTheme(choice.court); dressOpp('pro');
+  const wasCareer = mode.kind === 'career';
+  game.state = 'menu';
+  show(wasCareer ? 'career' : 'home');
+  if (wasCareer) drawCareer();
+};
+$('go').onclick = () => beginCpu();
+$('again').onclick = () => {
+  if (game.mode === 'online') { show('online'); return; }
+  if (mode.kind === 'career') {
+    // after a win, move on to the next rival; after a loss, run it back
+    const next = game.ref.games[0] > game.ref.games[1] ? mode.i + 1 : mode.i;
+    beginCpu(next < RIVALS.length ? { kind: 'career', i: next } : mode);
+  } else beginCpu(mode);
+};
 $('menuBtn').onclick = toMenu;
-$('menuBtn').textContent = 'Main menu';
 $('quit').onclick = toMenu;
 $('howClose').onclick = () => { $('how').hidden = true; };
 const setPaused = (p) => {

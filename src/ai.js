@@ -122,6 +122,7 @@ export class CpuPlayer {
     const at = (x, depth) => ({ x, z: -s * clamp(depth, 0.5, COURT.HL - 0.3) });
     if (shots === 1) return { type: 'return', target: at(clamp(-oppX * 0.5 + gauss() * 0.8, -xEdge, xEdge), deep()) };
     if (y > 1.5 && myZ < 9) return { type: 'smash', target: at(pickX(away), oppNet ? COURT.HL - m - 0.5 : COURT.NVZ + 1 + rand(0, 1.5)) };
+    if ((D.lobP ?? 1) > 2 && shots > 2 && y < 1.4 && Math.random() < 0.05 * D.lobP) return { type: 'lob', target: at(pickX(away), COURT.HL - m - 0.3) };
     if (shots === 2) {
       if (Math.random() < D.dropSkill) return { type: 'soft', target: at(pickX(away) * 0.6, rand(0.8, COURT.NVZ - 0.25)) };
       return { type: 'drive', target: at(pickX(away), deep() - 0.6) };
@@ -131,13 +132,13 @@ export class CpuPlayer {
       if (attackable && Math.random() < 0.55 + D.aggro * 0.4) {
         return { type: 'drive', target: oppNet ? at(clamp(oppX + gauss() * 0.4, -xEdge, xEdge), oppZ + 0.2) : at(pickX(away), deep()) };
       }
-      if (oppNet && Math.random() < 0.05 + D.aggro * 0.04) return { type: 'lob', target: at(pickX(away), COURT.HL - m - 0.3) };
+      if (oppNet && Math.random() < (0.05 + D.aggro * 0.04) * (D.lobP ?? 1)) return { type: 'lob', target: at(pickX(away), COURT.HL - m - 0.3) };
       return { type: 'soft', target: at(Math.random() < 0.5 ? pickX(away) : clamp(-me.pos.x * 0.8, -xEdge, xEdge), rand(0.7, COURT.NVZ - 0.25)) };
     }
     if (myZ > 4.5) {
       if (oppNet) {
         if (Math.random() < D.dropSkill * 0.8) return { type: 'soft', target: at(pickX(away) * 0.7, rand(0.8, COURT.NVZ - 0.3)) };
-        if (Math.random() < 0.15) return { type: 'lob', target: at(pickX(away), COURT.HL - m - 0.3) };
+        if (Math.random() < 0.15 * (D.lobP ?? 1)) return { type: 'lob', target: at(pickX(away), COURT.HL - m - 0.3) };
         return { type: 'drive', target: at(clamp(oppX + gauss() * 0.6, -xEdge, xEdge), oppZ + 0.4) };
       }
       return { type: 'drive', target: at(pickX(away), deep()) };

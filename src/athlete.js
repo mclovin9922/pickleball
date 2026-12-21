@@ -11,7 +11,8 @@ const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
  * longer it was wound. `place` ({lat, y}) overrides where the ball is met
  * (tracking) and `rise` scales the low-to-high brush of the swing path.
  */
-const NET_MARGIN = 0.06; // how far over the net the grip aims to clear it
+const NET_MARGIN = 0.07; // how far over the net the grip aims to clear it
+const LOW_ARC = 0.16;   // extra clearance on soft swings, which have the least pace to spare // how far over the net the grip aims to clear it
 const ROLL = 1.1; // topspin added by a full swing
 const TOP_KNEE = 0.6, TOP_SLOPE = 0.47; // above this, each extra bit of pull adds only this share as much swing
 export const WIND_FULL = 0.55; // seconds of wind-up for a full-power swing
@@ -317,7 +318,8 @@ export class Athlete {
     // a serve has time to set up, so it's given more net margin as the swipe
     // lengthens, which carries it deeper into the box
     const sv = this.autoServe || this.previewServe;
-    const want = NET_MARGIN + this.input.open * 1.1 + (sv ? SERVE_ARC * (0.3 + 0.7 * Math.max(0.15, clamp(this.input.power, 0, 1))) : 0);
+    const pw = clamp(this.swing ? this.swing.power : this.input.power, 0, 1);
+    const want = NET_MARGIN + LOW_ARC * (1 - pw) ** 2 + this.input.open * 1.1 + (sv ? SERVE_ARC * (0.3 + 0.7 * Math.max(0.15, clamp(this.input.power, 0, 1))) : 0);
     const face = (yaw, phi) => {
       const hx = s * Math.sin(yaw), hz = -s * Math.cos(yaw);
       return { x: hx * Math.cos(phi), y: Math.sin(phi), z: hz * Math.cos(phi) };
