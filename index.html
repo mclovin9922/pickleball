@@ -307,12 +307,15 @@ body.replaying #touchUI{display:none}
 .msgs>*{position:static;left:auto;right:auto;top:auto;transform:none;margin:0}
 .msgs .flags{text-align:left}.msgs .flag{margin:2px 4px 2px 0}
 .msgs .call{text-align:left}.msgs .call .sc{font-size:34px}.msgs .call .who{font-size:15px}.msgs .call .hint{font-size:12px;padding:0}.msgs .call .alert{font-size:15px;margin-top:3px}
-.msgs .toast,.msgs .banner,.msgs .shout,.msgs .q{position:absolute;left:0;top:0;width:100%;box-sizing:border-box;background:rgba(8,14,26,.9);border-radius:8px;padding:6px 10px;text-align:left;z-index:3}
-.msgs .toast{font-size:12px}
+.msgs .banner,.msgs .shout,.msgs .q{position:absolute;left:0;top:0;width:100%;box-sizing:border-box;background:rgba(8,14,26,.9);border-radius:8px;padding:6px 10px;text-align:left;z-index:3}
+.msgs .toast{font-size:12px;position:static;width:100%;box-sizing:border-box;background:rgba(8,14,26,.9);border-radius:8px;padding:6px 10px}
+.msgs .toast:not(.on){display:none}
 .msgs .banner .t{font-size:24px}.msgs .banner .s{font-size:13px}
 .msgs .shout{font-size:26px;transform:none}.msgs .shout small{font-size:12px}
 .msgs .q{font-size:18px}
 .msgs .banner:not(.on),.msgs .shout:not(.on),.msgs .q:not(.on){visibility:hidden}
+.msgs:has(.shout.on) .toast,.msgs:has(.banner.on) .toast,.msgs:has(.q.on) .toast{visibility:hidden}
+.msgs .toast,.msgs .toast:not(.on){transition:none}
 .msgs .drillbar{position:static;transform:none;font-size:15px;padding:5px 10px;text-align:left}
 body.drilling .bug{display:block}
 @media (orientation:portrait){

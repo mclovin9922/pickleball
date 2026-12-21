@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from './pbr.js';
 import { clamp } from './constants.js';
 import { AVATARS } from './avatars.js';
 
@@ -83,6 +84,9 @@ export class Ragdoll {
     this.mats = {};
     for (const k of ['shirt', 'thigh', 'arm', 'calf', 'hand', 'skin', 'shoe', 'sole', 'sock', 'hair', 'cap']) this.mats[k] = mat(0xffffff);
     this.mats.band = mat(colors.paddle, { roughness: 0.8 });
+    // woven fabric on the clothes: a fine weave that catches the light
+    this.cloth = ['shirt', 'thigh', 'sock', 'cap'];
+    for (const k of this.cloth) surface(this.mats[k], 'denim_fabric', { color: false, normal: 0.45, repeat: [7, 5] });
     const shadow = (m) => { m.castShadow = true; scene.add(m); return m; };
     this.limbs = LIMBS.map(([a, b, ra, rb, m]) => {
       const sh = SHAPE[`${a}-${b}`];
@@ -98,7 +102,7 @@ export class Ragdoll {
       return { i: I[n], r, mesh };
     });
     // torso: a tapered body oriented to the shoulders. Its texture's middle is the back.
-    this.torsoMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+    this.torsoMat = surface(new THREE.MeshStandardMaterial({ roughness: 0.8 }), 'denim_fabric', { color: false, normal: 0.45, repeat: [9, 7] });
     this.torso = shadow(new THREE.Mesh(torsoGeo(), this.torsoMat));
     this.pelvisMesh = shadow(new THREE.Mesh(sph, this.mats.thigh)); this.pelvisMesh.scale.set(0.165, 0.12, 0.13);
     // head: skin, hair, visor cap and eyes; avatars add hats, beards and so on
@@ -198,6 +202,8 @@ export class Ragdoll {
     this.team = team; this.avatar = AVATARS[id] ? id : 'pro';
     for (const [k, [c, r, m]] of Object.entries(A.mats)) {
       const mt = this.mats[k]; mt.color.set(c); mt.roughness = r; mt.metalness = m;
+      // metal and plate armour isn't cloth: flatten the weave
+      if (this.cloth.includes(k)) mt.normalScale.setScalar(m > 0.3 ? 0 : 0.45);
     }
     const from = { shirt: team.shirt, thigh: team.shorts, skin: team.skin, arm: team.skin, calf: team.skin, hand: team.skin, sole: team.paddle, cap: team.shorts };
     for (const k of A.team || []) this.mats[k].color.set(from[k]);
@@ -218,7 +224,7 @@ export class Ragdoll {
     this.torsoMat.emissiveMap = A.glow ? paint(A.glow) : null;
     this.torsoMat.emissive.set(A.glow ? 0xffffff : 0x000000);
     this.torsoMat.emissiveIntensity = 1.6;
-    this.torsoMat.metalness = A.mats.shirt[2]; this.torsoMat.roughness = A.mats.shirt[1];
+    this.torsoMat.metalness = A.mats.shirt[2]; this.torsoMat.roughness = A.mats.shirt[1]; this.torsoMat.normalScale.setScalar(A.mats.shirt[2] > 0.3 ? 0 : 0.45);
     this.torsoMat.needsUpdate = true;
     for (const g of [this.headAcc, this.bodyAcc, ...this.shAcc]) {
       for (const c of [...g.children]) { g.remove(c); c.material?.dispose?.(); }

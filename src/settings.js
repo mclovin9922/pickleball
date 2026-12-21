@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { canvasTex, grain, rnd, COND, makeCrowd, stands } from './gfx.js';
 import { COURT } from './constants.js';
+import { surface } from './pbr.js';
 
 // A "setting" is the place the match is played: scenery, lights and sky.
 // build(R) returns { group, look, update?, crowd?, spots?, beams?, glows? }:
@@ -119,7 +120,7 @@ function stadium(R) {
   const seats = [];
   const concrete = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#2a3140'; x.fillRect(0, 0, w, h); grain(x, w, h, 26, 2); }, { repeat: [8, 1], grain: true });
   const mats = {
-    step: std({ map: concrete, roughness: 0.92 }), seat: std({ color: 0x1c3f6e, roughness: 0.6 }),
+    step: surface(std({ map: concrete, roughness: 0.92 }), 'concrete_layers_02', { repeat: [10, 0.6], tint: 0x59606e }), seat: std({ color: 0x1c3f6e, roughness: 0.6 }),
     rail: std({ color: 0x9aa3b2, metalness: 0.9, roughness: 0.25 }),
   };
   stands(g, seats, mats, { cx: -(fx + 0.8), cz: 0, along: 'z', rows: 9, len: 36, dir: -1 });
@@ -244,12 +245,12 @@ function coliseum(R) {
     x.strokeStyle = 'rgba(150,110,60,0.18)'; x.lineWidth = 3;
     for (let i = 0; i < 40; i++) { x.beginPath(); const y = Math.random() * h; x.moveTo(0, y); x.bezierCurveTo(w * 0.3, y + rnd(-14, 14), w * 0.7, y + rnd(-14, 14), w, y + rnd(-8, 8)); x.stroke(); }
   }, { repeat: [6, 9], grain: true });
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(1, 72), std({ map: sandTex, roughness: 1 }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(1, 72), surface(std({ map: sandTex, roughness: 1 }), 'sand_01', { repeat: [9, 14], tint: 0xf2dcb4 }));
   floor.rotation.x = -Math.PI / 2; floor.scale.set(rx0 + 0.1, rz0 + 0.1, 1); floor.position.y = -0.03; floor.receiveShadow = true; g.add(floor);
 
   const riserTex = stoneTex('#b79b73', 'rgba(70,45,25,0.5)', [(ellipsePerimeter(rx0, rz0)) / 2.4, 1]);
-  const riserMat = std({ map: riserTex, roughness: 0.95, side: THREE.BackSide });
-  const treadMat = std({ color: 0xa88b62, roughness: 0.95 });
+  const riserMat = surface(std({ map: riserTex, roughness: 0.95, side: THREE.BackSide }), 'medieval_blocks_03', { repeat: [ellipsePerimeter(rx0, rz0) / 2.2, 0.3], tint: 0xe8d2b0 });
+  const treadMat = surface(std({ color: 0xa88b62, roughness: 0.95 }), 'medieval_blocks_03', { repeat: [0.45, 0.45], tint: 0xd8c09a });
   const seats = [];
   for (let k = 0; k < tiers; k++) {
     const rxi = rx0 + k * step, rzi = rz0 + k * step;
@@ -283,7 +284,7 @@ function coliseum(R) {
     }
     x.fillStyle = 'rgba(40,25,12,0.5)'; x.fillRect(0, 232, w, 8); x.fillRect(0, 428, w, 12);
   }, { repeat: [ellipsePerimeter(rxw, rzw) / 6, 1], grain: true });
-  const outer = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, wallH, 96, 1, true), std({ map: arches, roughness: 0.95, side: THREE.BackSide }));
+  const outer = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, wallH, 96, 1, true), surface(std({ map: arches, roughness: 0.95, side: THREE.BackSide }), 'medieval_blocks_03', { color: false, repeat: [ellipsePerimeter(rxw, rzw) / 2.2, 5], ao: false }));
   outer.scale.set(rxw, 1, rzw); outer.position.y = topH + wallH / 2; g.add(outer);
   // banners and torches
   const banner = canvasTex(128, 320, (x, w, h) => {
@@ -315,7 +316,7 @@ function coliseum(R) {
       sky: { top: 0x1a1240, mid: 0x7a3a62, hor: 0xffa458 }, stars: 0.12, fog: [0x7a4a48, 0.005],
       hemi: [0xffd2a8, 0x3b2a22, 0.8], sun: { color: 0xffc58a, intensity: 2.5, pos: [-10, 10, -8] },
       fill: { color: 0xffe0c0, intensity: 0.55, pos: [6, 8, 14] }, exposure: 1.05, hideOut: true, hideSurround: false,
-      ground: 0x8a6d44, surround: { color: '#c2a57a', grain: 30, tiles: true }, env: 0.35,
+      ground: 0x8a6d44, surround: { color: '#c2a57a', grain: 30, tiles: true }, env: 0.55, hdri: 'venice_sunset',
       pool: 0.45, grade: { sat: 1.06, warm: 0.7, con: 0.16 },
     },
     update(dt, t) { flicker(flames, t); },
@@ -338,19 +339,19 @@ function pyramid(R) {
   }, { repeat: rep, grain: true, aniso: 8 });
   const stone = block(512, 64, [1, 1]);
   // the summit slab and the pyramid it sits on
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, 0.6, hz * 2), std({ color: 0xc9a36a, map: block(256, 128, [6, 10]), roughness: 0.95 }));
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, 0.6, hz * 2), surface(std({ color: 0xc9a36a, map: block(256, 128, [6, 10]), roughness: 0.95 }), 'sandstone_blocks_05', { repeat: [6, 10], tint: 0xf0d8b0 }));
   slab.position.y = -0.31; slab.receiveShadow = true; g.add(slab);
   const bodyTex = block(512, 64, [4, 90]);
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(hz * Math.SQRT2, (hz + 80) * Math.SQRT2, 100, 4, 1, true), std({ map: bodyTex, roughness: 1 }));
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(hz * Math.SQRT2, (hz + 80) * Math.SQRT2, 100, 4, 1, true), surface(std({ map: bodyTex, roughness: 1 }), 'sandstone_blocks_05', { repeat: [16, 45], tint: 0xe8cc9c }));
   body.rotation.y = Math.PI / 4; body.scale.x = hx / hz; body.position.y = -50.6; g.add(body);
   // low parapet around the edge
-  const par = std({ map: block(256, 64, [6, 1]), roughness: 0.95 });
+  const par = surface(std({ map: block(256, 64, [6, 1]), roughness: 0.95 }), 'sandstone_blocks_05', { repeat: [7, 0.4], tint: 0xf0d8b0 });
   const wallBox = (w, d, x, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.8, d), par); m.position.set(x, 0.4, z); m.castShadow = true; m.receiveShadow = true; g.add(m); };
   wallBox(hx * 2, 0.5, 0, -hz + 0.25); wallBox(hx * 2, 0.5, 0, hz - 0.25);
   wallBox(0.5, hz * 2, -hx + 0.25, 0); wallBox(0.5, hz * 2, hx - 0.25, 0);
   // gateway behind the far baseline, framing the horizon
   const gold = std({ color: 0xd9a93a, metalness: 0.8, roughness: 0.35 });
-  const pm = std({ map: block(128, 256, [1, 3]), roughness: 0.95 });
+  const pm = surface(std({ map: block(128, 256, [1, 3]), roughness: 0.95 }), 'sandstone_blocks_05', { repeat: [0.6, 3.6], tint: 0xf0d8b0 });
   for (const sx of [-1, 1]) {
     const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, 7.5, 1.2), pm); p.position.set(sx * 4.4, 3.75, -hz + 1.2); p.castShadow = true; g.add(p);
     const cap = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.4, 1.5), gold); cap.position.set(sx * 4.4, 7.7, -hz + 1.2); g.add(cap);
@@ -370,9 +371,9 @@ function pyramid(R) {
   }
   // desert far below, distant pyramids and a low sun
   const sand = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#c99a5a'; x.fillRect(0, 0, w, h); grain(x, w, h, 40, 4); }, { repeat: [200, 200], grain: true });
-  const desert = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), std({ map: sand, roughness: 1 }));
+  const desert = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), surface(std({ map: sand, roughness: 1 }), 'coast_sand_01', { repeat: [400, 400], tint: 0xe0b078, normal: 0 }));
   desert.rotation.x = -Math.PI / 2; desert.position.y = -100; g.add(desert);
-  const farMat = std({ color: 0xc9a06a, roughness: 1 });
+  const farMat = surface(std({ color: 0xc9a06a, roughness: 1 }), 'sandstone_blocks_05', { repeat: [40, 30], tint: 0xd8b888, normal: 0 });
   for (const [x, z, s] of [[-420, -520, 1], [260, -700, 1.3], [-120, -950, 1.6], [620, -300, 0.8]]) {
     const p = new THREE.Mesh(new THREE.ConeGeometry(220 * s, 190 * s, 4), farMat);
     p.rotation.y = Math.PI / 4; p.position.set(x, -100 + 95 * s, z); g.add(p);
@@ -388,7 +389,7 @@ function pyramid(R) {
       sky: { top: 0x1c1a4a, mid: 0xa8466e, hor: 0xffc070 }, stars: 0.25, fog: [0xe0a070, 0.0026],
       hemi: [0xffd9b0, 0x6a4a30, 0.9], sun: { color: 0xffcf9a, intensity: 3.0, pos: [-22, 9, -4] },
       fill: { color: 0x9fb4ff, intensity: 0.55, pos: [6, 6, 16] }, exposure: 1.05, hideOut: true,
-      ground: 0xc99a5a, surround: { color: '#cfae78', grain: 30, tiles: true }, env: 0.4,
+      ground: 0xc99a5a, surround: { color: '#cfae78', grain: 30, tiles: true }, env: 0.6, hdri: 'rogland_sunset',
       pool: 0.3, grade: { sat: 1.1, warm: 0.85, con: 0.14 },
     },
     update(dt, t) { flicker(flames, t); },
@@ -419,7 +420,7 @@ function ring(R) {
   R.texts.push(skirt);
   const sideMat = std({ map: skirt, roughness: 0.8 });
   const plat = new THREE.Mesh(new THREE.BoxGeometry(RX * 2 + 0.4, 1.2, RZ * 2 + 0.4),
-    [sideMat, sideMat, std({ map: top, roughness: 0.85 }), std({ color: 0x050608 }), sideMat, sideMat]);
+    [sideMat, sideMat, surface(std({ map: top, roughness: 0.85 }), 'denim_fabric', { color: false, repeat: [14, 22], normal: 0.7 }), std({ color: 0x050608 }), sideMat, sideMat]);
   plat.position.y = -0.61; plat.receiveShadow = true; g.add(plat);
   // ropes, corner posts and pads
   const ropeCols = [0xd8232a, 0xf4f4f4, 0x2358d8];
@@ -443,12 +444,12 @@ function ring(R) {
     base.position.set(sx * RX, 0.95, sz * RZ); g.add(base);
   });
   // dark arena floor, ringside chairs and tiered seating
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), std({ color: 0x0a0b10, roughness: 0.9 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), surface(std({ color: 0x0a0b10, roughness: 0.9 }), 'concrete_layers_02', { repeat: [60, 60], tint: 0x1c1e26 }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -1.22; floor.receiveShadow = true; g.add(floor);
   const rise = new THREE.Group(); rise.position.y = -1.22; g.add(rise);
   const seats = [];
   const mats = {
-    step: std({ color: 0x1a1d27, roughness: 0.9 }), seat: std({ color: 0x7a1620, roughness: 0.6 }),
+    step: surface(std({ color: 0x1a1d27, roughness: 0.9 }), 'concrete_layers_02', { repeat: [10, 0.6], tint: 0x2a2d38 }), seat: std({ color: 0x7a1620, roughness: 0.6 }),
     rail: std({ color: 0x9aa3b2, metalness: 0.9, roughness: 0.25 }),
   };
   stands(rise, seats, mats, { cx: 0, cz: -(RZ + 4.5), along: 'x', rows: 8, len: 34, dir: -1, rowH: 0.6, rowD: 0.9 });
@@ -493,7 +494,7 @@ function ring(R) {
       sky: { top: 0x020308, mid: 0x04060c, hor: 0x0a0c14 }, stars: 0, fog: [0x06070c, 0.016],
       hemi: [0x6677aa, 0x0a0a10, 0.34], sun: { color: 0xfff1e0, intensity: 1.35, pos: [0, 22, 3] },
       fill: { color: 0x5f7fff, intensity: 0.35, pos: [-8, 8, 10] }, exposure: 1.1, hideOut: true, hideSurround: true,
-      ground: 0x0a0b10, surround: { color: '#16213a', grain: 20 }, env: 0.3,
+      ground: 0x0a0b10, surround: { color: '#16213a', grain: 20 }, env: 0.5, hdri: 'circus_arena',
       pool: 0.9, grade: { sat: 1.0, warm: 0.1, con: 0.26 },
     },
     update(dt, t, game) { board.update(game); },
