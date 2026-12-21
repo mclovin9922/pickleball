@@ -14,7 +14,7 @@ npm run server     # the online match server, on ws://localhost:8787
 
 **Touch, pull, push, lift.** Every shot is one gesture on the pad under your right thumb (or a press and drag with the left mouse button):
 - **Where you touch down picks the stroke.** Left or right half: backhand or forehand. Top half: meet the ball out in front with a flat punch, or a smash overhead. Bottom half: let it come to you and brush up for topspin.
-- **Pull down for power.** The further you pull, the harder the swing. Short is a dink or drop, medium a drive, a full pull a rip that's easy to put long.
+- **Pull down for power.** The further you pull, the harder the swing. Short is a dink or drop, medium a drive, a full pull the fastest shot, with the least margin for error.
 - **Or slide forward for a soft, high shot.** Sliding forward from where you touched (no pull first) is a light power slider with the paddle face held open: dinks, drops and lobs. Up to about half power.
 - **Cancel.** Slide back down past the lock point to set the power again, or let go in the red strip at the bottom of the screen to cancel the swing.
 - **Look.** Menu, Customize: six characters (Pro, Knight, Alien, Dwarf, The Boss, Robo-7) and four settings (Night Stadium, Coliseum, Pyramid Summit, Boxing Ring). Visual only: every character plays identically. Graphics can be Auto (steps down if frames run long), High, Medium or Low.

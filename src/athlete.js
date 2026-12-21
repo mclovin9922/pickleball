@@ -11,6 +11,7 @@ const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
  * longer it was wound. `place` ({lat, y}) overrides where the ball is met
  * (tracking) and `rise` scales the low-to-high brush of the swing path.
  */
+const TOP_KNEE = 0.6, TOP_SLOPE = 0.28; // above this, each extra bit of pull adds only 28% as much swing
 export const WIND_FULL = 0.55; // seconds of wind-up for a full-power swing
 export const SWING_T = 0.26;   // how long the forward swing drives
 export function paddleOffset(px, py, wind = 0, swing = null, place = null, rise = 1) {
@@ -358,7 +359,8 @@ export class Athlete {
    */
   swingPower() {
     const p = clamp(this.input.power ?? this.wind / WIND_FULL, 0, 1);
-    return this.track?.serve ? servePow(p) : Math.max(0.08, p);
+    // the top end is tamed: a full pull is still the fastest shot, but not so fast it can't be kept in
+    return this.track?.serve ? servePow(p) : Math.max(0.08, p < TOP_KNEE ? p : TOP_KNEE + (p - TOP_KNEE) * TOP_SLOPE);
   }
 
   /** Seconds this contact is late (+) or early (-) against the swing's peak; 0 for a block. */
