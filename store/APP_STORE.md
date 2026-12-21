@@ -47,7 +47,7 @@ The game is a web app wrapped as a native iOS app with [Capacitor](https://capac
 - **Account deletion (5.1.1(v)):** Settings › Account › Delete my account deletes the player's name, stats, ratings, cloud save and reports from the database, immediately.
 - **User-generated content (1.2):** player names are the only user content. Offensive names are blocked both in the app and by the database. Players can report names or cheating and block players from the leaderboard and after online matches; blocked players are never matched again. Three reports hide a player from leaderboards until you review them (see "Moderation" below). The support page has contact details.
 - **Purchases (3.1.1):** cosmetic items use Apple's in-app purchase, with a Restore purchases button.
-- **Works for the reviewer:** keep the match server on Render's **Starter** plan so it's always on. On the free plan it sleeps and the reviewer may see it fail.
+- **Works for the reviewer:** online play needs a second player. The review notes above explain the 30-second CPU fallback.
 
 ## Moderation
 
@@ -69,4 +69,4 @@ Edit `design/icon.html` or `design/splash.html`, then run `npm run icons`.
 The `android/` project is ready too. Run `npm run android` to open it in Android Studio. Build a signed App Bundle with **Build › Generate Signed Bundle** and upload it in the Play Console.
 
 ## Online play in the app
-Before you submit, deploy the match server (see `docs/MULTIPLAYER.md`, Render takes about 10 minutes) and put its `wss://` address in `MATCH_SERVER` in `src/net.js`. iOS blocks plain `ws://`. Also turn on **Allow anonymous sign-ins** in Supabase (Authentication › Sign In / Providers): player names and ranked play need it. Without a server, the Online screen says the server isn't hosted yet, which is acceptable to review but looks unfinished.
+Online play runs over Supabase Realtime, so there's no server to host. Before you submit, turn on **Allow anonymous sign-ins** in Supabase (Authentication › Sign In / Providers): player names and ranked play need it. Without it, players can still play unranked online matches.

@@ -6,9 +6,9 @@
 // numbers) and pb_saves (private save, one per player). Row-level security lets
 // each player write only their own rows; online ratings are server-only.
 
-const SUPA = 'https://yadkdkhfbwabkqapoapk.supabase.co';
+export const SUPA = 'https://yadkdkhfbwabkqapoapk.supabase.co';
 // a publishable key: safe to ship in the page (access is decided by row-level security)
-const KEY = 'sb_publishable_kOdCcsJWitvDiU4CFO6HYA_iK4EoMqq';
+export const KEY = 'sb_publishable_kOdCcsJWitvDiU4CFO6HYA_iK4EoMqq';
 const SESSION = 'pb-cloud';
 const STATS = 'pb-stats';
 
@@ -107,6 +107,16 @@ export const cloud = {
       session.named = true; write(SESSION, session);
       await this.sync();
       return { ok: true, me };
+    } catch (e) { return { ok: false, error: nice(e) }; }
+  },
+
+  /** Ranked online: report a finished match. { ok, applied, disputed, rating, delta } */
+  async reportResult(matchId, oppId, won) {
+    try {
+      await ensure();
+      const r = await call('/rest/v1/rpc/pb_report_result', { method: 'POST', body: { p_match: matchId, p_opp: oppId, p_won: won } });
+      if (r?.applied && r.rating != null && me) { me.rating = r.rating; }
+      return { ok: true, ...r };
     } catch (e) { return { ok: false, error: nice(e) }; }
   },
 

@@ -6,7 +6,7 @@ import { SETTINGS } from './settings.js';
 import { AVATARS, AVATAR_IDS } from './avatars.js';
 import { Sound } from './audio.js';
 import { Game } from './game.js';
-import { Net, MATCH_SERVER, tier } from './net.js';
+import { Net, tier } from './net.js';
 import { READY } from './athlete.js';
 import { replayCamera } from './replay.js';
 import { RIVALS, career } from './career.js';
@@ -270,15 +270,7 @@ $('haptics').checked = choice.haptics !== false;
 $('music').checked = choice.music !== false;
 $('music').onchange = () => { choice.music = $('music').checked; save(); sound.setMusic(choice.music); };
 $('nameIn').value = choice.name || '';
-const defaultServer = () => {
-  if (location.protocol.startsWith('http') && /localhost|127\.0\.0\.1|^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)) return `ws://${location.hostname}:8787`;
-  return '';
-};
-// the built-in server, unless a ?server= link or (with no built-in one) the custom field says otherwise
-const linkServer = new URLSearchParams(location.search).get('server');
-const serverUrl = () => linkServer || MATCH_SERVER || $('srvIn').value.trim();
-$('srvIn').value = choice.server || defaultServer();
-if (MATCH_SERVER || linkServer) $('srvRow').hidden = true;
+$('srvRow').hidden = true; // online play runs over Supabase Realtime: no server address to enter
 
 function drawCareer() {
   const n = career.beaten, list = $('carList');
@@ -519,12 +511,10 @@ function leaveOnline() { if (net) { const n = net; net = null; n.close(); } }
 async function ensureNet() {
   // your Tour name and account: ranked results are tied to it, so no one can play as you
   const name = (cloud.me?.name || $('nameIn').value.trim()).slice(0, 16);
-  const url = serverUrl();
   if (!name) { status('Pick a player name first.'); $('nameIn').focus(); return null; }
   const bad = nameProblem(name);
   if (bad) { status(bad); $('nameIn').focus(); return null; }
-  if (!/^wss?:\/\//.test(url)) { status(MATCH_SERVER ? 'Online play is down right now.' : 'Online play is not open yet: the match server is not hosted.'); return null; }
-  choice.name = name; if (!MATCH_SERVER) choice.server = url; save();
+  choice.name = name; save();
   if (net) return net;
   status('Connecting…');
   const n = new Net({
@@ -554,18 +544,33 @@ async function ensureNet() {
     end: (e) => {
       game.state = 'over';
       const why = e.reason === 'forfeit' ? (e.won ? 'Your opponent left.' : 'You left the match.') : '';
-      const T = tier(e.rating), was = tier(e.rating - e.delta);
-      const up = T.name !== was.name ? ` ${e.delta > 0 ? 'Promoted' : 'Down'} to ${T.icon} ${T.name}!` : '';
-      hud.over(e.won, game, e.ranked ? `${why} Rating ${e.rating} (${e.delta >= 0 ? '+' : ''}${e.delta}).${up}` : `${why} Friendly match: no rating change.`);
+      if (!e.ranked) { hud.over(e.won, game, `${why} Unranked: no rating change.${cloud.me ? '' : ' Save a player name on the Leaderboard to play ranked.'}`); return; }
+      const WAIT = 'Ranked result: waiting for both players to confirm…';
+      hud.over(e.won, game, `${why} ${WAIT}`);
+      e.result?.then((r) => {
+        const msg = !r.ok ? `Ranked result not saved: ${r.error}`
+          : r.disputed ? 'The two players reported different winners, so this match doesn\'t count.'
+          : !r.applied ? 'Your opponent hasn\'t confirmed the result yet; your rating updates when they do.'
+          : (() => { const T = tier(r.rating), was = tier(r.rating - r.delta);
+            const up = T.name !== was.name ? ` ${r.delta > 0 ? 'Promoted' : 'Down'} to ${T.icon} ${T.name}!` : '';
+            return `Rating ${r.rating} (${r.delta >= 0 ? '+' : ''}${r.delta}).${up}`; })();
+        $('oS').textContent = $('oS').textContent.replace(WAIT, msg);
+      });
     },
     closed: () => {
       if (net !== n) return;
       net = null; searching(false);
       if (game.mode === 'online' && game.state !== 'over') { game.state = 'menu'; show('online'); }
-      status('Disconnected from the match server.');
+      status('Disconnected from online play.');
     },
   });
-  try { await n.connect(url, name, await cloud.token()); } catch (e) { status(e.message); return null; }
+  // ranked needs a player name saved to your account; otherwise you play unranked as a guest
+  const m = cloud.me;
+  const who = m && m.name === name
+    ? { id: m.id, name, rating: m.rating ?? 1200, wins: m.ranked_wins ?? 0, losses: m.ranked_losses ?? 0, ranked: true }
+    : { id: null, name, rating: 1200, wins: 0, losses: 0, ranked: false };
+  if (m && m.season !== new Date().toISOString().slice(0, 7)) { who.rating = Math.round(1200 + (who.rating - 1200) / 2); who.wins = 0; who.losses = 0; }
+  try { await n.connect(who); } catch (e) { status(e.message); return null; }
   net = n;
   return n;
 }

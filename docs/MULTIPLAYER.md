@@ -1,20 +1,18 @@
 # Online play: how it works and how to run it
 
-## Run it locally
-```bash
-npm start          # game on http://localhost:8080
-npm run server     # match server on ws://localhost:8787
-```
-Open the game in two windows, choose **Play online**, and pick names. In one window choose **Create room**, then enter the code in the other. When the page is served from localhost, the server address fills itself in.
+## How it runs now: Supabase Realtime, no server
 
-## Deploy the match server (Render)
-1. In Supabase (project Plumb CA): **Project Settings → API Keys**, copy the **service_role** secret key. It lets the server write ratings; never put it in the game or the repo.
-2. On render.com: **New → Blueprint**, pick this GitHub repo. Render reads `render.yaml` and creates `pickleball-showdown-server`.
-3. When it asks for `SUPABASE_SERVICE_ROLE_KEY`, paste the key. Choose the **Starter** plan to keep it always on (the free plan sleeps after 15 idle minutes, so the first player waits about a minute).
-4. When it's live, Render shows an address like `https://pickleball-showdown-server.onrender.com`. Opening it shows `{"ok":true,...,"accounts":true}`.
-5. Put the `wss://` form of that address in `MATCH_SERVER` in `src/net.js` and deploy the game. The server field disappears.
+Online play goes through **Supabase Realtime** (project Plumb CA), so there is nothing to host.
 
-Any other container host with WebSockets (Fly.io, Railway, a VPS) works the same way with `server/Dockerfile`. Players also need **Allow anonymous sign-ins** turned on in Supabase (Authentication → Sign In / Providers), because ranked play uses their guest account.
+- **Matchmaking:** players searching join the `pb-lobby` channel and publish their rating with presence. Each client looks for the closest rating inside a window that widens 25 points a second from ±100; the player with the smaller id sends an invite, the other accepts if it's free. Blocked players are never paired. After 30 seconds the game offers a CPU match.
+- **The match:** the pair moves to its own channel. The inviting player's phone runs the referee (`src/match.js`, the same rules as the old server); the other player's moves and hits travel over the channel. Private rooms work the same way on a `pb-room-CODE` channel.
+- **Ranked results:** both players report the winner to `pb_report_result` in the database. Ratings (Elo, monthly seasons) change only when both reports agree; conflicting reports count for nothing, and a pair counts at most 5 times a day. Quitting mid-match reports a loss. Ranked needs both players to have a saved player name; anyone else plays unranked.
+- **Trade-off:** the host's phone referees, so a player with a modified game could fake points as host. If cheating becomes a problem, move refereeing back to the match server below.
+
+To test locally, run `npm start` and open the game in two browser windows; both need internet access to reach Supabase.
+
+## Optional: a dedicated match server
+`server/match-server.js` is a server-refereed version (cheat-proof scoring). To use it again you'd deploy it (Render: `render.yaml`, with the Supabase **service_role** key pasted into Render, never into the game) and point the game's `Net` back at it. It isn't used today.
 
 ## Netcode design
 Pickleball is a 1v1 game where the ball only changes course when a paddle touches it, so the netcode is built around **hit events**, not streaming the ball.
