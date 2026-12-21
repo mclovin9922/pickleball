@@ -282,6 +282,23 @@ body.replaying #touchUI{display:none}
 .tile.main::before{content:'';position:absolute;top:0;bottom:0;left:0;width:35%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent);animation:sweep 3.5s 1s ease-in-out infinite}
 @media (max-height:500px){.card{padding:12px 16px;border-radius:14px}.home .logo{gap:10px}}
 @media (prefers-reduced-motion:reduce){.tile,.card,.home .logo,.banner.on .t,.shout.on{animation:none}.tile.main::before{display:none}}
+
+/* profile chip and leaderboard */
+.me{appearance:none;display:inline-flex;flex-direction:column;align-items:flex-start;gap:0;border:1px solid var(--edge);background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:999px;padding:5px 16px 6px;margin:8px 0 2px;cursor:pointer;text-align:left;color:inherit}
+.me span{font:800 18px/1.1 var(--cond);letter-spacing:.03em;text-transform:uppercase}
+.me small{font-size:11.5px;color:#aebbd0}
+.me:hover{border-color:rgba(255,122,26,.7)}
+.namebar{display:flex;gap:8px;align-items:center}.namebar .field{margin:0;flex:1}.namebar .go{margin:0;padding:8px 20px;min-height:44px;font-size:20px}
+.rk{display:grid;gap:4px;margin-top:4px}
+.rk .r{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;background:var(--hi);border:1px solid transparent}
+.rk .r.you{border-color:var(--ball);background:rgba(223,255,46,.08)}
+.rk .r i{font:800 20px var(--cond);font-style:italic;color:#9fb0c8;text-align:center}
+.rk .r:nth-child(1) i{color:#ffd23f}.rk .r:nth-child(2) i{color:#d6dde8}.rk .r:nth-child(3) i{color:#e0a15a}
+.rk .r b{font:800 18px/1.1 var(--cond);letter-spacing:.02em}
+.rk .r small{display:block;font-size:11.5px;color:#9fb0c8}
+.rk .r em{font:800 20px var(--cond);font-style:normal;color:var(--ball);white-space:nowrap}
+.rk .empty{color:#9fb0c8;font-size:14px;padding:10px 2px}
+@media (max-height:500px){.me{margin:4px 0 6px;padding:3px 12px 4px}.me small{display:none}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
@@ -318,12 +335,14 @@ body.replaying #touchUI{display:none}
 <div class="panel" id="home">
   <div class="home">
     <h1 class="logo"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="lg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#f6ff9a"/><stop offset=".55" stop-color="#dfff2e"/><stop offset="1" stop-color="#93b300"/></radialGradient></defs><circle cx="32" cy="32" r="29" fill="url(#lg)"/><g fill="#6f8a00" opacity=".55"><circle cx="22" cy="20" r="3.4"/><circle cx="36" cy="16" r="3.4"/><circle cx="46" cy="27" r="3.4"/><circle cx="28" cy="33" r="3.4"/><circle cx="18" cy="42" r="3.4"/><circle cx="41" cy="41" r="3.4"/><circle cx="31" cy="50" r="3.4"/></g></svg><span><span class="lk"><span class="wm">Showdown</span><b>Pickleball</b></span></span></h1>
+    <button class="me" id="meChip"><span id="meName">Guest</span><small id="meSub">Set your name to join the leaderboard</small></button>
     <p class="sub">Skill-based swings, real ball flight, real rules. Pick how you want to play.</p>
     <div class="tiles">
       <button class="tile main" id="tQuick"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Quick match</b><span>Play a game against the CPU, singles or doubles.</span></button>
       <button class="tile" id="tCareer"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Career</b><span>Climb the ladder of rivals. Win to unlock courts and characters.</span></button>
       <button class="tile" id="tDrills"><b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>Drills</b><span>Learn the swing: dinks, targets and smashes, up to 3 stars.</span></button>
       <button class="tile" id="tOnline"><b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Online</b><span>Ranked singles against real players.</span></button>
+      <button class="tile" id="tRanks"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Leaderboard</b><span>Top players worldwide. Pick your name and climb.</span></button>
       <button class="tile" id="tLook"><b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Customize</b><span>Pick your character and where you play.</span></button>
       <button class="tile" id="tSettings"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</b><span>Graphics, sound, controls.</span></button>
       <button class="tile" id="tHow"><b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg>How to play</b><span>Controls and rules.</span></button>
@@ -415,6 +434,17 @@ body.replaying #touchUI{display:none}
       <div>Press point: backhand / forehand, high / low</div><div><kbd>Hold left</kbd> drag down = power, then forward = aim · release swing</div><div><kbd>Right button</kbd> open face</div><div><kbd>Esc</kbd> pause · <kbd>M</kbd> mute</div>
     </div>
     <button class="go" id="howClose">Got it</button>
+  </div>
+</div>
+
+<div class="panel" id="ranks" hidden>
+  <div class="card">
+    <button class="back" data-back="home">‹ Back</button>
+    <h1>Leader<b>board</b></h1>
+    <div class="namebar"><input id="pName" class="field" maxlength="16" autocomplete="nickname" placeholder="Your player name"><button class="go" id="pSave">Save</button></div>
+    <p class="lbl" id="pStatus">Your progress saves to the cloud once you pick a name. Names are public.</p>
+    <div class="row" id="rkTabs"><button class="opt" id="rk-tour" aria-pressed="true">Tour</button><button class="opt" id="rk-ranked" aria-pressed="false">Ranked online</button></div>
+    <div class="rk sets" id="rkList"></div>
   </div>
 </div>
 

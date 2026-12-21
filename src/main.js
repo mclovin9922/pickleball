@@ -9,6 +9,7 @@ import { READY } from './athlete.js';
 import { replayCamera } from './replay.js';
 import { RIVALS, career } from './career.js';
 import { DRILLS, drillStars } from './drills.js';
+import { cloud } from './cloud.js';
 import { haptic, hapticWin, setHaptics, initNative, isNative } from './native.js';
 
 // Inside the Claude app the page can be taller than the part that's on screen
@@ -96,6 +97,7 @@ const hud = {
     $('spd').textContent = '0';
   },
   drillOver(d) {
+    cloud.sync();
     const st = d.stars;
     $('oT').textContent = st === 3 ? 'Perfect!' : st ? 'Nice work' : 'Keep practising';
     $('oS').textContent = `${d.def.name}: ${d.score} of 10. ${st < 3 ? `Next star at ${d.def.stars[st]}.` : 'Three stars.'}`;
@@ -134,6 +136,7 @@ const hud = {
     $('oStats').innerHTML = st.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
     $('over').hidden = false;
     if (won) hapticWin();
+    if (g.mode === 'cpu') cloud.recordCpu(won);
   },
 };
 
@@ -292,7 +295,7 @@ function beginDrill(d) {
   game.startDrill(d, { ...choice });
   hud.toast(`${d.goal}. ${d.tip}`);
 }
-const panels = ['home', 'menu', 'settings', 'career', 'drills', 'over', 'pause', 'how', 'online', 'look'];
+const panels = ['home', 'menu', 'settings', 'career', 'drills', 'over', 'pause', 'how', 'online', 'look', 'ranks'];
 const show = (id) => {
   panels.forEach((p) => { $(p).hidden = p !== id; });
   document.body.classList.toggle('looking', id === 'look');
@@ -308,6 +311,49 @@ $('tDrills').onclick = () => { drawDrills(); show('drills'); };
 $('tCareer').onclick = () => { drawCareer(); show('career'); };
 $('tSettings').onclick = () => show('settings');
 $('tHow').onclick = () => { $('how').hidden = false; };
+
+// ---------- profile and leaderboard (Supabase) ----------
+let rkKind = 'tour';
+const drawMe = () => {
+  const m = cloud.me;
+  $('meName').textContent = m ? m.name : 'Guest';
+  $('meSub').textContent = m ? `Tour ${m.career_beaten}/8 · ${m.drill_stars}★ · ${m.cpu_wins} wins` : 'Set your name to join the leaderboard';
+  if (m && !$('pName').matches(':focus')) $('pName').value = m.name;
+  if (m && !$('nameIn').value) $('nameIn').value = m.name;
+};
+cloud.onChange = drawMe;
+const drawRanks = async () => {
+  ['tour', 'ranked'].forEach((k) => $(`rk-${k}`).setAttribute('aria-pressed', String(k === rkKind)));
+  const list = $('rkList');
+  list.innerHTML = '<div class="empty">Loading…</div>';
+  const res = await cloud.leaderboard(rkKind);
+  if (!res.ok) { list.innerHTML = `<div class="empty">${esc(res.error)}</div>`; return; }
+  if (!res.rows.length) { list.innerHTML = `<div class="empty">${rkKind === 'ranked' ? 'No ranked online matches yet.' : 'No players yet. Be the first: pick a name above.'}</div>`; return; }
+  const myId = cloud.me?.id;
+  list.innerHTML = res.rows.map((r, i) => {
+    const av = AVATARS[r.avatar] ? AVATARS[r.avatar].name : 'Pro';
+    const sub = rkKind === 'ranked' ? `${r.ranked_wins}–${r.ranked_losses} · ${av}` : `${r.drill_stars}★ drills · ${r.cpu_wins} wins · ${av}`;
+    const score = rkKind === 'ranked' ? r.rating : `${r.career_beaten}/8`;
+    return `<div class="r${r.id === myId ? ' you' : ''}"><i>${i + 1}</i><div><b>${esc(r.name)}</b><small>${esc(sub)}</small></div><em>${score}</em></div>`;
+  }).join('');
+};
+$('rk-tour').onclick = () => { rkKind = 'tour'; drawRanks(); };
+$('rk-ranked').onclick = () => { rkKind = 'ranked'; drawRanks(); };
+const openRanks = () => { drawMe(); show('ranks'); drawRanks(); };
+$('tRanks').onclick = openRanks;
+$('meChip').onclick = () => { openRanks(); if (!cloud.me) setTimeout(() => $('pName').focus(), 50); };
+$('pSave').onclick = async () => {
+  const n = $('pName').value.trim();
+  if (n.length < 3) { $('pStatus').textContent = 'Pick a name of at least 3 characters.'; return; }
+  $('pSave').disabled = true; $('pStatus').textContent = 'Saving…';
+  const r = await cloud.setName(n, choice.avatar);
+  $('pSave').disabled = false;
+  $('pStatus').textContent = r.ok ? `Saved. You're on the board as ${r.me.name}; progress now syncs across devices.` : r.error;
+  drawMe(); if (r.ok) { lockedRefresh.forEach((f) => f()); drawRanks(); }
+};
+$('pName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pSave').click(); });
+drawMe();
+cloud.start().then(() => { drawMe(); lockedRefresh.forEach((f) => f()); });
 document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => show(b.dataset.back); });
 
 let mode = { kind: 'quick' }; // what the next rematch should be: a quick match or a career rival
