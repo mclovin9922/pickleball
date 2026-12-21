@@ -23,6 +23,12 @@ npm run server     # the online match server, on ws://localhost:8787
 - **Execution decides where it really goes.** Swing late and the ball is pushed to your off side; early and it's pulled across. Off-centre hits lose pace and fly off line.
 - **Serve:** touch, pull down for depth, push toward the diagonal box, then lift. The ball drops as you let go and the swing is timed to meet it below the waist, so the serve is about placement: the pull sets how deep it goes.
 
+**Modes** (home screen):
+- **Quick match:** Singles or Doubles (you plus a CPU partner against two CPUs, with proper server one/two rotation and a partner that covers the other lane). Doubles is CPU-only for now; online stays singles.
+- **Career:** a ladder of eight rivals with their own styles (dinker, banger, lobber, wall...). Each win unlocks a character or setting; the Customize screen is locked until you earn them.
+- **Drills:** dink, target cone, smash, third-shot drop and lob drills against a ball machine, ten balls each, up to three stars.
+- **Replays and callouts:** big points replay in slow-mo from a broadcast camera with the speed shown (CPU matches; Settings can turn it off). Shots are named as you hit them: ERNE!, SMASH!, AROUND THE POST! and more.
+
 **Paddle tracking** is set in the menu: Full, Light or Off. Ranked online uses Full for everyone.
 - Your hands follow the incoming ball's line on the side you picked, out to a full stretch of about 1.5 m.
 - They reach about 35 cm past your body's centre, so a ball on the other side is a miss.
@@ -75,6 +81,8 @@ The step-by-step guide is in [`store/APP_STORE.md`](store/APP_STORE.md). The lis
 - `src/athlete.js`: body movement, stamina, the paddle spring, wind-up and swing, grip instinct
 - `src/ragdoll.js`: the physics-driven body you see
 - `src/net.js`, `server/match-server.js`: online client and authoritative match server
+- `src/replay.js`: slow-mo instant replay recorder and broadcast camera
+- `src/career.js`, `src/drills.js`: tour ladder and skill drills
 - `src/render.js`: Three.js arena, crowd, player rigs, camera
 - `src/audio.js`: synthesised paddle pops, bounces and crowd
 - `src/native.js`: Capacitor bridge for haptics, status bar and app lifecycle
@@ -84,4 +92,6 @@ The step-by-step guide is in [`store/APP_STORE.md`](store/APP_STORE.md). The lis
 - `tools/sim.js`: headless CPU-vs-CPU match (`npm run sim pro elite`)
 - `tools/swingtest.js`: checks that plain control input lands shots at each power (`npm run swingtest`)
 - `tools/handtest.js`: contact rate with human-sized errors at a given tracking strength (`npm run handtest 1`)
+- `tools/doubletest.js`: four-CPU doubles match checking serve rotation (`node tools/doubletest.js pro 3`)
+- `tools/drilltest.js`: a scripted bot plays the drills
 - `tools/playtest.js`: a clumsy scripted "human" plays the CPU through the real game (`npm run playtest full club`)
