@@ -312,6 +312,7 @@ $('tLook').onclick = () => { lockedRefresh.forEach((f) => f()); show('look'); };
 $('lookDone').onclick = () => show('home');
 $('tQuick').onclick = () => show('menu');
 $('tDrills').onclick = () => { drawDrills(); show('drills'); };
+$('tField').onclick = () => { location.href = './field.html'; };
 $('tCareer').onclick = () => { drawCareer(); show('career'); };
 $('tSettings').onclick = () => show('settings');
 $('tHow').onclick = () => { $('how').hidden = false; };
