@@ -1,6 +1,8 @@
 ios
 android
-store
+store/screenshots
+store/*.md
+store/*.cjs
 design
 docs
 server
