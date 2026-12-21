@@ -113,7 +113,6 @@ export class Renderer {
     this.r.setSize(w, h, false);
     this.composer.setPixelRatio(dpr);
     this.composer.setSize(w, h);
-    this.bloom.resolution.set(Math.round(w * dpr * this.q.bloomScale), Math.round(h * dpr * this.q.bloomScale));
     this.camera.aspect = w / h;
     // keep the whole court in frame on tall screens
     this.camera.fov = w / h < 1 ? 62 : w / h > 1.9 ? 41 : 48;
@@ -126,6 +125,9 @@ export class Renderer {
     cp.addPass(new RenderPass(this.scene, this.camera));
     // only really bright things bloom: lamps, LED boards, the ball's glow
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.45, 1.3);
+    // blur at a fraction of the screen's resolution: the glow is soft anyway, and it's much cheaper
+    const setSize = this.bloom.setSize.bind(this.bloom);
+    this.bloom.setSize = (w, h) => setSize(Math.max(64, Math.round(w * this.q.bloomScale * 2)), Math.max(64, Math.round(h * this.q.bloomScale * 2)));
     cp.addPass(this.bloom);
     cp.addPass(new OutputPass());
     // vignette and a touch of contrast, after tone mapping
