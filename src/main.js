@@ -14,6 +14,23 @@ import { DRILLS, drillStars } from './drills.js';
 import { cloud } from './cloud.js';
 import { haptic, hapticWin, setHaptics, initNative, isNative } from './native.js';
 
+// ---------- never let the page zoom ----------
+// iOS Safari ignores user-scalable=no: two thumbs moving apart (stick + swipe pad) read as a
+// pinch. Block it, and if a zoom still gets through, snap back.
+{
+  const stop = (e) => e.preventDefault();
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((t) => document.addEventListener(t, stop, { passive: false }));
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+  const meta = document.querySelector('meta[name=viewport]'), base = meta.content;
+  const unzoom = () => {
+    if (!window.visualViewport || window.visualViewport.scale <= 1.01) return;
+    meta.content = base.replace('maximum-scale=1', 'maximum-scale=1.01'); // changing the tag makes Safari re-fit the page
+    requestAnimationFrame(() => { meta.content = base; window.scrollTo(0, 0); });
+  };
+  window.visualViewport?.addEventListener('resize', unzoom);
+  addEventListener('orientationchange', () => setTimeout(unzoom, 300));
+}
+
 // Inside the Claude app the page can be taller than the part that's on screen
 // (the app's header pushes it down). Measure what's really visible and fit the
 // whole game, canvas and controls, into that.
