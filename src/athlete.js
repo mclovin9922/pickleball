@@ -14,6 +14,7 @@ const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const NET_MARGIN = 0.07; // how far over the net the grip aims to clear it
 const LOW_ARC = 0.16;   // extra clearance on soft swings, which have the least pace to spare // how far over the net the grip aims to clear it
 const ROLL = 1.1; // topspin added by a full swing
+const DEEP_FROM = 3.2, DEEP_ROLL = 2.4; // hard swings from deep get extra topspin so their pace dips in
 const TOP_KNEE = 0.6, TOP_SLOPE = 0.47; // above this, each extra bit of pull adds only this share as much swing
 export const WIND_FULL = 0.55; // seconds of wind-up for a full-power swing
 export const SWING_T = 0.26;   // how long the forward swing drives
@@ -287,7 +288,9 @@ export class Athlete {
     // stepping in (toward the net) carries more into the ball than backing up
     const fwd = -bv.z * s, gz = fwd > 0 ? MOVE_FWD : MOVE_GAIN;
     // a hard swing rolls over the ball: topspin that dips it into the court
-    pd.roll = this.swing ? ROLL * this.swing.power ** 2 : 0;
+    // from deep in the court the ball has further to stay in, so the roll grows toward the baseline
+    const deep = clamp((Math.abs(this.pos.z) - DEEP_FROM) / (COURT.HL - DEEP_FROM), 0, 1);
+    pd.roll = this.swing ? ROLL * this.swing.power ** 2 * (1 + DEEP_ROLL * deep) : 0;
     pd.hitV = { x: pd.v.x - bv.x * (1 - MOVE_GAIN), y: pd.v.y, z: pd.v.z - bv.z * (1 - gz) };
     // face: toward the net, angled by where the paddle is and how it moves
     const lat = (pd.p.x - this.pos.x) * s;
@@ -420,6 +423,7 @@ export class Athlete {
 const SPEEDS = [], PEAKS = [];
 for (let i = 0; i <= 10; i++) {
   const a = new Athlete(1), pw = Math.max(0.08, i / 10);
+  a.pos.z = 1; // measured near the net, where nothing cuts the swing
   a.input.power = pw; a.input.hold = true;
   let t = 0;
   for (; t < 0.45; t += 1 / 240) a.step(1 / 240, t);

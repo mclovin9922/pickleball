@@ -136,5 +136,46 @@ export class SkinnedBody {
         W.set(b, (W.get(b) || q()).copy(pw).multiply(b.quaternion));
       }
     }
+    // arms: the model's arms are not the ragdoll's length, so reach the hands to the
+    // ragdoll's hands (the paddle hand holds the grip) with a two-bone reach, bending
+    // the elbow toward the ragdoll's elbow and stretching a little if needed
+    this.reach('Right', P[I.hR], P[I.eR]);
+    this.reach('Left', P[I.hL], P[I.eL]);
+  }
+
+  /** Root-space position of a bone. */
+  at(b, out) { b.getWorldPosition(out); return this.obj.parent ? this.obj.parent.worldToLocal(out) : out; }
+
+  /** Turn a bone so the direction to its child goes from `from` to `to` (root space). */
+  turn(b, from, to) {
+    if (from.lengthSq() < 1e-10 || to.lengthSq() < 1e-10) return;
+    const W = this.world, wq = W.get(b);
+    wq.premultiply(_q2.setFromUnitVectors(from.normalize(), to.normalize()));
+    b.quaternion.copy(W.get(b.parent) || this.top).invert().multiply(wq);
+    b.updateMatrixWorld(true);
+  }
+
+  reach(side, T, pole) {
+    const B = this.bones, up = B[`${side}Arm`], fore = B[`${side}ForeArm`], hand = B[`${side}Hand`];
+    if (!up || !fore || !hand) return;
+    const rp = (this.restPos ||= new Map());
+    for (const b of [fore, hand]) { if (!rp.has(b)) rp.set(b, b.position.clone()); b.position.copy(rp.get(b)); }
+    this.obj.updateMatrixWorld(true);
+    const S = this.at(up, v()), E0 = this.at(fore, v()), H0 = this.at(hand, v());
+    let a = S.distanceTo(E0), c = E0.distanceTo(H0);
+    const toT = v().subVectors(T, S), d = toT.length();
+    if (d < 1e-4) return;
+    const k = Math.min(d / (a + c) * 1.0005, 1.25); // stretch at most a quarter
+    if (k > 1) { fore.position.multiplyScalar(k); hand.position.multiplyScalar(k); a *= k; c *= k; }
+    const u = toT.clone().divideScalar(d), dd = Math.min(d, a + c - 1e-4);
+    const x = (a * a + dd * dd - c * c) / (2 * dd), h = Math.sqrt(Math.max(0, a * a - x * x));
+    const pp = v().subVectors(pole, S); pp.addScaledVector(u, -pp.dot(u));
+    if (pp.lengthSq() < 1e-8) pp.set(0, -1, 0).addScaledVector(u, -u.y);
+    pp.normalize();
+    const E = v().copy(S).addScaledVector(u, x).addScaledVector(pp, h);
+    this.obj.updateMatrixWorld(true);
+    this.turn(up, v().subVectors(this.at(fore, v()), S), v().subVectors(E, S));
+    const E1 = this.at(fore, v());
+    this.turn(fore, v().subVectors(this.at(hand, v()), E1), v().subVectors(T, E1));
   }
 }

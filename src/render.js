@@ -398,16 +398,20 @@ export class Renderer {
     sh.rotation.x = -Math.PI / 2;
     this.ballShadow = sh;
     this.scene.add(sh);
-    // motion streak: glowing sprites along the recent path
-    this.trailN = 16;
-    this.trailPts = Array.from({ length: this.trailN }, () => new THREE.Vector3());
-    this.trail = this.trailPts.map((_, i) => {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: 0xeaff6a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-      sp.scale.setScalar(0.2 * (1 - i / this.trailN) + 0.05);
-      sp.visible = false;
-      this.scene.add(sp);
-      return sp;
-    });
+    // motion streak: one smooth ribbon along the ball's recent path (time-stamped, so it
+    // stays continuous whatever the frame rate), facing the camera and fading to its tail
+    this.trailM = 28;
+    this.trailHist = [];
+    const tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.trailM * 2 * 3), 3));
+    tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.trailM * 2 * 4), 4));
+    const idx = [];
+    for (let i = 0; i < this.trailM - 1; i++) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    tg.setIndex(idx);
+    this.trail = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    this.trail.frustumCulled = false;
+    this.trail.visible = false;
+    this.scene.add(this.trail);
   }
 
   /** Ball machine and target cone for drills. */
@@ -514,15 +518,7 @@ export class Renderer {
     this.ballShadow.material.opacity = clamp(0.7 - b.p.y * 0.15, 0.15, 0.7);
     this.ballShadow.scale.setScalar(1 + b.p.y * 0.35);
     // streak
-    for (let i = this.trailN - 1; i > 0; i--) this.trailPts[i].copy(this.trailPts[i - 1]);
-    this.trailPts[0].set(b.p.x, b.p.y, b.p.z);
-    if (!bm.visible) this.trailPts.forEach((p) => p.copy(this.trailPts[0]));
-    const op = bm.visible ? clamp((sp - 7) / 14, 0, 0.6) : 0;
-    this.trail.forEach((s, i) => {
-      s.position.copy(this.trailPts[i]);
-      s.material.opacity = op * (1 - i / this.trailN);
-      s.visible = op > 0.01;
-    });
+    this.stepTrail(dt, b, bm.visible ? clamp((sp - 7) / 14, 0, 0.75) : 0);
     // markers and dust
     this.markers = this.markers.filter((k) => {
       k.life -= dt;
@@ -557,6 +553,38 @@ export class Renderer {
    * high and back enough to see the players' feet; in portrait it pulls back
    * until the whole width of the court fits.
    */
+  stepTrail(dt, b, op) {
+    const H = this.trailHist, now = (this.trailT = (this.trailT || 0) + dt), LEN = 0.13;
+    if (op <= 0.01) { H.length = 0; this.trail.visible = false; return; }
+    H.unshift({ t: now, x: b.p.x, y: b.p.y, z: b.p.z });
+    while (H.length > 2 && now - H[H.length - 2].t > LEN) H.pop();
+    if (H.length < 2) { this.trail.visible = false; return; }
+    const M = this.trailM, pos = this.trail.geometry.attributes.position, col = this.trail.geometry.attributes.color;
+    const P = [], cam = this.camera.position;
+    let j = 0;
+    for (let i = 0; i < M; i++) {
+      const t = now - (LEN * i) / (M - 1);
+      while (j < H.length - 2 && H[j + 1].t > t) j++;
+      const A = H[j], B = H[j + 1], f = clamp((A.t - t) / Math.max(1e-6, A.t - B.t), 0, 1);
+      P.push(new THREE.Vector3(A.x + (B.x - A.x) * f, A.y + (B.y - A.y) * f, A.z + (B.z - A.z) * f));
+    }
+    const dir = new THREE.Vector3(), side = new THREE.Vector3(), view = new THREE.Vector3();
+    for (let i = 0; i < M; i++) {
+      const p = P[i];
+      dir.subVectors(P[Math.max(0, i - 1)], P[Math.min(M - 1, i + 1)]);
+      view.subVectors(cam, p);
+      side.crossVectors(dir, view).normalize();
+      const u = i / (M - 1), w = 0.05 * (1 - u) + 0.006;
+      pos.setXYZ(i * 2, p.x + side.x * w, p.y + side.y * w, p.z + side.z * w);
+      pos.setXYZ(i * 2 + 1, p.x - side.x * w, p.y - side.y * w, p.z - side.z * w);
+      const a = op * (1 - u) ** 1.5;
+      col.setXYZ(i * 2, 0.92 * a, 1 * a, 0.42 * a); col.setW(i * 2, a);
+      col.setXYZ(i * 2 + 1, 0.92 * a, 1 * a, 0.42 * a); col.setW(i * 2 + 1, a);
+    }
+    pos.needsUpdate = true; col.needsUpdate = true;
+    this.trail.visible = true;
+  }
+
   stepCamera(dt, game, b) {
     const k = 1 - Math.exp(-dt * 3);
     if (!!this.showcase !== !!this._sc) { this._sc = !!this.showcase; this.frameCamera(); }
