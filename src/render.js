@@ -21,6 +21,9 @@ export const QUALITY = {
 };
 const ORDER = ['high', 'medium', 'low'];
 
+/** How much court height (in metres at the look point) a landscape screen should show. */
+const LAND_FIT = 7.2;
+
 export class Renderer {
   constructor(canvas, quality = 'high') {
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -110,7 +113,7 @@ export class Renderer {
   frameCamera() {
     const asp = this.w / this.h, cam = this.camera;
     this.portrait = asp < 1;
-    cam.fov = this.portrait ? 58 : asp > 1.9 ? 41 : 48;
+    cam.fov = this.portrait ? 46 : 40;
     // positive offset moves the view window down, so everything on screen moves up
     const lift = this.portrait ? 0.2 : 0.1;
     // the character preview sits to the right of the menu (or above it in portrait)
@@ -503,16 +506,13 @@ export class Renderer {
       const h = game.human.pos;
       const tx = h.x * 0.45 + b.p.x * 0.1;
       let pos, look;
-      if (this.portrait) {
-        // close enough that the baseline and the players fill the width; the controls may cover the near court
-        const half = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.aspect;
-        const D = clamp(3.5 / half, 8.5, 22);
-        pos = new THREE.Vector3(tx * 0.55, 0.5 * D + 1.6, Math.max(COURT.HL + 0.42 * D, h.z + 0.4 * D));
-        look = new THREE.Vector3(tx * 0.35, 0.1, -2.2 + Math.max(0, h.z - COURT.HL) * 0.3);
-      } else {
-        pos = new THREE.Vector3(tx * 0.8, 6.1, Math.max(COURT.HL + 6.8, h.z + 6.6));
-        look = new THREE.Vector3(tx * 0.5, 0.0, -1.2 + Math.max(0, h.z - COURT.HL) * 0.3);
-      }
+      // one camera angle for both orientations: high and steep behind the baseline, with the
+      // distance chosen so the court fills the width (portrait) or the height (landscape)
+      const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+      const D = this.portrait ? clamp(4.0 / (tanV * this.camera.aspect), 9, 28) : clamp(LAND_FIT / tanV, 10, 28);
+      const kx = this.portrait ? 0.55 : 0.7;
+      pos = new THREE.Vector3(tx * kx, 0.5 * D + 1.6, Math.max(COURT.HL + 0.42 * D, h.z + 0.4 * D));
+      look = new THREE.Vector3(tx * 0.35, 0.1, -2.2 + Math.max(0, h.z - COURT.HL) * 0.3);
       this.camPos.lerp(pos, k);
       this.camLook.lerp(look, k);
     }
