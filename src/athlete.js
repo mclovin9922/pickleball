@@ -60,7 +60,7 @@ export class Athlete {
     this.vel = { x: 0, z: 0 };
     this.acc = { x: 0, z: 0 };
     this.stamina = 1;
-    this.input = { mx: 0, mz: 0, sprint: false, px: READY.px, py: READY.py, open: 0, hold: false, power: 0, aimX: 0 };
+    this.input = { mx: 0, mz: 0, sprint: false, px: READY.px, py: READY.py, open: 0, hold: false, power: 0, aimX: 0, cancel: false };
     this.wind = 0;
     this.swing = null;
     this.held = false;
@@ -223,6 +223,8 @@ export class Athlete {
     // hold to wind, release to swing
     // touch down to wind up, swipe for power (and aim), lift to swing
     const hold = !!this.input.hold;
+    // let go in the cancel zone: relax, no swing, no serve
+    if (!hold && this.held && this.input.cancel) { this.held = false; this.wind = 0; this.serveOnRelease = false; this.input.cancel = false; }
     if (hold) {
       const want = clamp(this.input.power ?? 1, 0, 1) * WIND_FULL;
       this.wind = this.wind < want ? Math.min(want, this.wind + WIND_RATE * dt) : Math.max(want, this.wind - WIND_RATE * dt);

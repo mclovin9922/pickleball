@@ -1,5 +1,7 @@
 import { COURT, DIFFICULTY, clamp } from './constants.js';
-import { Renderer } from './render.js';
+import { Renderer, QUALITY } from './render.js';
+import { SETTINGS } from './settings.js';
+import { AVATARS, AVATAR_IDS } from './avatars.js';
 import { Sound } from './audio.js';
 import { Game } from './game.js';
 import { Net } from './net.js';
@@ -45,7 +47,8 @@ addEventListener('resize', () => fitVisible());
 
 const $ = (id) => document.getElementById(id);
 const savedGfx = (() => { try { return JSON.parse(localStorage.getItem('pb-settings') || '{}').gfx; } catch { return null; } })();
-const view = new Renderer($('c'), savedGfx || (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high'));
+const deviceQ = matchMedia('(pointer: coarse)').matches ? 'medium' : 'high';
+const view = new Renderer($('c'), QUALITY[savedGfx] ? savedGfx : deviceQ);
 const sound = new Sound();
 
 let touchMode = isNative || matchMedia('(pointer: coarse)').matches;
@@ -65,7 +68,7 @@ const hud = {
   call(sc, who, alert) {
     $('callSc').textContent = sc; $('callWho').textContent = who; $('callAl').textContent = alert;
     $('callHint').textContent = who === 'Your serve'
-      ? (touchMode ? 'Touch the pad, pull down for power, push toward the box to aim, lift to serve' : 'Press, drag down for power, then toward the box to aim, release to serve')
+      ? (touchMode ? 'Touch the pad: pull down for power then push toward the box, or slide forward for a soft high serve. Lift to serve' : 'Press, drag down for power, then toward the box to aim, release to serve')
       : '';
   },
   speed(mps) { $('spd').textContent = Math.round(mps * 2.237); },
@@ -95,10 +98,11 @@ const hud = {
   },
 };
 
-const bodies = [
-  view.makeBody({ shirt: 0x2ec4b6, shorts: 0x1d2433, skin: 0xe0b48f, paddle: 0x2ec4b6 }),
-  view.makeBody({ shirt: 0xe5484d, shorts: 0x22252b, skin: 0xb98463, paddle: 0xe5484d }),
+const TEAMS = [
+  { shirt: 0x2ec4b6, shorts: 0x1d2433, skin: 0xe0b48f, paddle: 0x2ec4b6, number: '7' },
+  { shirt: 0xe5484d, shorts: 0x22252b, skin: 0xb98463, paddle: 0xe5484d, number: '3' },
 ];
+const bodies = [view.makeBody({ ...TEAMS[0], avatar: 'pro' }), view.makeBody({ ...TEAMS[1], avatar: 'pro' })];
 bodies[0].setFacing(1); bodies[1].setFacing(-1);
 
 const fx = {
@@ -134,8 +138,39 @@ opts('diffRow', 'diff', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]))
 opts('ptsRow', 'points', [[11, '11'], [15, '15'], [21, '21']]);
 opts('gmsRow', 'games', [[1, 'Single game'], [3, 'Best of 3']]);
 opts('trkRow', 'tracking', [['full', 'Full'], ['light', 'Light'], ['off', 'Off']]);
-if (!choice.gfx) choice.gfx = savedGfx || (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high');
-opts('gfxRow', 'gfx', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], (v) => view.setQuality(v));
+if (!choice.gfx) choice.gfx = 'auto';
+const applyGfx = (v) => (v === 'auto' ? view.setQuality(deviceQ, true) : view.setQuality(v, false));
+opts('gfxRow', 'gfx', [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], applyGfx);
+applyGfx(choice.gfx);
+view.onAdapt = (q) => { hud.toast(`Graphics set to ${q} for smoother play`); };
+
+// who you play as, and where
+if (!AVATARS[choice.avatar]) choice.avatar = 'pro';
+if (!SETTINGS[choice.court]) choice.court = 'stadium';
+const dressYou = (id) => { choice.avatar = id; bodies[0].dress(id, TEAMS[0]); };
+const dressOpp = (id) => bodies[1].dress(id, TEAMS[1]);
+/** The CPU gets a random look that isn't yours. */
+const randomOpp = () => { const o = AVATAR_IDS.filter((i) => i !== choice.avatar); return o[(Math.random() * o.length) | 0]; };
+dressYou(choice.avatar); dressOpp('pro');
+view.setSetting(choice.court);
+const chipRow = (row, list, key, onPick) => {
+  const el = $(row);
+  list.forEach(([val, label]) => {
+    const b = document.createElement('button');
+    b.className = 'opt look'; b.textContent = label; b.id = `${row}-${val}`;
+    b.setAttribute('aria-pressed', String(choice[key] === val));
+    b.onclick = () => {
+      choice[key] = val; save(); onPick(val);
+      el.querySelectorAll('.opt').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    };
+    el.appendChild(b);
+  });
+};
+const ICON = { pro: '🏓', knight: '🛡️', alien: '👽', dwarf: '⛏️', boss: '💼', robot: '🤖' };
+chipRow('avRow', AVATAR_IDS.map((id) => [id, `${ICON[id]} ${AVATARS[id].name}`]), 'avatar', dressYou);
+chipRow('courtRow', Object.entries(SETTINGS).map(([id, st]) => [id, `${st.icon} ${st.name}`]), 'court', (v) => view.setSetting(v));
+const lookBlurb = () => { $('avBlurb').textContent = AVATARS[choice.avatar].blurb; $('courtBlurb').textContent = SETTINGS[choice.court].blurb; };
+$('lookPanelRows').addEventListener('click', lookBlurb); lookBlurb();
 if (!choice.fit) choice.fit = 'auto';
 const FITS = [['auto', 'Auto'], ['full', 'Full'], ['s', 'Raise'], ['m', 'More'], ['l', 'Most']];
 const fitLabel = () => { $('fitCycle').textContent = `Screen fit: ${(FITS.find((f) => f[0] === choice.fit) || FITS[0])[1]}`; };
@@ -155,8 +190,14 @@ const defaultServer = () => {
 };
 $('srvIn').value = choice.server || defaultServer();
 
-const panels = ['menu', 'over', 'pause', 'how', 'online'];
-const show = (id) => panels.forEach((p) => { $(p).hidden = p !== id; });
+const panels = ['menu', 'over', 'pause', 'how', 'online', 'look'];
+const show = (id) => {
+  panels.forEach((p) => { $(p).hidden = p !== id; });
+  document.body.classList.toggle('looking', id === 'look');
+  view.showcase = id === 'look' ? { x: game.human.pos.x, y: 1.0, z: game.human.pos.z, r: 3.3, angle: Math.PI } : null;
+};
+$('lookBtn').onclick = () => show('look');
+$('lookDone').onclick = () => show('menu');
 
 function beginCpu() {
   sound.init();
@@ -165,6 +206,7 @@ function beginCpu() {
   setHaptics(choice.haptics);
   save();
   leaveOnline();
+  dressOpp(randomOpp());
   show(null);
   game.startCpu({ ...choice });
 }
@@ -190,8 +232,6 @@ initNative({
   onPause: () => setPaused(true),
   onBack: () => { if (!$('pause').hidden) setPaused(false); else if ($('menu').hidden) setPaused(true); },
 });
-const portrait = matchMedia('(orientation: portrait) and (max-width: 820px)');
-portrait.addEventListener?.('change', () => { if (portrait.matches) setPaused(true); });
 
 // ---------- online ----------
 let net = null;
@@ -212,7 +252,7 @@ async function ensureNet() {
         ? '<ol>' + list.map((r) => `<li>${esc(r.name)}: ${r.rating} (${r.wins}–${r.losses})</li>`).join('') + '</ol>'
         : '<p>No ranked matches yet.</p>';
     },
-    start: (info) => { sound.init(); show(null); game.startOnline(n, info); },
+    start: (info) => { sound.init(); dressOpp('pro'); show(null); game.startOnline(n, info); },
     serve: (s) => { game.ref.score = s.score; game.ref.games = s.games; game.setupServe(s); },
     drop: (b) => game.remoteDrop(b),
     hit: (b, el) => game.remoteHit(b, el),
@@ -248,38 +288,69 @@ $('boardBtn').onclick = async () => { const n = await ensureNet(); n?.leaderboar
 
 // ---------- input: keyboard & mouse ----------
 const keys = new Set();
-const ctl = { px: READY.px, py: READY.py, open: 0, hold: false, power: 0, aimX: 0 };
+const ctl = { px: READY.px, py: READY.py, open: 0, loft: 0, hold: false, power: 0, aimX: 0, cancel: false };
 // A swing gesture in two parts. Pull down from where you touched to set the
 // power (further = harder). The moment the finger turns and moves forward,
 // the power is locked in and the rest of the swipe only aims: its direction
 // from the turning point points across the other court.
 const swipe = { x0: 0, y0: 0, px: 0, py: 0, x: 0, y: 0, pull: 0, aiming: false, dx: 0, dy: 0 };
 function startSwipe(x, y) {
-  Object.assign(swipe, { x0: x, y0: y, px: x, py: y, x, y, pull: 0, aiming: false, dx: 0, dy: 0, ox: x, oy: y });
-  // a full pull is about a third of the screen, or as far as the screen's edge allows
-  swipe.full = clamp(Math.min(vis.h * 0.3, vis.t + vis.h - y - 8), 60, 220);
-  ctl.power = 0; ctl.aimX = 0; ctl.hold = true;
+  Object.assign(swipe, { x0: x, y0: y, px: x, py: y, x, y, pull: 0, aiming: false, dx: 0, dy: 0, ox: x, oy: y, mode: null });
+  // a full pull is the same distance wherever you touch: the room between the pad and the cancel strip
+  swipe.full = clamp(Math.min(swipeFull(), cancelTop() - y - 8), 40, 220);
+  swipe.cancel = false;
+  ctl.power = 0; ctl.aimX = 0; ctl.loft = 0; ctl.hold = true;
 }
 function moveSwipe(x, y, full) {
   swipe.x = x; swipe.y = y;
+  swipe.cancel = y >= cancelTop();
+  const F = swipe.full || full;
+  // the first move decides the kind of shot: pull down to charge a drive, or slide
+  // forward for a lighter, taller shot (dinks, drops, lobs)
+  if (!swipe.mode && !swipe.aiming) {
+    if (y - swipe.y0 > SWIPE_DEAD + 4) swipe.mode = 'pull';
+    else if (swipe.y0 - y > SWIPE_TURN) swipe.mode = 'lift';
+  }
+  if (swipe.mode === 'lift') {
+    const up = Math.max(0, swipe.y0 - y), t = clamp(up / (F * 0.85), 0, 1);
+    ctl.power = LIFT_MIN + (LIFT_MAX - LIFT_MIN) * t;
+    ctl.loft = LIFT_LOFT - 0.2 * t; // the face stays open: a high, soft arc
+    const dx = x - swipe.x0;
+    if (Math.hypot(dx, up) > 10) ctl.aimX = clamp(Math.atan2(dx, Math.max(up, 8)) / 0.62, -1, 1);
+    // back down to where you started: no shot chosen yet, and pulling is possible again
+    if (up < 4) { swipe.mode = null; ctl.power = 0; ctl.loft = 0; }
+    swipe.ox = swipe.x0; swipe.oy = swipe.y0; swipe.dx = x - swipe.x0; swipe.dy = y - swipe.y0;
+    return;
+  }
+  // moved back down past the lock point: power is open again (re-pull, or run to the cancel strip)
+  if (swipe.aiming && y - swipe.py > SWIPE_TURN) { swipe.aiming = false; swipe.py = y; swipe.px = x; ctl.aimX = 0; }
   if (!swipe.aiming) {
     // pulling back: the lowest point reached is the power
     if (y >= swipe.py) { swipe.py = y; swipe.px = x; }
     swipe.pull = Math.max(0, swipe.py - swipe.y0);
-    ctl.power = clamp((swipe.pull - SWIPE_DEAD) / ((swipe.full || full) - SWIPE_DEAD), 0, 1) ** SWIPE_CURVE;
-    if (swipe.py - y > SWIPE_TURN) swipe.aiming = true; // turned forward: power locked
+    ctl.power = clamp((swipe.pull - SWIPE_DEAD) / (F - SWIPE_DEAD), 0, 1) ** SWIPE_CURVE;
+    if (swipe.mode === 'pull' && swipe.py - y > SWIPE_TURN) swipe.aiming = true; // turned forward: power locked
   }
   if (swipe.aiming) {
     const dx = x - swipe.px, dy = y - swipe.py;
     // aim from the forward stroke's angle off straight up: about 35 degrees reaches a sideline
     if (Math.hypot(dx, dy) > 10) ctl.aimX = clamp(Math.atan2(dx, Math.max(-dy, 8)) / 0.62, -1, 1);
   }
+  ctl.loft = 0;
   // the line drawn on the pad: the pull, then the forward stroke
   const ox = swipe.aiming ? swipe.px : swipe.x0, oy = swipe.aiming ? swipe.py : swipe.y0;
   swipe.ox = ox; swipe.oy = oy; swipe.dx = x - ox; swipe.dy = y - oy;
 }
+// forward slide: power runs from LIFT_MIN to LIFT_MAX of a full swing, with the face held open
+const LIFT_MIN = 0.2, LIFT_MAX = 0.5, LIFT_LOFT = 0.62;
 const SWIPE_DEAD = 6, SWIPE_CURVE = 1.3, SWIPE_TURN = 12;
-const swipeFull = () => clamp(vis.h * 0.32, 90, 220);
+// the cancel strip runs along the bottom of the screen: let go there and nothing happens
+const CANCEL_H = 0.07;
+const cancelTop = () => vis.t + vis.h * (1 - CANCEL_H);
+function swipeFull() {
+  const r = padBox.getBoundingClientRect();
+  return r.width ? clamp(cancelTop() - r.bottom - 6, 56, 190) : clamp(vis.h * 0.24, 90, 200);
+}
 const typing = () => document.activeElement?.tagName === 'INPUT';
 addEventListener('keydown', (e) => {
   if (typing() || e.repeat) return;
@@ -305,7 +376,7 @@ canvas.addEventListener('pointerdown', (e) => {
 addEventListener('pointerup', (e) => {
   if (e.pointerType !== 'mouse') return;
   if (e.button === 2) ctl.open = 0;
-  if (e.button === 0 && ctl.hold) { ctl.hold = false; game.releaseServe(); }
+  if (e.button === 0 && ctl.hold) { ctl.hold = false; if (e.clientY >= cancelTop()) ctl.cancel = true; else game.releaseServe(); }
 });
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
@@ -365,7 +436,12 @@ padZone.addEventListener('pointerdown', (e) => {
   startSwipe(e.clientX, e.clientY);
 });
 padZone.addEventListener('pointermove', (e) => { if (e.pointerId === padId) moveSwipe(e.clientX, e.clientY, swipeFull()); });
-const padUp = (e) => { if (e.pointerId === padId) { padId = null; ctl.hold = false; game.releaseServe(); } };
+const padUp = (e) => {
+  if (e.pointerId !== padId) return;
+  padId = null; ctl.hold = false;
+  // lifted in the cancel strip, or the system took the touch: no swing
+  if (e.type === 'pointercancel' || e.clientY >= cancelTop()) ctl.cancel = true; else game.releaseServe();
+};
 padZone.addEventListener('pointerup', padUp);
 padZone.addEventListener('pointercancel', padUp);
 
@@ -381,7 +457,7 @@ function readInput(a) {
     const l = Math.hypot(x, z) || 1;
     inp.mx = x / l; inp.mz = z / l; inp.sprint = keys.has('shift');
   }
-  inp.px = ctl.px; inp.py = ctl.py; inp.open = ctl.open; inp.hold = ctl.hold; inp.power = ctl.power; inp.aimX = ctl.aimX;
+  inp.px = ctl.px; inp.py = ctl.py; inp.open = Math.max(ctl.open, ctl.loft); inp.hold = ctl.hold; inp.power = ctl.power; inp.aimX = ctl.aimX; inp.cancel = ctl.cancel;
 }
 
 // ---------- loop ----------
@@ -395,6 +471,9 @@ function frame(now) {
   if (game.mode === 'online' && net) net.applyRemote(game.opp);
   acc += dt;
   while (acc >= DT) { game.step(DT); acc -= DT; }
+  ctl.cancel = false;
+  // the open face of a forward-slide shot stays until that swing is done
+  if (ctl.loft && !ctl.hold && !game.human.swing && !game.human.pending) ctl.loft = 0;
   if (game.mode === 'online' && net && ['serve', 'live', 'point'].includes(game.state)) net.sendPose(game.human, game.t);
 
   bodies[0].update(dt, game.human);
@@ -425,12 +504,16 @@ function frame(now) {
     padLine.style.width = `${len}px`;
     padLine.style.transform = `rotate(${Math.atan2(swipe.dy, swipe.dx)}rad)`;
     // pulling: yellow, red at full power; aiming: teal
-    padLine.style.background = swipe.aiming ? 'var(--you)' : ctl.power >= 1 ? 'var(--cpu)' : 'var(--ball)';
+    padLine.style.background = swipe.cancel ? '#777' : swipe.mode === 'lift' ? 'var(--orange)' : swipe.aiming ? 'var(--you)' : ctl.power >= 1 ? 'var(--cpu)' : 'var(--ball)';
     padDot.style.left = `${swipe.x0 - r.left}px`; padDot.style.top = `${swipe.y0 - r.top}px`;
   } else padLine.style.display = 'none';
+  const cz = $('cancelZone');
+  cz.classList.toggle('on', ctl.hold);
+  cz.classList.toggle('hot', ctl.hold && swipe.cancel);
+  if (view.showcase) view.showcase.angle = Math.PI + Math.sin(clock * 0.7) * 0.9;
   padQ.style.left = ctl.px >= 0 ? '50%' : '0';
   padQ.style.top = ctl.py > 0 ? '0' : '50%';
-  const w = ctl.hold ? ctl.power : 0;
+  const w = ctl.hold && !swipe.cancel ? ctl.power : 0;
   $('wind').style.width = `${w * 100}%`;
   $('wind').style.background = w >= 1 ? 'var(--cpu)' : 'var(--ball)';
   $('stam').style.width = `${game.human.stamina * 100}%`;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp } from './constants.js';
+import { AVATARS } from './avatars.js';
 
 // Joints of the body. Each is a verlet particle pulled toward a posed anchor
 // by a spring of its own stiffness; bones are distance constraints. Soft
@@ -15,10 +16,10 @@ const BONES = [
 ];
 // what gets drawn: [a, b, radius at a, radius at b, material]
 const LIMBS = [
-  ['sR', 'eR', 0.056, 0.046, 'skin'], ['eR', 'hR', 0.044, 0.034, 'skin'],
-  ['sL', 'eL', 0.056, 0.046, 'skin'], ['eL', 'hL', 0.044, 0.034, 'skin'],
-  ['hipR', 'kR', 0.085, 0.062, 'shorts'], ['kR', 'fR', 0.058, 0.04, 'skin'],
-  ['hipL', 'kL', 0.085, 0.062, 'shorts'], ['kL', 'fL', 0.058, 0.04, 'skin'],
+  ['sR', 'eR', 0.056, 0.046, 'arm'], ['eR', 'hR', 0.044, 0.034, 'arm'],
+  ['sL', 'eL', 0.056, 0.046, 'arm'], ['eL', 'hL', 0.044, 0.034, 'arm'],
+  ['hipR', 'kR', 0.085, 0.062, 'thigh'], ['kR', 'fR', 0.058, 0.04, 'calf'],
+  ['hipL', 'kL', 0.085, 0.062, 'thigh'], ['kL', 'fL', 0.058, 0.04, 'calf'],
   ['sR', 'sL', 0.075, 0.075, 'shirt'], ['chest', 'head', 0.045, 0.04, 'skin'],
 ];
 const STIFF = { pelvis: 0.5, chest: 0.14, head: 0.25, sR: 0.3, sL: 0.3, eR: 0.04, eL: 0.05, hR: 0, hL: 0.07, hipR: 0.7, hipL: 0.7, kR: 0.12, kL: 0.12, fR: 0, fL: 0 };
@@ -34,6 +35,8 @@ export class Ragdoll {
     this.anchor = J.map(() => v3());
     this.feet = [{ at: v3(), step: null }, { at: v3(), step: null }];
     this.init = false;
+    this.scene = scene;
+    this.team = colors;
     const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.65, ...o });
     const tex = (w, h, draw) => {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -42,22 +45,10 @@ export class Ragdoll {
       return t;
     };
     const hex = (c) => `#${new THREE.Color(c).getHexString()}`;
-    // shirt: fabric with side panels and a number on the back
-    const shirtTex = tex(256, 256, (x, w, h) => {
-      x.fillStyle = hex(colors.shirt); x.fillRect(0, 0, w, h);
-      x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(w * 0.22, 0, w * 0.06, h); x.fillRect(w * 0.72, 0, w * 0.06, h);
-      x.fillStyle = 'rgba(255,255,255,0.9)'; x.fillRect(0, 0, w, h * 0.05);
-      x.font = `800 110px 'Barlow Condensed', 'Arial Narrow', sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillStyle = 'rgba(255,255,255,0.92)'; x.fillText(colors.number ?? '7', w * 0.5, h * 0.52);
-      for (let i = 0; i < 4000; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},0.05)`; x.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
-    });
-    this.mats = {
-      shirt: mat(colors.shirt, { roughness: 0.8 }), shorts: mat(colors.shorts, { roughness: 0.75 }),
-      skin: mat(colors.skin, { roughness: 0.55 }), shoe: mat(0xf4f4f4, { roughness: 0.5 }),
-      sole: mat(colors.sole ?? 0x2ec4b6, { roughness: 0.6 }), sock: mat(0xf8f8f8, { roughness: 0.9 }),
-      cap: mat(colors.cap ?? colors.shorts, { roughness: 0.7 }), band: mat(colors.paddle, { roughness: 0.8 }),
-      hair: mat(colors.hair ?? 0x2a1c14, { roughness: 0.9 }),
-    };
+    // one material per body part: an avatar recolours them (dress())
+    this.mats = {};
+    for (const k of ['shirt', 'thigh', 'arm', 'calf', 'hand', 'skin', 'shoe', 'sole', 'sock', 'hair', 'cap']) this.mats[k] = mat(0xffffff);
+    this.mats.band = mat(colors.paddle, { roughness: 0.8 });
     const shadow = (m) => { m.castShadow = true; scene.add(m); return m; };
     this.limbs = LIMBS.map(([a, b, ra, rb, m]) => {
       const g = new THREE.CylinderGeometry(rb, ra, 1, 14);
@@ -65,26 +56,33 @@ export class Ragdoll {
     });
     const sph = new THREE.SphereGeometry(1, 16, 12);
     // joints: rounded, in the colour of whatever covers them
-    this.joints = [['eR', 0.047, 'skin'], ['eL', 0.047, 'skin'], ['kR', 0.063, 'skin'], ['kL', 0.063, 'skin'],
-      ['sR', 0.078, 'shirt'], ['sL', 0.078, 'shirt'], ['hR', 0.045, 'skin'], ['hL', 0.045, 'skin']].map(([n, r, m]) => {
+    this.joints = [['eR', 0.047, 'arm'], ['eL', 0.047, 'arm'], ['kR', 0.063, 'calf'], ['kL', 0.063, 'calf'],
+      ['sR', 0.078, 'shirt'], ['sL', 0.078, 'shirt'], ['hR', 0.045, 'hand'], ['hL', 0.045, 'hand']].map(([n, r, m]) => {
       const mesh = shadow(new THREE.Mesh(sph, this.mats[m]));
       mesh.scale.setScalar(r);
-      return { i: I[n], mesh };
+      return { i: I[n], r, mesh };
     });
-    // torso: a tapered body that's oriented to the shoulders, so the number sits on the back
-    const tg = new THREE.CylinderGeometry(0.17, 0.145, 1, 20);
-    this.torso = shadow(new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ map: shirtTex, roughness: 0.8 })));
-    this.pelvisMesh = shadow(new THREE.Mesh(sph, this.mats.shorts)); this.pelvisMesh.scale.set(0.165, 0.12, 0.13);
-    // head with hair and a visor cap
+    // torso: a tapered body oriented to the shoulders. Its texture's middle is the back.
+    this.torsoMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+    this.torso = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.145, 1, 20), this.torsoMat));
+    this.pelvisMesh = shadow(new THREE.Mesh(sph, this.mats.thigh)); this.pelvisMesh.scale.set(0.165, 0.12, 0.13);
+    // head: skin, hair, visor cap and eyes; avatars add hats, beards and so on
     this.headG = new THREE.Group(); scene.add(this.headG);
     const head = new THREE.Mesh(sph, this.mats.skin); head.scale.set(0.105, 0.12, 0.11); head.castShadow = true; this.headG.add(head);
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 10, 0, Math.PI * 2, 0, 1.4), this.mats.hair);
-    hair.position.set(0, 0.012, -0.012); hair.castShadow = true; this.headG.add(hair);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 8, 0, Math.PI * 2, 0, 1.05), this.mats.cap);
-    cap.position.y = 0.02; cap.castShadow = true; this.headG.add(cap);
+    this.hair = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 10, 0, Math.PI * 2, 0, 1.4), this.mats.hair);
+    this.hair.position.set(0, 0.012, -0.012); this.hair.castShadow = true; this.headG.add(this.hair);
+    this.cap = new THREE.Group(); this.headG.add(this.cap);
+    const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 8, 0, Math.PI * 2, 0, 1.05), this.mats.cap);
+    capDome.position.y = 0.02; capDome.castShadow = true; this.cap.add(capDome);
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 16, 1, false, -Math.PI / 2, Math.PI), this.mats.cap);
-    brim.position.set(0, 0.04, 0.06); brim.scale.set(1, 1, 0.9); brim.castShadow = true; this.headG.add(brim);
-    // shoes: white upper on a coloured sole, with a sock above
+    brim.position.set(0, 0.04, 0.06); brim.scale.set(1, 1, 0.9); brim.castShadow = true; this.cap.add(brim);
+    this.eyes = new THREE.Group(); this.headG.add(this.eyes);
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x15100c, roughness: 0.3 });
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(sph, eyeMat); e.scale.setScalar(0.011); e.position.set(s * 0.04, 0.014, 0.1); this.eyes.add(e); }
+    this.headAcc = new THREE.Group(); this.headG.add(this.headAcc);
+    this.bodyAcc = new THREE.Group(); scene.add(this.bodyAcc);
+    this.shAcc = [new THREE.Group(), new THREE.Group()]; this.shAcc.forEach((g) => scene.add(g));
+    // shoes: an upper on a sole, with a sock above
     this.shoes = [0, 1].map(() => {
       const g = new THREE.Group();
       const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.15, 4, 10), this.mats.shoe);
@@ -95,6 +93,7 @@ export class Ragdoll {
     });
     this.socks = [0, 1].map(() => shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.045, 0.09, 12), this.mats.sock)));
     this.band = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.05, 12), this.mats.band));
+    this.torsoW = 1; this.limbK = 1;
     // paddle: textured composite face, edge guard and a wrapped grip
     const faceTex = tex(128, 160, (x, w, h) => {
       x.fillStyle = hex(colors.paddle); x.fillRect(0, 0, w, h);
@@ -129,6 +128,44 @@ export class Ragdoll {
     this.padShadow.scale.set(1, 0.7, 1);
     scene.add(this.padShadow);
     this.tmpM = new THREE.Matrix4();
+    this.dress(colors.avatar || 'pro', colors);
+  }
+
+  /**
+   * Put an avatar's look on this body. Purely visual: the skeleton, reach and
+   * physics are the same for every avatar. `team` colours the Pro avatar and the paddle.
+   */
+  dress(id, team = this.team) {
+    const A = AVATARS[id] || AVATARS.pro;
+    this.team = team; this.avatar = AVATARS[id] ? id : 'pro';
+    for (const [k, [c, r, m]] of Object.entries(A.mats)) {
+      const mt = this.mats[k]; mt.color.set(c); mt.roughness = r; mt.metalness = m;
+    }
+    const from = { shirt: team.shirt, thigh: team.shorts, skin: team.skin, arm: team.skin, calf: team.skin, hand: team.skin, sole: team.paddle, cap: team.shorts };
+    for (const k of A.team || []) this.mats[k].color.set(from[k]);
+    if (!A.mats.band) this.mats.band.color.set(team.paddle);
+    this.hair.visible = !!A.hair; this.cap.visible = !!A.cap; this.eyes.visible = A.eyes !== false;
+    this.torsoW = A.torsoW ?? 1; this.limbK = A.limbK ?? 1; this.headG.scale.setScalar(A.headS ?? 1);
+    const paint = (fn) => {
+      const c = document.createElement('canvas'); c.width = c.height = 256;
+      fn(c.getContext('2d'), 256, 256);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      return t;
+    };
+    this.torsoMat.map?.dispose(); this.torsoMat.emissiveMap?.dispose();
+    this.torsoMat.map = paint((x, w, h) => A.torso(x, w, h, { shirt: team.shirt, number: team.number }));
+    this.torsoMat.emissiveMap = A.glow ? paint(A.glow) : null;
+    this.torsoMat.emissive.set(A.glow ? 0xffffff : 0x000000);
+    this.torsoMat.emissiveIntensity = 1.6;
+    this.torsoMat.metalness = A.mats.shirt[2]; this.torsoMat.roughness = A.mats.shirt[1];
+    this.torsoMat.needsUpdate = true;
+    for (const g of [this.headAcc, this.bodyAcc, ...this.shAcc]) {
+      for (const c of [...g.children]) { g.remove(c); c.material?.dispose?.(); }
+    }
+    A.build?.({
+      head: this.headAcc, body: this.bodyAcc, sh: this.shAcc,
+      M: (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }),
+    });
   }
 
   /** Push the chest back on a hard hit. */
@@ -245,22 +282,25 @@ export class Ragdoll {
       l.mesh.position.copy(P[l.a]).addScaledVector(d, 0.5);
       q.setFromUnitVectors(UP, d.normalize());
       l.mesh.quaternion.copy(q);
-      l.mesh.scale.set(1, L, 1);
+      l.mesh.scale.set(this.limbK, L, this.limbK);
     }
-    for (const j of this.joints) j.mesh.position.copy(P[j.i]);
+    for (const j of this.joints) { j.mesh.position.copy(P[j.i]); j.mesh.scale.setScalar(j.r * this.limbK); }
     // body frame from the shoulders: x across, y up the spine, z forward
     const across = v3().subVectors(P[I.sR], P[I.sL]).normalize();
     const spine = v3().subVectors(P[I.chest], P[I.pelvis]);
     const sl = spine.length();
     spine.normalize();
-    const fwd = v3().crossVectors(across, spine).normalize();
+    const fwd = v3().crossVectors(spine, across).normalize(); // the way the player faces
     const x = v3().crossVectors(spine, fwd).normalize();
     this.tmpM.makeBasis(x, spine, fwd);
     this.torso.quaternion.setFromRotationMatrix(this.tmpM);
-    // the shirt texture's middle (the number) faces backwards
-    this.torso.rotateY(Math.PI / 2);
     this.torso.position.copy(P[I.pelvis]).addScaledVector(spine, sl * 0.55);
-    this.torso.scale.set(1, sl + 0.14, 0.78);
+    const tw = this.torsoW;
+    this.torso.scale.set(tw, sl + 0.14, 0.78 * tw);
+    this.bodyAcc.position.copy(this.torso.position); this.bodyAcc.quaternion.copy(this.torso.quaternion);
+    this.shAcc[0].position.copy(P[I.sR]); this.shAcc[1].position.copy(P[I.sL]);
+    this.shAcc[0].quaternion.copy(this.torso.quaternion); this.shAcc[1].quaternion.copy(this.torso.quaternion);
+    this.pelvisMesh.scale.set(0.165 * tw, 0.12, 0.13 * tw);
     this.pelvisMesh.position.copy(P[I.pelvis]);
     this.pelvisMesh.quaternion.copy(this.torso.quaternion);
     const hf = v3(fwd.x, 0, fwd.z).normalize();

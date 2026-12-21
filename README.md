@@ -2,7 +2,7 @@
 
 A realistic, competitive 3D singles pickleball game that runs in the browser (Three.js, no build step).
 
-A native iOS and Android app built with Capacitor, playable in landscape on phones and tablets, and also in a desktop browser.
+A native iOS and Android app built with Capacitor, playable in landscape or portrait on phones and tablets, and also in a desktop browser.
 
 ## Play
 
@@ -15,6 +15,9 @@ npm run server     # the online match server, on ws://localhost:8787
 **Touch, pull, push, lift.** Every shot is one gesture on the pad under your right thumb (or a press and drag with the left mouse button):
 - **Where you touch down picks the stroke.** Left or right half: backhand or forehand. Top half: meet the ball out in front with a flat punch, or a smash overhead. Bottom half: let it come to you and brush up for topspin.
 - **Pull down for power.** The further you pull, the harder the swing. Short is a dink or drop, medium a drive, a full pull a rip that's easy to put long.
+- **Or slide forward for a soft, high shot.** Sliding forward from where you touched (no pull first) is a light power slider with the paddle face held open: dinks, drops and lobs. Up to about half power.
+- **Cancel.** Slide back down past the lock point to set the power again, or let go in the red strip at the bottom of the screen to cancel the swing.
+- **Look.** Menu, Customize: six characters (Pro, Knight, Alien, Dwarf, The Boss, Robo-7) and four settings (Night Stadium, Coliseum, Pyramid Summit, Boxing Ring). Visual only: every character plays identically. Graphics can be Auto (steps down if frames run long), High, Medium or Low.
 - **Push forward to aim.** The moment the finger turns forward, power is locked; the forward stroke's direction points across the other court.
 - **Lifting swings.** A marker on the court shows where a clean, on-time hit would land, and turns red if it would find the net.
 - **Execution decides where it really goes.** Swing late and the ball is pushed to your off side; early and it's pulled across. Off-centre hits lose pace and fly off line.
