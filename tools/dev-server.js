@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 
-const root = new URL('.', import.meta.url).pathname;
+const root = new URL('..', import.meta.url).pathname; // the repo root
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 const port = Number(process.env.PORT) || 8080;
 
