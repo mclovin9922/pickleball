@@ -7,4 +7,6 @@ mkdirSync(out);
 for (const p of ['index.html', 'manifest.webmanifest', 'src', 'vendor', 'assets/fonts', 'assets/chars', 'assets/icon-192.png', 'assets/icon-512.png']) {
   cpSync(new URL(`../${p}`, import.meta.url).pathname, out + p, { recursive: true });
 }
+// the privacy policy and support page, served next to the game (the App Store links to them)
+for (const p of ['privacy.html', 'support.html']) cpSync(new URL(`../store/${p}`, import.meta.url).pathname, out + p);
 console.log('Built www/');

@@ -38,6 +38,8 @@ const KEY = 'pb-career';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
 const store = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch {} };
 
+const owned = () => { try { return JSON.parse(globalThis.localStorage?.getItem('pb-owned') || '[]'); } catch { return []; } };
+
 export const career = {
   /** How many rivals in a row you've beaten (0 to 8). */
   get beaten() { return Math.min(RIVALS.length, load().beaten || 0); },
@@ -45,6 +47,8 @@ export const career = {
   unlocked() {
     const a = new Set(['pro', 'retiree', 'hooper', 'sarge', 'clown']), c = new Set(['stadium']);
     RIVALS.slice(0, this.beaten).forEach((r) => { if (r.reward.avatar) a.add(r.reward.avatar); if (r.reward.court) c.add(r.reward.court); });
+    // the All-Access Pass (an in-app purchase, see store.js) unlocks every cosmetic
+    if (owned().includes('all_access')) RIVALS.forEach((r) => { if (r.reward.avatar) a.add(r.reward.avatar); if (r.reward.court) c.add(r.reward.court); });
     return { avatars: a, courts: c };
   },
   /** Record a win over rival i. Returns the reward if it was new. */

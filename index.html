@@ -327,6 +327,13 @@ body.drilling .bug{display:block}
   .msgs .call .sc{font-size:28px}.msgs .call .who{font-size:14px}.msgs .call .hint{flex-basis:100%;font-size:11.5px}
   .msgs .toast,.msgs .banner,.msgs .shout,.msgs .q{text-align:center}
 }
+.sec{font-size:13px;letter-spacing:.14em;text-transform:uppercase;opacity:.75;margin:18px 0 6px}
+.shop .item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);margin:6px 0}
+.shop .item div{flex:1}.shop .item b{display:block}.shop .item small{opacity:.75}
+.opt.danger{color:#ff8a80;border-color:rgba(255,138,128,.5)}
+a.opt{text-decoration:none;display:inline-flex;align-items:center;color:inherit}
+.rk .r .acts{margin-left:6px;background:none;border:0;color:inherit;opacity:.6;font-size:18px;padding:4px 8px;cursor:pointer}
+.rk .menu{display:flex;gap:8px;flex-wrap:wrap;padding:6px 0 10px 34px}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
@@ -416,6 +423,19 @@ body.drilling .bug{display:block}
         <div class="row touch-only" id="fitRow"><span class="lbl">Bottom cut off? Fit screen</span></div>
       </div>
     </div>
+    <h2 class="sec">Shop</h2>
+    <div class="shop" id="shopList"></div>
+    <div class="btns"><button class="opt" id="restoreBtn">Restore purchases</button></div>
+    <p class="lbl" id="shopStatus"></p>
+    <h2 class="sec">Account</h2>
+    <p class="lbl" id="acctInfo"></p>
+    <div class="btns">
+      <a class="opt" id="privacyLink" href="https://pickleball-showdown.vercel.app/privacy.html" target="_blank" rel="noopener">Privacy policy</a>
+      <a class="opt" id="supportLink" href="https://pickleball-showdown.vercel.app/support.html" target="_blank" rel="noopener">Help &amp; contact</a>
+      <button class="opt" id="unblockBtn">Unblock all players</button>
+      <button class="opt danger" id="deleteBtn">Delete my account</button>
+    </div>
+    <p class="lbl" id="acctStatus"></p>
   </div>
 </div>
 
@@ -517,6 +537,8 @@ body.drilling .bug{display:block}
     <p id="oS"></p>
     <div class="stats" id="oStats"></div>
     <div class="btns"><button class="go" id="again">Rematch</button><button class="opt" id="menuBtn">Change settings</button></div>
+    <div class="btns" id="oppActs" hidden><button class="opt" id="oppReport">Report opponent</button><button class="opt" id="oppBlock">Block opponent</button></div>
+    <p class="lbl" id="oppStatus"></p>
   </div>
 </div>
 

@@ -1,3 +1,5 @@
+import { nameProblem } from './names.js';
+import { store } from './store.js';
 import { COURT, DIFFICULTY, clamp } from './constants.js';
 import { Renderer, QUALITY } from './render.js';
 import { SETTINGS } from './settings.js';
@@ -134,6 +136,8 @@ const hud = {
       [Math.round(g.topSpeed * 2.237), 'fastest ball, mph'],
     ];
     $('oStats').innerHTML = st.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+    const opp = g.mode === 'online' ? net?.oppId : null;
+    $('oppActs').hidden = !opp; $('oppStatus').textContent = ''; $('oppActs').dataset.id = opp || '';
     $('over').hidden = false;
     if (won) hapticWin();
     if (g.mode === 'cpu') cloud.recordCpu(won);
@@ -313,7 +317,7 @@ $('lookDone').onclick = () => show('home');
 $('tQuick').onclick = () => show('menu');
 $('tDrills').onclick = () => { drawDrills(); show('drills'); };
 $('tCareer').onclick = () => { drawCareer(); show('career'); };
-$('tSettings').onclick = () => show('settings');
+$('tSettings').onclick = () => { show('settings'); drawShop(); drawAccount(); };
 $('tHow').onclick = () => { $('how').hidden = false; };
 
 // ---------- profile and leaderboard (Supabase) ----------
@@ -333,14 +337,33 @@ const drawRanks = async () => {
   const res = await cloud.leaderboard(rkKind);
   if (!res.ok) { list.innerHTML = `<div class="empty">${esc(res.error)}</div>`; return; }
   if (!res.rows.length) { list.innerHTML = `<div class="empty">${rkKind === 'ranked' ? 'No ranked online matches yet.' : 'No players yet. Be the first: pick a name above.'}</div>`; return; }
-  const myId = cloud.me?.id;
-  list.innerHTML = res.rows.map((r, i) => {
+  const myId = cloud.me?.id, blocked = cloud.blocked();
+  rkRows = res.rows.filter((r) => !blocked.has(r.id));
+  list.innerHTML = rkRows.map((r, i) => {
     const av = AVATARS[r.avatar] ? AVATARS[r.avatar].name : 'Pro';
     const sub = rkKind === 'ranked' ? `${r.ranked_wins}–${r.ranked_losses} · ${av}` : `${r.drill_stars}★ drills · ${r.cpu_wins} wins · ${av}`;
     const score = rkKind === 'ranked' ? r.rating : `${r.career_beaten}/8`;
-    return `<div class="r${r.id === myId ? ' you' : ''}"><i>${i + 1}</i><div><b>${esc(r.name)}</b><small>${esc(sub)}</small></div><em>${score}</em></div>`;
+    const acts = r.id === myId ? '' : `<button class="acts" data-i="${i}" aria-label="Report or block ${esc(r.name)}">⋯</button>`;
+    return `<div class="r${r.id === myId ? ' you' : ''}"><i>${i + 1}</i><div><b>${esc(r.name)}</b><small>${esc(sub)}</small></div><em>${score}</em>${acts}</div>`;
   }).join('');
 };
+let rkRows = [];
+// Report or block a player from their leaderboard row (App Store guideline 1.2).
+$('rkList').addEventListener('click', (e) => {
+  const b = e.target.closest('.acts'); if (!b) return;
+  const row = b.closest('.r'), r = rkRows[+b.dataset.i];
+  if (row.nextElementSibling?.classList.contains('menu')) { row.nextElementSibling.remove(); return; }
+  document.querySelectorAll('#rkList .menu').forEach((m) => m.remove());
+  const m = document.createElement('div'); m.className = 'menu';
+  m.innerHTML = '<button class="opt" data-a="name">Report offensive name</button><button class="opt" data-a="cheating">Report cheating</button><button class="opt" data-a="block">Block</button>';
+  m.onclick = async (ev) => {
+    const a = ev.target.dataset.a; if (!a) return;
+    if (a === 'block') { cloud.block(r.id); drawRanks(); return; }
+    const res = await cloud.report(r.id, a);
+    m.textContent = res.ok ? 'Thanks. We review every report.' : res.error;
+  };
+  row.after(m);
+});
 $('rk-tour').onclick = () => { rkKind = 'tour'; drawRanks(); };
 $('rk-ranked').onclick = () => { rkKind = 'ranked'; drawRanks(); };
 const openRanks = () => { drawMe(); show('ranks'); drawRanks(); };
@@ -348,7 +371,8 @@ $('tRanks').onclick = openRanks;
 $('meChip').onclick = () => { openRanks(); if (!cloud.me) setTimeout(() => $('pName').focus(), 50); };
 $('pSave').onclick = async () => {
   const n = $('pName').value.trim();
-  if (n.length < 3) { $('pStatus').textContent = 'Pick a name of at least 3 characters.'; return; }
+  const bad = nameProblem(n);
+  if (bad) { $('pStatus').textContent = bad; return; }
   $('pSave').disabled = true; $('pStatus').textContent = 'Saving…';
   const r = await cloud.setName(n, choice.avatar);
   $('pSave').disabled = false;
@@ -357,7 +381,54 @@ $('pSave').onclick = async () => {
 };
 $('pName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pSave').click(); });
 drawMe();
-cloud.start().then(() => { drawMe(); lockedRefresh.forEach((f) => f()); });
+cloud.start().then(() => { drawMe(); lockedRefresh.forEach((f) => f()); store.init(cloud.me?.id); });
+
+// ---------- report or block an online opponent ----------
+$('oppReport').onclick = async () => {
+  const r = await cloud.report($('oppActs').dataset.id, 'other', 'after an online match');
+  $('oppStatus').textContent = r.ok ? 'Thanks. We review every report.' : r.error;
+};
+$('oppBlock').onclick = () => { cloud.block($('oppActs').dataset.id); $('oppStatus').textContent = 'Blocked. You won\'t be matched with them again.'; };
+
+// ---------- shop (cosmetics only) and account ----------
+const drawShop = async () => {
+  const items = await store.catalogue();
+  $('shopList').innerHTML = items.map((p, i) => {
+    const own = store.owns(p.id);
+    const btn = own ? '<em>Owned</em>' : store.available ? `<button class="go" data-buy="${i}" ${p.price ? '' : 'disabled'}>${esc(p.price || '…')}</button>` : '<em>In the iPhone app</em>';
+    return `<div class="item"><div><b>${esc(p.name)}</b><small>${esc(p.blurb)}</small></div>${btn}</div>`;
+  }).join('');
+  $('shopList').onclick = async (e) => {
+    const b = e.target.closest('[data-buy]'); if (!b) return;
+    b.disabled = true; $('shopStatus').textContent = 'Opening the App Store…';
+    const r = await store.buy(items[+b.dataset.buy]);
+    $('shopStatus').textContent = r.ok ? 'Thanks! Everything is unlocked.' : r.cancelled ? '' : r.error;
+    drawShop();
+  };
+  $('restoreBtn').hidden = !store.available;
+};
+store.onChange = () => { lockedRefresh.forEach((f) => f()); };
+$('restoreBtn').onclick = async () => {
+  $('shopStatus').textContent = 'Restoring…';
+  const r = await store.restore();
+  $('shopStatus').textContent = r.ok ? (r.count ? 'Purchases restored.' : 'No purchases found for this Apple ID.') : r.error;
+  drawShop();
+};
+const drawAccount = () => {
+  const m = cloud.me;
+  $('acctInfo').textContent = m ? `Signed in as ${m.name}. Deleting your account removes your name, ratings and cloud save for good. Purchases stay with your Apple ID.` : 'No account yet: one is made only when you pick a player name.';
+  $('deleteBtn').hidden = !m && !cloud.hasSession?.();
+  $('acctStatus').textContent = '';
+};
+$('unblockBtn').onclick = () => { cloud.unblockAll(); $('acctStatus').textContent = 'Unblocked everyone.'; };
+$('deleteBtn').onclick = async () => {
+  if (!confirm('Delete your Pickleball Showdown account? Your player name, ratings and cloud save are removed for good. This can\'t be undone.')) return;
+  $('deleteBtn').disabled = true; $('acctStatus').textContent = 'Deleting…';
+  const r = await cloud.deleteAccount();
+  $('deleteBtn').disabled = false;
+  if (r.ok) { $('pName').value = ''; $('nameIn').value = ''; drawMe(); drawAccount(); $('acctStatus').textContent = 'Your account was deleted.'; }
+  else $('acctStatus').textContent = r.error;
+};
 document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => show(b.dataset.back); });
 
 let mode = { kind: 'quick' }; // what the next rematch should be: a quick match or a career rival
@@ -433,6 +504,8 @@ async function ensureNet() {
   const name = (cloud.me?.name || $('nameIn').value.trim()).slice(0, 16);
   const url = serverUrl();
   if (!name) { status('Pick a player name first.'); $('nameIn').focus(); return null; }
+  const bad = nameProblem(name);
+  if (bad) { status(bad); $('nameIn').focus(); return null; }
   if (!/^wss?:\/\//.test(url)) { status(MATCH_SERVER ? 'Online play is down right now.' : 'Online play is not open yet: the match server is not hosted.'); return null; }
   choice.name = name; if (!MATCH_SERVER) choice.server = url; save();
   if (net) return net;
@@ -487,7 +560,7 @@ $('tOnline').onclick = () => {
 };
 $('onlineBack').onclick = () => { net?.leaveQueue(); searching(false); leaveOnline(); show('home'); };
 function searching(on) { $('quickBtn').hidden = on; $('cancelQ').hidden = !on; if (!on) $('cpuInstead').hidden = true; }
-$('quickBtn').onclick = async () => { const n = await ensureNet(); n?.quick(); };
+$('quickBtn').onclick = async () => { const n = await ensureNet(); n?.quick([...cloud.blocked()]); };
 $('cancelQ').onclick = () => { net?.leaveQueue(); searching(false); status('Stopped searching.'); };
 $('cpuInstead').onclick = () => { net?.leaveQueue(); searching(false); leaveOnline(); beginCpu(); };
 $('createBtn').onclick = async () => { const n = await ensureNet(); n?.create(); };

@@ -49,7 +49,7 @@ export class Net {
   send(m) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
   ping() { this.send({ t: 'ping', c: performance.now() }); }
 
-  quick() { this.send({ t: 'quick' }); }
+  quick(blocks = []) { this.send({ t: 'quick', blocks }); }
   leaveQueue() { this.send({ t: 'leave' }); }
   create() { this.send({ t: 'create' }); }
   join(code) { this.send({ t: 'join', code: code.toUpperCase() }); }
@@ -121,7 +121,8 @@ export class Net {
       case 'start':
         this.id = m.you;
         this.poses = [];
-        h.start?.({ oppName: m.opp.name, oppRating: m.opp.rating, settings: m.settings, ranked: m.ranked });
+        this.oppId = m.opp.id || null;
+        h.start?.({ oppId: this.oppId, oppName: m.opp.name, oppRating: m.opp.rating, settings: m.settings, ranked: m.ranked });
         break;
       case 'serve': {
         const s = m.setup;

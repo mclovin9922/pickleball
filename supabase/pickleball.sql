@@ -51,3 +51,68 @@ create trigger pb_saves_touch before update on public.pb_saves for each row exec
 alter table public.pb_players add column if not exists season text not null default '';
 alter table public.pb_players add column if not exists best_rating integer not null default 1200;
 create index if not exists pb_players_season_rating on public.pb_players (season, rating desc);
+
+-- ===== App Store requirements: offensive-name filter, player reports, in-app account deletion =====
+
+-- Names: block offensive words, also when spelled with digits or separators (f.u_c-k, sh1t).
+-- Keep this list in step with src/names.js.
+create or replace function public.pb_name_ok(n text) returns boolean
+language sql immutable set search_path = '' as $$
+  select not exists (
+    select 1 from unnest(array[
+      'fuck','fuk','fck','shit','bitch','btch','cunt','dick','cock','pussy','penis','vagina','boob','tits','titty',
+      'slut','whore','fag','nigger','nigga','nigg','chink','kike','gook','wetback','tranny','retard',
+      'rapist','nazi','hitler','kkk','porn','jizz','dildo','horny','milf','bastard',
+      'asshole','twat','wank','prick','bollock','molest','pedophile','paedo','incest','killyourself','suicide',
+      'terrorist','heil','dyke','negro','beaner','raghead','towelhead','skank','douche','sexy'
+    ]) as w
+    where translate(regexp_replace(lower(n), '[ _.-]', '', 'g'), '013457@$', 'oieastas') like '%' || w || '%'
+  );
+$$;
+alter table public.pb_players drop constraint if exists pb_players_name_clean;
+alter table public.pb_players add constraint pb_players_name_clean check (public.pb_name_ok(name));
+
+-- Reports: a player can report another (once each). Nobody can read reports through the API.
+create table if not exists public.pb_reports (
+  id bigint generated always as identity primary key,
+  reporter uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  reported uuid not null references public.pb_players(id) on delete cascade,
+  reason text not null check (reason in ('name','cheating','quitting','other')),
+  note text check (char_length(note) <= 300),
+  created_at timestamptz not null default now(),
+  unique (reporter, reported),
+  check (reporter <> reported)
+);
+alter table public.pb_reports enable row level security;
+create policy "pb player files own reports" on public.pb_reports for insert to authenticated with check ((select auth.uid()) = reporter);
+revoke all on public.pb_reports from anon, authenticated;
+grant insert (reported, reason, note) on public.pb_reports to authenticated;
+
+-- three different players reporting someone hides them from leaderboards until reviewed
+alter table public.pb_players add column if not exists flagged boolean not null default false;
+create or replace function public.pb_flag_reported() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if (select count(*) from public.pb_reports where reported = new.reported) >= 3 then
+    update public.pb_players set flagged = true where id = new.reported;
+  end if;
+  return new;
+end $$;
+drop trigger if exists pb_reports_flag on public.pb_reports;
+create trigger pb_reports_flag after insert on public.pb_reports for each row execute function public.pb_flag_reported();
+revoke execute on function public.pb_flag_reported() from public, anon, authenticated;
+
+-- Delete my account (Apple guideline 5.1.1(v)). Removes the player's game data. The sign-in itself is
+-- removed only for the game's guest accounts, so another app's account in this project is never deleted here.
+create or replace function public.pb_delete_me() returns void
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  delete from public.pb_reports where reporter = uid or reported = uid;
+  delete from public.pb_saves where player_id = uid;
+  delete from public.pb_players where id = uid;
+  delete from auth.users where id = uid and is_anonymous;
+end $$;
+revoke execute on function public.pb_delete_me() from public, anon;
+grant execute on function public.pb_delete_me() to authenticated;

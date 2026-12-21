@@ -22,9 +22,36 @@ The game is a web app wrapped as a native iOS app with [Capacitor](https://capac
 2. Choose platform iOS, use the same bundle ID, and fill in the name and SKU.
 3. Fill in the listing from `store/listing.md`.
 4. Upload `store/screenshots/`.
-5. Paste the URL where you host `store/privacy.html`.
-6. Under **App Privacy**, choose **Data Not Collected**.
-7. Answer the age rating questions: all "None", which gives 4+.
+5. **Privacy Policy URL:** `https://pickleball-showdown.vercel.app/privacy.html`. **Support URL:** `https://pickleball-showdown.vercel.app/support.html`. Before submitting, replace `SUPPORT_EMAIL` in `store/support.html` with a real address you check.
+6. **App Privacy:** answer as below. Choose "No" for tracking.
+
+   | Data type | Collected | Linked to the user | Used for tracking | Purpose |
+   |---|---|---|---|---|
+   | Contact Info | No | | | |
+   | User Content › Other (player name) | Yes | Yes | No | App Functionality |
+   | Identifiers › User ID (random account ID) | Yes | Yes | No | App Functionality |
+   | Purchases › Purchase History | Yes | Yes | No | App Functionality |
+   | Usage Data › Product Interaction (stats, ratings) | Yes | Yes | No | App Functionality |
+   | Everything else | No | | | |
+
+7. **Age rating:** answer "None" to everything except **Unrestricted Web Access: No** and the user-generated content question: say players can pick public names, which are filtered, and can report and block. This usually gives 4+ or 9+.
+8. **In-app purchases:** create them first (see `store/PAYMENTS.md`), then attach them to this version.
+9. **App Review notes:** paste something like:
+   > Online play: tap Online, pick a player name, then Find ranked match. With no other player waiting, after 30 seconds it offers a CPU match. To test with two devices, both tap Find ranked match.
+   > Shop: Settings › Shop. The All-Access Pass is cosmetic only. Restore purchases is next to it.
+   > Account deletion: Settings › Account › Delete my account.
+   > Reporting and blocking: tap ⋯ next to any name on the Leaderboard, or use the buttons after an online match.
+
+## Apple requirements this build already meets
+
+- **Account deletion (5.1.1(v)):** Settings › Account › Delete my account deletes the player's name, stats, ratings, cloud save and reports from the database, immediately.
+- **User-generated content (1.2):** player names are the only user content. Offensive names are blocked both in the app and by the database. Players can report names or cheating and block players from the leaderboard and after online matches; blocked players are never matched again. Three reports hide a player from leaderboards until you review them (see "Moderation" below). The support page has contact details.
+- **Purchases (3.1.1):** cosmetic items use Apple's in-app purchase, with a Restore purchases button.
+- **Works for the reviewer:** keep the match server on Render's **Starter** plan so it's always on. On the free plan it sleeps and the reviewer may see it fail.
+
+## Moderation
+
+Reports land in the `pb_reports` table in Supabase (project Plumb CA). Players with three or more reports get `flagged = true` in `pb_players` and drop off leaderboards. To review: in the Supabase dashboard, open **Table Editor › pb_reports**. To clear a player, set `flagged` back to false; to ban a bad name, edit their `name` or delete the row.
 
 ## 4. Upload a build
 1. In Xcode, set the version (1.0) and build number (1) on the App target.
@@ -42,4 +69,4 @@ Edit `design/icon.html` or `design/splash.html`, then run `npm run icons`.
 The `android/` project is ready too. Run `npm run android` to open it in Android Studio. Build a signed App Bundle with **Build › Generate Signed Bundle** and upload it in the Play Console.
 
 ## Online play in the app
-Before you submit a build with **Play online**, deploy the match server behind TLS. Then set the app's default server address in `defaultServer()` in `src/main.js` to its `wss://` address. iOS blocks plain `ws://`. If the server isn't ready yet, Apple's reviewer must still be able to use the app, so either hide the online button or make sure it shows a clear "server unavailable" message. Setup is in `docs/MULTIPLAYER.md`.
+Before you submit, deploy the match server (see `docs/MULTIPLAYER.md`, Render takes about 10 minutes) and put its `wss://` address in `MATCH_SERVER` in `src/net.js`. iOS blocks plain `ws://`. Also turn on **Allow anonymous sign-ins** in Supabase (Authentication › Sign In / Providers): player names and ranked play need it. Without a server, the Online screen says the server isn't hosted yet, which is acceptable to review but looks unfinished.

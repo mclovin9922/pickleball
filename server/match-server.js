@@ -96,6 +96,8 @@ setInterval(() => {
   for (let i = 0; i < queue.length; i++) {
     for (let j = i + 1; j < queue.length; j++) {
       const a = queue[i], b = queue[j];
+      const blocked = (x, y) => y.p.who.id && x.blocks.has(y.p.who.id);
+      if (blocked(a, b) || blocked(b, a)) continue; // either blocked the other: never pair them
       if (Math.abs(a.p.who.rating - b.p.who.rating) <= Math.max(win(a), win(b))) {
         queue.splice(j, 1); queue.splice(i, 1);
         new Match(a.p, b.p, null, RANKED);
@@ -127,7 +129,7 @@ class Match {
     this.ref.start(Math.random() < 0.5 ? 0 : 1);
     this.players.forEach((p, i) => {
       const o = this.players[1 - i];
-      send(p.ws, { t: 'start', you: i, opp: { name: o.who.name, rating: o.who.rating }, settings: this.settings, ranked: this.ranked });
+      send(p.ws, { t: 'start', you: i, opp: { id: o.who.id, name: o.who.name, rating: o.who.rating }, settings: this.settings, ranked: this.ranked });
     });
     this.timer = setInterval(() => this.tick(), 1000 / 120);
     setTimeout(() => this.serve(), 1200);
@@ -272,7 +274,7 @@ wss.on('connection', (ws) => {
         break;
       case 'quick':
         if (!p.who || p.match || inQueue()) break;
-        queue.push({ p, since: now() });
+        queue.push({ p, since: now(), blocks: new Set((Array.isArray(m.blocks) ? m.blocks : []).slice(0, 200).map(String)) });
         send(ws, { t: 'queued', waited: 0, range: WINDOW0, players: queue.length, cpu: false });
         break;
       case 'leave': {
@@ -297,7 +299,7 @@ wss.on('connection', (ws) => {
       }
       case 'top':
         if (SERVICE) {
-          supa(`/rest/v1/pb_players?season=eq.${season()}&or=(ranked_wins.gt.0,ranked_losses.gt.0)&select=name,rating,ranked_wins,ranked_losses&order=rating.desc&limit=10`)
+          supa(`/rest/v1/pb_players?flagged=eq.false&season=eq.${season()}&or=(ranked_wins.gt.0,ranked_losses.gt.0)&select=name,rating,ranked_wins,ranked_losses&order=rating.desc&limit=10`)
             .then((rows) => send(ws, { t: 'top', list: rows.map((r) => ({ name: r.name, rating: r.rating, wins: r.ranked_wins, losses: r.ranked_losses })) }))
             .catch(() => send(ws, { t: 'top', list: [] }));
         } else {

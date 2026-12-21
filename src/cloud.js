@@ -79,6 +79,7 @@ function applyLocal(s) {
 const totalStars = (d) => Math.min(15, Object.values(d || {}).reduce((a, b) => a + (b || 0), 0));
 const nice = (e) => (/anonymous/i.test(e.message) ? 'Guest sign-in is turned off on the server.'
   : e.code === '23505' ? 'That name is taken. Try another.'
+  : e.code === '23514' && /clean/.test(e.message) ? 'That name isn\'t allowed. Pick another.'
   : e.code === '23514' ? 'Names are 3 to 16 letters, numbers, spaces, dots, dashes or underscores.'
   : e instanceof TypeError ? 'Can\'t reach the server. Check your connection.' : e.message);
 
@@ -106,6 +107,33 @@ export const cloud = {
       session.named = true; write(SESSION, session);
       await this.sync();
       return { ok: true, me };
+    } catch (e) { return { ok: false, error: nice(e) }; }
+  },
+
+  hasSession() { return !!session?.access_token; },
+
+  /** Report another player (once each). reason: name | cheating | quitting | other. */
+  async report(id, reason, note = '') {
+    try {
+      if (!session?.named) return { ok: false, error: 'Pick a player name first, so reports can\'t be anonymous spam.' };
+      await ensure();
+      await call('/rest/v1/pb_reports', { method: 'POST', body: { reported: id, reason, note: note.slice(0, 300) } });
+      return { ok: true };
+    } catch (e) { return { ok: false, error: e.code === '23505' ? 'You already reported this player.' : nice(e) }; }
+  },
+
+  /** Players this device has blocked: hidden from leaderboards and never matched online. */
+  blocked() { return new Set(read('pb-blocked', [])); },
+  block(id) { const b = this.blocked(); b.add(id); write('pb-blocked', [...b]); },
+  unblockAll() { write('pb-blocked', []); },
+
+  /** Delete this player's account and everything the cloud holds for them (App Store 5.1.1(v)). */
+  async deleteAccount() {
+    try {
+      if (session?.access_token) { await ensure(); await call('/rest/v1/rpc/pb_delete_me', { method: 'POST', body: {} }); }
+      session = null; me = null; write(SESSION, null);
+      this.onChange?.();
+      return { ok: true };
     } catch (e) { return { ok: false, error: nice(e) }; }
   },
 
@@ -151,7 +179,7 @@ export const cloud = {
   /** Top players. kind: 'tour' (career, then drill stars, then CPU wins) or 'ranked' (online rating). */
   async leaderboard(kind = 'tour') {
     const order = kind === 'ranked' ? 'rating.desc,ranked_wins.desc' : 'career_beaten.desc,drill_stars.desc,cpu_wins.desc,created_at.asc';
-    const filter = kind === 'ranked' ? `&season=eq.${new Date().toISOString().slice(0, 7)}&or=(ranked_wins.gt.0,ranked_losses.gt.0)` : '';
+    const filter = '&flagged=eq.false' + (kind === 'ranked' ? `&season=eq.${new Date().toISOString().slice(0, 7)}&or=(ranked_wins.gt.0,ranked_losses.gt.0)` : '');
     try {
       const rows = await call(`/rest/v1/pb_players?select=id,name,avatar,career_beaten,drill_stars,cpu_wins,rating,ranked_wins,ranked_losses&order=${order}${filter}&limit=50`, { auth: false });
       return { ok: true, rows };
