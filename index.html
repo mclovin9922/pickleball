@@ -84,18 +84,19 @@ body.touch .desk-only{display:none!important}
 .stick.sprint i{background:var(--orange)}
 .padz{position:fixed;right:0;top:16%;bottom:0;width:56%;pointer-events:auto}
 /* big pad, raised to leave a lane under it to pull down into; the cancel strip is below that */
-.padbox{position:fixed;right:calc(var(--sr) + 14px);bottom:34%;width:min(44vw,420px,calc(44vh * 1.4));aspect-ratio:1.4;border:1.5px solid rgba(255,255,255,.18);border-radius:14px;background:rgba(8,14,26,.1);pointer-events:none}
-.padbox::before{content:'';position:absolute;left:50%;top:8%;bottom:8%;border-left:1.5px solid rgba(255,255,255,.16)}
-.padbox::after{content:'';position:absolute;top:50%;left:6%;right:6%;border-top:1.5px solid rgba(255,255,255,.16)}
-.padbox i{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 4px rgba(255,122,26,.25);z-index:1}
+.padbox{position:fixed;right:calc(var(--sr) + 14px);bottom:34%;width:min(44vw,420px,calc(44vh * 1.4));aspect-ratio:1.4;border:1px solid rgba(255,255,255,.07);border-radius:14px;background:none;pointer-events:none}
+.padbox::before{content:'';position:absolute;left:50%;top:8%;bottom:8%;border-left:1px solid rgba(255,255,255,.06)}
+.padbox::after{content:'';position:absolute;top:50%;left:6%;right:6%;border-top:1px solid rgba(255,255,255,.06)}
+.padbox i{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 4px rgba(255,122,26,.25);z-index:1;opacity:.22}
+.padbox.hold i{opacity:1}
 .cancel{position:fixed;right:0;bottom:0;width:56%;height:7%;display:grid;place-items:center;font:800 15px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.0);background:rgba(229,72,77,0);border-top:2px dashed rgba(255,255,255,0);pointer-events:none;transition:background .1s,color .1s}
 .cancel.on{color:rgba(255,255,255,.75);background:rgba(229,72,77,.14);border-top-color:rgba(255,255,255,.35)}
 .cancel.hot{background:rgba(229,72,77,.6);color:#fff}
-.padbox b{position:absolute;font:600 10px/1.15 Inter,sans-serif;letter-spacing:.06em;color:rgba(207,217,232,.55);text-transform:uppercase}
+.padbox b{position:absolute;font:600 10px/1.15 Inter,sans-serif;letter-spacing:.06em;color:rgba(207,217,232,.2);text-transform:uppercase}
 .padbox b small{display:block;font-weight:400;letter-spacing:0;text-transform:none}
 .padbox .q0{left:10px;top:9px}.padbox .q1{right:8px;top:7px;text-align:right}.padbox .q2{left:8px;bottom:7px}.padbox .q3{right:8px;bottom:7px;text-align:right}
 .padbox s{position:absolute;display:none;height:4px;margin-top:-2px;border-radius:2px;transform-origin:0 50%;background:var(--ball);opacity:.85;z-index:1;text-decoration:none}
-.padbox u{position:absolute;width:50%;height:50%;border-radius:12px;background:rgba(46,196,182,.14);transition:left .08s,top .08s}
+.padbox u{position:absolute;width:50%;height:50%;border-radius:12px;background:rgba(46,196,182,.05);transition:left .08s,top .08s}
 
 
 /* menus */

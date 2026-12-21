@@ -720,6 +720,7 @@ function frame(now) {
   padDot.style.left = `${(clamp(ctl.px, -1, 1) + 1) * 50}%`;
   padDot.style.top = `${(1 - clamp(ctl.py, -1, 1)) * 50}%`;
   padDot.style.background = ctl.hold ? 'var(--ball)' : '';
+  padBox.classList.toggle('hold', !!ctl.hold);
   if (ctl.hold && touchMode) {
     const len = Math.hypot(swipe.dx, swipe.dy), r = padBox.getBoundingClientRect();
     padLine.style.display = 'block';
