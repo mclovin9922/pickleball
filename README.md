@@ -29,6 +29,8 @@ npm run server     # the online match server, on ws://localhost:8787
 - **Drills:** dink, target cone, smash, third-shot drop and lob drills against a ball machine, ten balls each, up to three stars.
 - **Replays and callouts:** big points replay in slow-mo from a broadcast camera with the speed shown (CPU matches; Settings can turn it off). Shots are named as you hit them: ERNE!, SMASH!, AROUND THE POST! and more.
 
+**Profiles and leaderboard** (Supabase): pick a name on the home screen to get a guest account, cloud saves (career, drill stars, wins merge across devices) and a place on the leaderboard. Nothing is sent until you pick a name. The tables are in [`supabase/pickleball.sql`](supabase/pickleball.sql); the client is `src/cloud.js` (plain fetch, no SDK). It needs Auth > Anonymous sign-ins switched on in the Supabase project.
+
 **Paddle tracking** is set in the menu: Full, Light or Off. Ranked online uses Full for everyone.
 - Your hands follow the incoming ball's line on the side you picked, out to a full stretch of about 1.5 m.
 - They reach about 35 cm past your body's centre, so a ball on the other side is a miss.
@@ -83,6 +85,7 @@ The step-by-step guide is in [`store/APP_STORE.md`](store/APP_STORE.md). The lis
 - `src/net.js`, `server/match-server.js`: online client and authoritative match server
 - `src/replay.js`: slow-mo instant replay recorder and broadcast camera
 - `src/career.js`, `src/drills.js`: tour ladder and skill drills
+- `src/cloud.js`: Supabase guest accounts, cloud saves and leaderboard
 - `src/render.js`: Three.js arena, crowd, player rigs, camera
 - `src/audio.js`: synthesised paddle pops, bounces and crowd
 - `src/native.js`: Capacitor bridge for haptics, status bar and app lifecycle
