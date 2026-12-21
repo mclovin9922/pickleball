@@ -22,7 +22,7 @@ export const QUALITY = {
 const ORDER = ['high', 'medium', 'low'];
 
 /** How much court height (in metres at the look point) a landscape screen should show. */
-const LAND_FIT = 7.2;
+const LAND_FIT = 6.4;
 
 export class Renderer {
   constructor(canvas, quality = 'high') {
@@ -115,7 +115,7 @@ export class Renderer {
     this.portrait = asp < 1;
     cam.fov = this.portrait ? 46 : 40;
     // positive offset moves the view window down, so everything on screen moves up
-    const lift = this.portrait ? 0.2 : 0.1;
+    const lift = this.portrait ? 0.2 : 0.15;
     // the character preview sits to the right of the menu (or above it in portrait)
     const sx = this.showcase && !this.portrait ? -this.w * 0.2 : 0;
     const sy = this.showcase ? (this.portrait ? this.h * 0.22 : 0) : this.h * lift;
