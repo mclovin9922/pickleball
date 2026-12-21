@@ -494,7 +494,14 @@ export class Renderer {
   stepCamera(dt, game, b) {
     const k = 1 - Math.exp(-dt * 3);
     if (!!this.showcase !== !!this._sc) { this._sc = !!this.showcase; this.frameCamera(); }
-    if (this.showcase) {
+    if (this.attract && !this.showcase) {
+      // menu backdrop: a slow orbit around the court
+      const a = this.attractT = (this.attractT || 0) + dt * 0.12;
+      const R = this.portrait ? 24 : 17;
+      this.camPos.lerp(new THREE.Vector3(Math.sin(a) * R * 0.7, 6.5, Math.cos(a) * R), k * 2);
+      this.camLook.lerp(new THREE.Vector3(0, 0.9, 0), k * 2);
+      this.key.intensity = 0;
+    } else if (this.showcase) {
       const c = this.showcase, a = c.angle ?? 0.5;
       this.camPos.lerp(new THREE.Vector3(c.x + Math.sin(a) * c.r, c.y + 0.35, c.z + Math.cos(a) * c.r), k * 2);
       this.camLook.lerp(new THREE.Vector3(c.x, c.y, c.z), k * 2);

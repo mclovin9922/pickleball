@@ -194,14 +194,21 @@ const defaultServer = () => {
 };
 $('srvIn').value = choice.server || defaultServer();
 
-const panels = ['menu', 'over', 'pause', 'how', 'online', 'look'];
+const panels = ['home', 'menu', 'settings', 'career', 'drills', 'over', 'pause', 'how', 'online', 'look'];
 const show = (id) => {
   panels.forEach((p) => { $(p).hidden = p !== id; });
   document.body.classList.toggle('looking', id === 'look');
+  // behind the menus the camera slowly circles the empty court
+  view.attract = !!id && id !== 'look' && id !== 'over' && id !== 'pause';
+  document.body.classList.toggle('inmenu', view.attract);
   view.showcase = id === 'look' ? { x: game.human.pos.x, y: 1.0, z: game.human.pos.z, r: 3.3, angle: Math.PI } : null;
 };
-$('lookBtn').onclick = () => show('look');
-$('lookDone').onclick = () => show('menu');
+$('tLook').onclick = () => show('look');
+$('lookDone').onclick = () => show('home');
+$('tQuick').onclick = () => show('menu');
+$('tSettings').onclick = () => show('settings');
+$('tHow').onclick = () => { $('how').hidden = false; };
+document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => show(b.dataset.back); });
 
 function beginCpu() {
   sound.init();
@@ -214,12 +221,12 @@ function beginCpu() {
   show(null);
   game.startCpu({ ...choice });
 }
-const toMenu = () => { leaveOnline(); show('menu'); game.state = 'menu'; };
+const toMenu = () => { leaveOnline(); show('home'); game.state = 'menu'; };
 $('go').onclick = beginCpu;
 $('again').onclick = () => (game.mode === 'online' ? show('online') : beginCpu());
 $('menuBtn').onclick = toMenu;
+$('menuBtn').textContent = 'Main menu';
 $('quit').onclick = toMenu;
-$('howBtn').onclick = () => { $('how').hidden = false; };
 $('howClose').onclick = () => { $('how').hidden = true; };
 const setPaused = (p) => {
   if (game.mode === 'online') { if (!p) $('pause').hidden = true; else if (['serve', 'live', 'point', 'wait'].includes(game.state)) $('pause').hidden = false; return; }
@@ -234,7 +241,7 @@ const syncMute = () => $('muteBtn').classList.toggle('off', sound.muted);
 $('muteBtn').onclick = () => { sound.init(); sound.setMuted(!sound.muted); syncMute(); };
 initNative({
   onPause: () => setPaused(true),
-  onBack: () => { if (!$('pause').hidden) setPaused(false); else if ($('menu').hidden) setPaused(true); },
+  onBack: () => { if (!$('pause').hidden) setPaused(false); else if (['serve', 'live', 'point'].includes(game.state)) setPaused(true); },
 });
 
 // ---------- online ----------
@@ -279,8 +286,8 @@ async function ensureNet() {
   return n;
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-$('onlineBtn').onclick = () => { sound.init(); show('online'); status(''); };
-$('onlineBack').onclick = () => { leaveOnline(); show('menu'); };
+$('tOnline').onclick = () => { sound.init(); show('online'); status(''); };
+$('onlineBack').onclick = () => { leaveOnline(); show('home'); };
 $('quickBtn').onclick = async () => { const n = await ensureNet(); n?.quick(); };
 $('createBtn').onclick = async () => { const n = await ensureNet(); n?.create(); };
 $('joinBtn').onclick = async () => {
@@ -534,5 +541,6 @@ function frame(now) {
   view.update(dt, clock, game);
   requestAnimationFrame(frame);
 }
+show('home');
 requestAnimationFrame(frame);
 window.__game = game;
