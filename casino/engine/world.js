@@ -71,9 +71,9 @@ export function works(s) { order(s, 'works'); pay(s, cost(s, W.works.cost), 'Bri
 // ---- time
 /** Announces a new title, once per climb. Holding every country is the end of the map. */
 function rise(s) {
-  const w = s.world, at = W.titles.findLastIndex(([n]) => power(s) >= n - 1e-9); if (at <= w.title) return; w.title = at; const last = at === W.titles.length - 1; if (last) w.won = true;
+  const w = s.world, at = W.titles.findLastIndex(([n]) => power(s) >= n - 1e-9); if (at <= w.title) return; w.title = at; const last = at === W.titles.length - 1; if (last) w.won = s.crown = true;
   note(s, `They call you something new: ${W.titles[at][1].toLowerCase()}.`, 0, 'good');
-  tell(s, { kind: 'say', good: true, title: W.titles[at][1], text: last ? `Every country on the map answers to you. It took ${w.weeks} weeks in office, and a first job nobody remembers.` : `${Math.round(power(s) * 100)}% of the world answers to you.`, more: last ? 'There is nothing left to take. Now see how long you can keep it.' : ordersFor(s) > w.orders && W.more.some((x) => Math.abs(power(s) - x) < .15) ? 'The bigger you are, the more orders you can give in a week.' : '' });
+  tell(s, { kind: 'say', good: true, title: W.titles[at][1], text: last ? `Every country on the map answers to you. It took ${w.weeks} weeks in office, and a first job nobody remembers.` : `${Math.round(power(s) * 100)}% of the world answers to you.`, more: last ? 'There is nothing left to take. Only what to do with it.' : ordersFor(s) > w.orders && W.more.some((x) => Math.abs(power(s) - x) < .15) ? 'The bigger you are, the more orders you can give in a week.' : '' });
 }
 function warWeek(s) {
   const w = s.world.war; if (!w) return; const l = s.world.lands[w.id], name = C.LANDS[w.id].name, us = might(s), them = enemy(s), k = W.war;
@@ -89,7 +89,7 @@ function warWeek(s) {
   else note(s, `The war with ${name}: the front is at ${Math.round(w.front)}%.`, 0, w.front >= 50 ? 'good' : 'bad');
 }
 export function worldMonday(s) {
-  if (!s.office) return; const w = s.world; w.weeks++; warWeek(s);
+  if (!s.office || s.era) return; const w = s.world; w.weeks++; warWeek(s);
   alarm(s, -W.calm); approve(s, -W.tired);
   for (const id of ALL) {
     const l = w.lands[id], base = C.LANDS[id].str; if (l.tie === 'free' && w.war?.id !== id) l.str = r2(Math.min(base * 1.3, l.str + base * W.grow));

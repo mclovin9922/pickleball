@@ -9,6 +9,7 @@ import * as K from './casino.js';
 import * as Q from './politics.js';
 import * as W from './world.js';
 import * as B from './trade.js';
+import * as Er from './era.js';
 
 /** Bets every dirty dollar once on baccarat banker, in equal hands within the house limit. */
 export function launder(s) {
@@ -30,7 +31,7 @@ const crime = (s) => {
 const property = (s) => { for (const p of s.props) if (p.broken && spare(s) >= C.PROPS[p.type].repair) L.repair(s, p.id); for (const t of ['building', 'duplex', 'house', 'studio']) while (spare(s) >= C.PROPS[t].down) L.buyProp(s, t); };
 /** Buys influence and laws, clears the record, then runs. */
 const politician = (s) => {
-  if (!s.pol || s.office) return; const ok = (c) => spare(s) > c * 1.5;
+  if (!s.pol || s.office || s.era) return; const ok = (c) => spare(s) > c * 1.5;
   if (!Q.acted(s, 'donate') && ok(Q.donateCost(s))) Q.donate(s); if (!Q.acted(s, 'gala') && !s.hours && ok(Q.galaCost(s))) Q.gala(s);
   const next = ['contracts', 'boom', 'trust', 'tax', 'credit', 'press', 'estate', 'gaming'].find((id) => !Q.law(s, id) && C.LAWS[id].need <= s.pol.influence);
   if (!s.pol.bill && next && ok(Q.lawCost(s))) Q.lobby(s, next); if (s.pol.bill && !s.pol.bill.push && ok(Q.pushCost(s))) Q.push(s);
@@ -39,7 +40,9 @@ const politician = (s) => {
 };
 /** Keeps approval up, then allies and buys where it can and invades where it is stronger. */
 const president = (s) => {
-  if (!s.office) return; const w = s.world, all = Object.keys(C.LANDS);
+  if (Er.canChoose(s)) return Er.newOrder(s);
+  if (Er.ordered(s)) { for (const id in s.era.out) if (!s.era.did[id] && spare(s) > Er.fundCost(s, id) * 1.5) Er.fund(s, id); return; }
+  if (!s.office || s.era) return; const w = s.world, all = Object.keys(C.LANDS);
   for (let i = 0; w.orders > 0 && s.office && i < 12; i++) {
     const might = W.might(s), open = all.filter((id) => !W.mine(s, id) && !W.used(s, id) && w.war?.id !== id).sort((a, b) => w.lands[a].str - w.lands[b].str), can = (c) => spare(s) > c;
     const easy = open.find((id) => w.lands[id].tie === 'free' && W.reach(s, id) && w.lands[id].str < might * .75), sale = open.find((id) => !W.noSale(s, id) && can(W.buyCost(s, id)));

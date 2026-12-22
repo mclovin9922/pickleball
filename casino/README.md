@@ -15,7 +15,8 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 | `engine/page.js` | Posts, followers, sponsors |
 | `engine/politics.js` | Influence, laws, gifts, the criminal record, the election |
 | `engine/world.js` | The presidency: orders, allies, clients, wars, revolts |
-| `ui/world.js` | The capital, the war room and its map |
+| `engine/era.js` | After the last country: chains or the new order, old age |
+| `ui/world.js` | The capital, the war room and its map, the new order |
 | `engine/empire.js` | Motion, status buys, companies, credit, deals |
 | `ui/main.js`, `street.js`, `avatar.js`, `art.js` | Screens, the five districts, the character, casino art |
 | `ui/games.js` | Eleven shift games, themed per job. `peek.step()` lets a test play them |
@@ -81,7 +82,10 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 - With three laws and 100 influence you can run. The four-week race costs 3% of your worth from 72% in the polls with no record, 8% from 40% if it was expunged, and 18% from 28% with it open. Every bust counts towards the record. Expunging costs 6% to 12% of your worth. After any bust, accusers come about one week in six: pay, or deny and risk 10 points.
 - In office the state pays your bills and the war room replaces the street as the main screen. Three orders a week, up to five as you grow, one per country. Win countries over, ally, buy, undermine or invade them. Countries are invented.
 - Grabbing land raises world alarm, and at 55 others attack. An even war is won about half the time if you keep sending reserves, and mostly stalls if you do not. Held countries can revolt, mostly under 50% approval. At 0% approval you are removed, half your holdings leave, and you can run again.
-- Holding all thirteen makes you ruler of the world. If you die in office, an heir keeps the chair with 20 less approval.
+- Holding all thirteen makes you ruler of the world, and you choose what follows. You can put it off, but a revolt takes the choice away until you hold them all again.
+  - Chains: ten times the tribute, then a revolt in 3 to 5 weeks kills you. The heir is banished, so the line ends.
+  - A new order: companies, stocks, rentals and all but $100M are given away, you leave office, and 0.5% of what every country earns (about $10B a week to start) is yours for good. Paying for projects makes countries earn more. Old age comes some time after week 110 of it, and the heir takes over the lot untaxed.
+- If you die in office, an heir keeps the chair with 20 less approval.
 - The scripted player enters politics around week 121, takes office around 144 and rules everything around 205. A trillion arrives around week 172, inside that.
 
 ## Failing

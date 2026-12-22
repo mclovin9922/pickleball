@@ -194,3 +194,6 @@ table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.3}th{text
 .op{display:block;width:100%;height:30vh;max-height:300px;flex:none;border-radius:8px;background:#27343a}.tabs2.duo{grid-template-columns:1fr 1fr}
 .tiles.two{grid-template-columns:repeat(4,1fr);flex:none}@media(max-width:560px){.tiles.two{grid-template-columns:1fr 1fr}.op{height:15.5vh;min-height:0}.tiles.two button{min-height:50px;padding:5px}.pips{margin-top:3px}}
 .pips{display:flex;gap:4px;justify-content:center;margin-top:5px}.pips u{width:20px;height:5px;border-radius:3px;background:#0e191c}.pips .got{background:var(--peach)}
+
+/* after the last country */
+.land.freed path{fill:#7fae8c}.fork{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left;font-size:15px;line-height:1.35}.fork div{background:var(--card);border-radius:8px;padding:10px 12px}.fork b{display:block;font-size:17px;margin-bottom:3px}.sheet.three .foot{flex-wrap:wrap}.sheet.three .foot [data-m=later]{flex-basis:100%}

@@ -243,6 +243,13 @@ export const WORLD = {
   calm: 1.5, tired: 1, grow: .005, coalition: { alarm: 55, p: .3, second: .4, vent: 30 }, revolt: { low: .02, high: .003, line: 50 },
   tribute: .00002, titles: [[0, 'President'], [.15, 'Regional power'], [.4, 'Superpower'], [.7, 'Hegemon'], [1, 'Ruler of the world']],
 };
+// What comes after ruling everything. `earns` is dollars a week for each point of a country's strength.
+export const ERA = {
+  share: .005, keep: 1e8, earns: 2e9, home: 100, grow: .002, swing: .03,
+  fund: { weeks: 3, gain: .05, what: ['a children’s hospital', 'a railway', 'clean water for a province', 'four hundred schools', 'a sea wall', 'a university', 'a power grid that works'] },
+  age: { warn: 104, from: 110, p: .02 }, // weeks since the order began, or since an heir took over
+  chains: { weeks: [3, 5], pay: 10, signs: [['The first week', 'Nobody cheered. The factories run all night now, and the streets are very quiet.'], ['Songs after curfew', 'The same song in thirteen countries, always from somewhere the soldiers cannot find.'], ['The soldiers look away', 'A garrison was ordered to fire on Tuesday. It did not.'], ['Fires in the south', 'Three palaces are burning. The generals have stopped sending reports.']] },
+};
 // Choices that reach the desk. Effects: money (share of what you were worth on election day), approval, alarm, army, rel (with everyone).
 export const AFFAIRS = [
   { text: 'A tanker has split open off the south coast. The fishing towns are watching you.', a: ['Pay for all of it', { money: -.002, approval: 8 }], b: ['Blame the owner', { approval: -6 }] },

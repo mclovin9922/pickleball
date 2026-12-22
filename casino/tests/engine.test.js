@@ -10,6 +10,7 @@ import * as D from '../engine/fate.js';
 import * as K from '../engine/casino.js';
 import * as Q from '../engine/politics.js';
 import * as W from '../engine/world.js';
+import * as Er from '../engine/era.js';
 import * as B from '../engine/trade.js';
 import * as P from '../engine/puzzles.js';
 import { simulate, botDay } from '../engine/bots.js';
@@ -281,4 +282,28 @@ test('trade: size draws the police, runners keep every bust off you', () => {
   const go = (t) => { let n = 0; for (let i = 0; i < 1500; i++) { const s = dealer(t, { rng: i * 977, day: 7, paidWeek: 1, clean: 1000, dirty: { drug: 5000, gun: 0, loose: 0 }, done: { drug: true }, ops: { drug: { tier: 'meth', start: -9 }, gun: null } }); L.sleep(s); if (s.dirty.drug) continue; n++;
     if (t.run) { assert.equal(s.record, 0); assert.equal(s.court, 0); assert.equal(s.stress, 0); assert.equal(s.alert.kind, 'fall'); } else { assert.equal(s.record, 1); assert.equal(s.court, 1200 * (1 + (t.size || 0))); assert.ok(s.stress > 20); } } return n / 1500; };
   near(go({}), .09, .025, 'alone'); near(go({ size: 2 }), .11, .025, 'bigger'); near(go({ run: 1 }), .09, .025, 'runner'); near(go({ run: 2 }), .045, .02, 'network');
+});
+
+const ruler = (over = {}) => { const s = elect({ day: 7, paidWeek: 1, ...over }); for (const id in C.LANDS) s.world.lands[id].tie = 'client'; s.world.won = s.crown = true; s.kid = { name: 'Micah', look: {} }; return s; };
+const monday = (s) => { s.alert = s.matter = s.event = s.offer = null; s.evening = true; s.day = L.week(s) * 7; s.paidWeek = L.week(s); s.mood = 80; s.stress = 0; L.sleep(s); };
+test('the choice opens only with every country, and old saves that rule are asked', () => {
+  const s = ruler(); assert.ok(Er.canChoose(s)); s.world.lands.bell.tie = 'free'; assert.equal(Er.canChoose(s), false); assert.throws(() => Er.newOrder(s), /every country/); assert.throws(() => Er.enslave(s), /every country/); assert.equal(Er.canChoose(life()), false);
+  const old = ruler(); delete old.crown; delete old.era; L.upgrade(old); assert.equal(old.crown, true); assert.equal(old.era, null);
+});
+test('chains: rich for a few weeks, then a revolt that kills you and banishes the heir', () => {
+  const ends = new Set(); for (let i = 0; i < 40; i++) {
+    const s = ruler({ rng: i * 977 }); Er.enslave(s); const had = s.clean; let n = 0; assert.throws(() => W.build(s), /No orders/);
+    while (!s.over && n < 9) { monday(s); n++; assert.ok(Er.unrest(s) > 0); if (!s.over) assert.ok(s.clean > had); } assert.equal(s.over, 'revolt'); ends.add(n); assert.throws(() => D.inherit(s, 1), /banished/); }
+  assert.deepEqual([...ends].sort(), [3, 4, 5]);
+});
+test('new order: the fortune goes, the countries go free, and half a percent of their earnings comes in', () => {
+  const s = ruler({ clean: 3e11, firms: { pharma: 3 }, things: ['suit'] }), given = Er.gift(s); assert.ok(given > 2.9e11); Er.newOrder(s);
+  assert.equal(s.clean, C.ERA.keep); assert.deepEqual([s.firms, s.props, s.office, s.things.length, s.era.given], [{}, [], false, 1, given]); assert.equal(W.power(s), 0); assert.equal(Q.canRun(s), false);
+  near(Er.cutTotal(s), Object.values(s.era.out).reduce((a, b) => a + b) * .005, 1, 'share'); assert.ok(Er.cutTotal(s) > 9e9 && Er.cutTotal(s) < 12e9);
+  const was = s.clean; monday(s); assert.ok(s.clean - was > 9e9); assert.ok(L.billsTotal(s) < 1e9);
+  const out = s.era.out.bell, c = s.clean, cost = Er.fundCost(s, 'bell'); Er.fund(s, 'bell'); near(s.era.out.bell, out + 1.6e9, 1, 'grown'); near(s.clean, c - cost, 1, 'paid'); assert.throws(() => Er.fund(s, 'bell'), /this week/); monday(s); Er.fund(s, 'bell');
+});
+test('new order: old age comes in the end, and the heir takes everything untaxed with a clean name', () => {
+  const s = ruler({ record: 2 }); Er.newOrder(s); let n = 0; while (!s.over && n < 900) { monday(s); n++; } assert.equal(s.over, 'age'); assert.ok(n > C.ERA.age.from, String(n));
+  const h = D.inherit(s, 5); assert.ok(h.clean >= s.clean); assert.deepEqual([h.era.kind, h.era.weeks, h.record, h.office, h.over], ['order', 0, 0, false, false]); assert.equal(Er.cutTotal(h), Er.cutTotal(s)); const w = h.clean; monday(h); assert.ok(h.clean > w);
 });

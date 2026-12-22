@@ -6,6 +6,7 @@ import { caught, tell, stressNight, sharkMonday, liquidate, ruin } from './fate.
 import { newTrade, topDay, cut, hands, shielded, cover, extraRisk, fineFor } from './trade.js';
 import { checkPolitics, politicsMonday } from './politics.js';
 import { worldMonday } from './world.js';
+import { eraMonday } from './era.js';
 import { firmValue, dealValue, empireMonday, upkeep, level, perks } from './empire.js';
 
 export const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
@@ -27,7 +28,7 @@ export function newLife(seed, who = {}) {
   const s = {
     v: 2, seed: seed >>> 0, rng: seed | 0, day: 1, who, clean: 0, roll: 0, quit: false, earned: 0,
     mood: C.MOOD.start, pet: null, evening: false, hours: 0, did: [], weekly: {}, event: null, seen: [],
-    done: {}, dirty: { drug: 0, gun: 0, loose: 0 }, ops: { drug: null, gun: null }, trade: newTrade(), heat: { drug: 0, gun: 0 }, court: 0,
+    done: {}, dirty: { drug: 0, gun: 0, loose: 0 }, ops: { drug: null, gun: null }, trade: newTrade(), era: null, crown: false, heat: { drug: 0, gun: 0 }, court: 0,
     home: 0, paidWeek: 0, owed: 0, strikes: 0, over: false,
     things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, props: [], nextId: 1, market: null, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: 1, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), fines: null, record: 0, past: false, pol: null, matter: null, office: false, world: null, casino: { inside: false, chips: 0, bj: null, war: null },
     stats: { shifts: 0, perfect: 0, best: 0 }, log: [], quiet: false,
@@ -287,9 +288,9 @@ export function milestone(s) { let hit = null; const n = netWorth(s); while (C.M
 /** Brings a saved life from an older version up to date. */
 export function upgrade(s) {
   s.record ??= s.log.filter((l) => /^Busted\.|the police saw it/.test(l.text)).length; // older saves kept no count, so read it from the feed
-  for (const [k, v] of Object.entries({ home: 0, things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {}, past: false, pol: null, matter: null, office: false, world: null, trade: newTrade() })) s[k] ??= v; return s; }
+  for (const [k, v] of Object.entries({ home: 0, things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {}, past: false, pol: null, matter: null, office: false, world: null, trade: newTrade(), era: null, crown: !!s.world?.won })) s[k] ??= v; return s; }
 function monday(s) {
-  worldMonday(s); politicsMonday(s); pageMonday(s); empireMonday(s); sharkMonday(s); if (s.over) return;
+  eraMonday(s); if (s.over) return; worldMonday(s); politicsMonday(s); pageMonday(s); empireMonday(s); sharkMonday(s); if (s.over) return;
   for (const slot of ['drug', 'gun']) {
     const op = s.ops[slot]; if (!op) continue;
     const o = C.OPS[op.tier], chance = bustChance(s, slot), hit = rand(s) < chance;

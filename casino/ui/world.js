@@ -3,6 +3,7 @@ import * as C from '../engine/config.js';
 import * as L from '../engine/life.js';
 import * as Q from '../engine/politics.js';
 import * as W from '../engine/world.js';
+import * as R from '../engine/era.js';
 
 const { usd } = L, pct = (x) => Math.round(x * 100) + '%';
 const btn = (act, v, label, off, cls = '') => `<button class="${cls}" data-act="${act}" data-v="${v}" ${off ? 'disabled' : ''}>${label}</button>`;
@@ -49,18 +50,30 @@ const edge = (a, b) => { // points from a (exclusive) to b, displaced by a hash 
 };
 const NUDGE = { bell: 12, vesh: 6 };
 const PATHS = Object.fromEntries(Object.entries(SHAPE).map(([id, str]) => { const c = str.split(' '), pts = c.flatMap((v, i) => edge(v, c[(i + 1) % c.length])); return [id, { d: 'M' + pts.map((p) => p.map((x) => x.toFixed(1)).join(' ')).join('L') + 'Z', at: [0, 1].map((k) => c.reduce((t, v) => t + V[v][k], 0) / c.length) }]; }));
-const nameOf = (id) => (id === 'home' ? C.HOMELAND : C.LANDS[id].name);
+const { nameOf } = R;
 export function map(s, sel) {
-  const w = s.world, kind = (id) => (id === 'home' ? 'home' : w.war?.id === id ? 'war' : w.lands[id].tie);
+  const w = s.world, now = s.era?.kind, kind = (id) => (now === 'order' ? 'freed' : now === 'chains' ? 'war' : id === 'home' ? 'home' : w.war?.id === id ? 'war' : w.lands[id].tie);
   return `<svg class="map" viewBox="14 18 786 408" role="group" aria-label="Map of the world"><g class="lanes">${LANES.map((l) => { const [a, b] = l.split(' ').map((v) => V[v]); return `<path d="M${a}L${b}"/>`; }).join('')}</g>${Object.keys(SHAPE).sort((a, b) => (a === sel) - (b === sel)).map((id) => { const p = PATHS[id], x = p.at[0] + (NUDGE[id] || 0), y = p.at[1], k = kind(id);
-    return `<a class="land ${k} ${id === sel ? 'on' : ''}" data-act="pick" data-v="land:${id}" role="button" tabindex="0" aria-pressed="${id === sel}" aria-label="${nameOf(id)}, ${WORD[k]}"><path d="${p.d}"/><text x="${x}" y="${y - 6}">${nameOf(id)}</text><text class="n" x="${x}" y="${y + 18}">${Math.round(id === 'home' ? w.army : w.lands[id].str)}</text></a>`; }).join('')}</svg>`;
+    return `<a class="land ${k} ${id === sel ? 'on' : ''}" data-act="pick" data-v="land:${id}" role="button" tabindex="0" aria-pressed="${id === sel}" aria-label="${nameOf(id)}, ${WORD[k]}"><path d="${p.d}"/><text x="${x}" y="${y - 6}">${nameOf(id)}</text><text class="n" x="${x}" y="${y + 18}">${now === 'order' ? `$${Math.round(s.era.out[id] / 1e9)}B` : Math.round(id === 'home' ? w.army : w.lands[id].str)}</text></a>`; }).join('')}</svg>`;
 }
-const WORD = { home: 'yours', held: 'held', client: 'client state', ally: 'ally', free: 'independent', war: 'at war with you' };
+const WORD = { home: 'yours', held: 'held', client: 'client state', ally: 'ally', free: 'independent', war: 'at war with you', freed: 'sovereign' };
+/** The world in chains: nothing to order, only the bar filling up. */
+function chains(s, id) {
+  return ['Your world', `${map(s, id)}<div class="stats"><div><span>Taken weekly</span><b>${usd(R.chainPay(s))}</b></div><div><span>Approval</span><b>None</b></div><div><span>Free countries</span><b>0</b></div><div><span>Weeks so far</span><b>${s.era.weeks}</b></div></div><div class="front"><span>Unrest</span>${bar(R.unrest(s) * 100)}<b>${pct(R.unrest(s))}</b></div><div class="detail brief"><h3>${nameOf(id)}, in chains</h3><p>Everyone here works for you now. Nobody is left to negotiate with, and the soldiers have families too.</p><p>There is no order that fixes this.</p></div>`];
+}
+/** The new order: free countries, what each earns, and your share. */
+export function order(s, sel) {
+  const id = sel.land in s.era.out ? sel.land : 'home', e = s.era, cost = R.fundCost(s, id), did = e.did[id];
+  return ['The new order', `${map(s, id)}<div class="stats"><div><span>Your share</span><b>${usd(R.cutTotal(s))}</b></div><div><span>Paid so far</span><b>${usd(e.paid)}</b></div><div><span>Given away</span><b>${usd(e.given)}</b></div><div><span>Peace, weeks</span><b>${e.weeks}</b></div></div><div class="detail brief"><h3>${nameOf(id)}, sovereign</h3><p>It earned ${usd(e.out[id])} last week. Your ${C.ERA.share * 100}% is ${usd(R.cutOf(s, id))}, paid every Monday.</p><p>Pay for something it needs and it earns ${usd(R.fundGain(id))} more every week. ${usd(R.fundGain(id) * C.ERA.share)} of that is yours.</p></div>`,
+    btn('fund', id, did ? 'Funded this week' : `Fund a project, ${usd(cost)}`, did || s.clean < cost || s.casino.inside, 'main')];
+}
 export function warRoom(s, sel) {
+  if (s.era) return chains(s, C.LANDS[sel.land] ? sel.land : 'home');
   const w = s.world, id = C.LANDS[sel.land] ? sel.land : 'home', c = (x) => W.cost(s, x), none = w.orders < 1, used = W.used(s, id), l = w.lands[id], war = w.war, A = C.WORLD, p = W.power(s), nx = W.nextTitle(s), me = W.might(s);
   const stat = (n, v, cls = '') => `<div class="${cls}"><span>${n}</span><b>${v}</b></div>`, act = (a, name, sub, off, cls = '') => btn(a, id, two(name, sub), off || none || s.casino.inside, cls), pay = (a, name, share, off) => { const x = c(share); return act(a, name, usd(x), off || s.clean < x); };
   let body;
-  if (id === 'home') body = `<h3>${C.HOMELAND}, your country</h3><p>Your army is ${Math.round(w.army)}. With what your friends and holdings lend, you can put ${Math.round(me)} in the field.${nx ? ` At ${pct(nx[0])} of the world you are ${nx[1] === 'Ruler of the world' ? 'its ruler' : `a ${nx[1].toLowerCase()}`}.` : ''}</p><div class="acts tri">${btn('build', '', two('Build the army', used0(w, 'build') ? 'Done this week' : `${usd(c(A.build.cost))}, +${A.build.gain}`), none || used0(w, 'build') || s.clean < c(A.build.cost))}${btn('speak', '', two('Address the nation', used0(w, 'speak') ? 'Done this week' : `Free, +${A.speak.gain} approval`), none || used0(w, 'speak'))}${btn('works', '', two('Public works', used0(w, 'works') ? 'Done this week' : `${usd(c(A.works.cost))}, +${A.works.gain} approval`), none || used0(w, 'works') || s.clean < c(A.works.cost))}</div>`;
+  if (id === 'home' && R.canChoose(s)) body = `<h3>Everything is yours</h3><p>Every country answers to you. Held ones can still revolt, so decide while you have them all.</p><div class="acts pair">${btn('decide', '', two('Decide the world’s future', 'Chains, or a new order'), false, 'gold')}${btn('speak', '', two('Address the nation', used0(w, 'speak') ? 'Done this week' : `Free, +${A.speak.gain} approval`), none || used0(w, 'speak'))}</div>`;
+  else if (id === 'home') body = `<h3>${C.HOMELAND}, your country</h3><p>Your army is ${Math.round(w.army)}. With what your friends and holdings lend, you can put ${Math.round(me)} in the field.${nx ? ` At ${pct(nx[0])} of the world you are ${nx[1] === 'Ruler of the world' ? 'its ruler' : `a ${nx[1].toLowerCase()}`}.` : ''}</p><div class="acts tri">${btn('build', '', two('Build the army', used0(w, 'build') ? 'Done this week' : `${usd(c(A.build.cost))}, +${A.build.gain}`), none || used0(w, 'build') || s.clean < c(A.build.cost))}${btn('speak', '', two('Address the nation', used0(w, 'speak') ? 'Done this week' : `Free, +${A.speak.gain} approval`), none || used0(w, 'speak'))}${btn('works', '', two('Public works', used0(w, 'works') ? 'Done this week' : `${usd(c(A.works.cost))}, +${A.works.gain} approval`), none || used0(w, 'works') || s.clean < c(A.works.cost))}</div>`;
   else if (war?.id === id) body = `<h3>At war with ${nameOf(id)}</h3><p>They field ${Math.round(W.enemy(s))} against your ${Math.round(me)}. The front moves every Monday. At 100% they surrender. At 0% you are beaten.</p><div class="acts pair">${btn('advance', '', two('Send the reserves', used0(w, 'war') ? 'Done this week' : `+${A.war.push}% front, costs army`), none || used0(w, 'war'), 'red')}${btn('peace', '', two('Ask for a ceasefire', 'Costs approval'), false, 'pale')}</div>`;
   else if (W.mine(s, id)) body = `<h3>${nameOf(id)}, ${l.tie === 'held' ? 'under your flag' : 'your client state'}</h3><p>${l.tie === 'held' ? 'Taken by force. It pays tribute and lends you soldiers, but it can revolt, most of all when your approval is under 50.' : 'Bought and paid for. It pays tribute, lends you soldiers and does not revolt.'}</p>`;
   else {
@@ -73,6 +86,7 @@ export function warRoom(s, sel) {
     ${war && id !== war.id ? `<button class="front" data-act="pick" data-v="land:${war.id}"><span>War with ${nameOf(war.id)}</span>${bar(war.front)}<b>${Math.round(war.front)}%</b></button>` : war ? `<div class="front"><span>The front</span>${bar(war.front)}<b>${Math.round(war.front)}%</b></div>` : ''}
     <div class="detail brief">${body}</div>`];
 }
+const cap = (x) => x[0].toUpperCase() + x.slice(1);
 const used0 = (w, k) => !!w.did[k];
 /** Every button above, as (state, value) => a line to show. */
 export const ACTS = {
@@ -82,7 +96,7 @@ export const ACTS = {
   build: (s) => { W.build(s); return `+${C.WORLD.build.gain} army.`; }, speak: (s) => { W.speak(s); return `+${C.WORLD.speak.gain} approval.`; }, works: (s) => { W.works(s); return `+${C.WORLD.works.gain} approval.`; },
   court: (s, v) => { const a = s.world.lands[v].rel; W.court(s, v); return `${nameOf(v)} likes you ${Math.round(s.world.lands[v].rel - a)} more.`; }, ally: (s, v) => { W.ally(s, v); return `${nameOf(v)} is your ally.`; },
   agents: (s, v) => (W.agents(s, v) ? `One of them was caught. ${nameOf(v)} is furious.` : `${nameOf(v)} is 15% weaker.`), buyland: (s, v) => { W.buy(s, v); return `${nameOf(v)} answers to you now.`; },
-  invade: (s, v) => { W.invade(s, v); return `You are at war with ${nameOf(v)}.`; }, advance: (s) => { W.advance(s); return 'The line moved forward.'; }, peace: (s) => { W.peace(s); return 'The guns stopped.'; },
+  invade: (s, v) => { W.invade(s, v); return `You are at war with ${nameOf(v)}.`; }, advance: (s) => { W.advance(s); return 'The line moved forward.'; }, peace: (s) => { W.peace(s); return 'The guns stopped.'; }, fund: (s, v) => cap(`${R.fund(s, v)}, in ${nameOf(v)}.`),
 };
 /** Orders worth a second look: [title, text, yes]. */
 export const CHECK = {

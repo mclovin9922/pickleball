@@ -13,6 +13,7 @@ import * as T from './tables.js';
 import * as Q from '../engine/politics.js';
 import * as W from '../engine/world.js';
 import * as V from './world.js';
+import * as R from '../engine/era.js';
 import * as B from '../engine/trade.js';
 import { upgrades } from './trade.js';
 
@@ -46,6 +47,7 @@ function thought() {
   if (L.dirtyTotal(s) > 100 && L.weekday(s) > 3) return 'That cash needs washing before Monday.';
   if (s.partner && !s.evening) return s.partner.bond < 30 ? `${s.partner.name} barely looks at me lately.` : `${s.partner.name} is free tonight.`;
   if (s.pet && !s.evening) return `The ${s.pet} is waiting for me.`;
+  if (s.era) return s.office ? 'They stop talking when I walk in.' : 'Thirteen flags, and not one of them mine. Good.';
   if (s.office) return s.world.war ? 'Somewhere, people are dying on my word.' : s.world.approval < 30 ? 'They used to cheer when I walked by.' : s.world.orders ? 'The generals are waiting.' : 'Even I have to sleep.';
   if (s.pol?.run) return `${Math.round(s.pol.run.polls)}% in the polls. Shake every hand.`;
   if (s.quit) return L.netWorth(s) >= 1e12 ? 'A trillion. So this is what quiet sounds like.' : E.level(s) > 4 ? 'They know my name before I say it.' : 'My time is mine now. Make it count.';
@@ -104,15 +106,15 @@ const count = (n) => `${n.toLocaleString('en-US')} follower${n === 1 ? '' : 's'}
 function hud() {
   const j = L.job(s), due = L.billsTotal(s), d = 6 - L.weekday(s);
   return `<header class="hud"><button class="who" data-act="go" data-v="home" aria-label="Home">${portrait(s.who, look({ job: j }))}</button>
-   <div class="name"><b>${esc(s.who.name)}</b><span>${j ? j.title : s.office ? W.titleOf(s) : s.quit ? C.MOTION[E.level(s)].name : 'Unemployed'}</span><div class="mood" title="Mood: ${mood()}" role="img" aria-label="Mood: ${mood()}"><i style="width:${s.mood}%" class="${s.mood < C.STRESS.below ? 'low' : ''}"></i></div>${s.stress >= 1 ? `<div class="mood strain" title="Stress" role="img" aria-label="Stress: ${Math.round(s.stress)} of 100"><i style="width:${s.stress}%"></i></div>` : ''}</div>
+   <div class="name"><b>${esc(s.who.name)}</b><span>${j ? j.title : s.era ? (s.office ? 'Tyrant' : s.era.heir ? 'Heir to the new order' : 'Founder of the new order') : s.office ? W.titleOf(s) : s.quit ? C.MOTION[E.level(s)].name : 'Unemployed'}</span><div class="mood" title="Mood: ${mood()}" role="img" aria-label="Mood: ${mood()}"><i style="width:${s.mood}%" class="${s.mood < C.STRESS.below ? 'low' : ''}"></i></div>${s.stress >= 1 ? `<div class="mood strain" title="Stress" role="img" aria-label="Stress: ${Math.round(s.stress)} of 100"><i style="width:${s.stress}%"></i></div>` : ''}</div>
    <div class="cash"><div><span>Clean</span><b class="big num">${usd(Math.floor(s.clean))}</b></div><div class="dirt"><span>Dirty</span><b class="big num">${usd(Math.floor(L.dirtyTotal(s)))}</b></div></div>
    <div class="day"><b>${C.DAYS[L.weekday(s)]}</b><span>Week ${L.week(s)}, ${C.HOMES[s.home].area}</span><button data-act="go" data-v="bills" class="${(due && s.clean + s.earned < due) || (!due && s.shark) ? 'short' : ''}">${due ? `Bills ${usd(Math.ceil(due))}${d ? `, ${d}d` : ' today'}` : s.shark ? `Shark ${usd(Math.ceil(s.shark.owe))}` : s.office ? 'State pays' : 'Bills paid'}</button></div></header>`;
 }
 function dock() {
   const t = L.tasks(s), ops = ['drug', 'gun'].filter((k) => s.ops[k]), dirty = L.dirtyTotal(s), broken = s.props.filter((p) => p.broken).length, run = t.filter((x) => x !== 'job');
   const free = s.quit, firms = Object.values(s.firms).reduce((a, b) => a + b, 0);
-  const items = [s.office ? ['politics', 'War room', s.world.orders ? `${s.world.orders} order${s.world.orders > 1 ? 's' : ''} left` : 'Orders given', s.world.orders > 0] : s.pol ? ['politics', 'The capital', s.pol.run ? `${Math.round(s.pol.run.polls)}% in polls` : Q.canRun(s) ? 'You can run' : `${Math.floor(s.pol.influence)} influence`, !!s.pol.run || Q.canRun(s)] : free ? ['work', 'Deals', s.deals.length ? `${s.deals.length} running` : 'None running', false] : ['work', 'Work', L.canQuit(s) ? 'You can quit' : t.includes('job') ? 'Shift to do' : L.job(s) ? (L.weekday(s) > 4 ? 'Weekend' : 'Done today') : 'No job', t.includes('job') || L.canQuit(s)],
-    ['crime', 'Side jobs', run.length ? 'Run to do' : ops.length ? ops.map((k) => C.OPS[s.ops[k].tier].name).join(', ') : 'Nothing yet', run.length], ['casino', 'Casino', dirty ? `${usd(Math.floor(dirty))} dirty` : `${usd(K.maxBet(s))} limit`, dirty > 0], ['home', 'Home', s.evening ? 'Settled in' : t.length ? 'After work' : s.hours ? `${hrs(L.hoursLeft(s))} left` : 'Evening free', !s.evening && !t.length && !free],
+  const items = [s.era ? ['politics', s.office ? 'Your world' : 'The order', s.office ? `${Math.round(R.unrest(s) * 100)}% unrest` : `${usd(R.cutTotal(s))} a week`, !!s.office] : s.office ? ['politics', 'War room', s.world.orders ? `${s.world.orders} order${s.world.orders > 1 ? 's' : ''} left` : 'Orders given', s.world.orders > 0] : s.pol ? ['politics', 'The capital', s.pol.run ? `${Math.round(s.pol.run.polls)}% in polls` : Q.canRun(s) ? 'You can run' : `${Math.floor(s.pol.influence)} influence`, !!s.pol.run || Q.canRun(s)] : free ? ['work', 'Deals', s.deals.length ? `${s.deals.length} running` : 'None running', false] : ['work', 'Work', L.canQuit(s) ? 'You can quit' : t.includes('job') ? 'Shift to do' : L.job(s) ? (L.weekday(s) > 4 ? 'Weekend' : 'Done today') : 'No job', t.includes('job') || L.canQuit(s)],
+    ['crime', 'Side jobs', run.length ? 'Run to do' : ops.length ? ops.map((k) => C.OPS[s.ops[k].tier].name).join(', ') : 'Nothing yet', run.length], ['casino', 'Casino', dirty ? `${usd(Math.floor(dirty))} dirty` : `${K.maxBet(s) >= 1e6 ? `$${+(K.maxBet(s) / 1e6).toFixed(2)}M` : usd(K.maxBet(s))} limit`, dirty > 0], ['home', 'Home', s.evening ? 'Settled in' : t.length ? 'After work' : s.hours ? `${hrs(L.hoursLeft(s))} left` : 'Evening free', !s.evening && !t.length && !free],
     ['property', 'Rentals', broken ? `${broken} broken` : s.props.length ? `${s.props.length} owned` : 'None yet', broken], ['stocks', 'Stocks', s.market ? (L.stockValue(s) ? usd(Math.round(L.stockValue(s))) : 'Open') : 'Locked', false], ['firms', 'Companies', firms ? `${firms} owned` : free ? 'Buy one' : 'Locked', free && !firms && E.level(s) > 0], ['motion', 'Motion', C.MOTION[E.level(s)].name, free && !E.level(s)]];
   return `<nav class="dock" aria-label="Places">${items.map(([v, n, sub, hot]) => `<button data-act="go" data-v="${v}" class="${hot ? 'hot' : ''}"><b>${n}</b><span>${sub}</span></button>`).join('')}</nav>`;
 }
@@ -121,6 +123,7 @@ function feed() {
   return `<section class="feed" id="feed" tabindex="0" aria-label="What happened">${s.log.slice(-120).reverse().map((l) => `${l.day !== day ? (day = l.day, `<h3>${C.DAYS[(l.day - 1) % 7]}, week ${Math.floor((l.day - 1) / 7) + 1}</h3>`) : ''}<div><span>${esc(l.text)}</span>${amt(l.amount, l.kind)}</div>`).join('')}</section>`;
 }
 function goal() {
+  if (R.chained(s)) return `<div class="goal"><span>Unrest <b>${Math.round(R.unrest(s) * 100)}%</b></span><i><u style="width:${R.unrest(s) * 100}%"></u></i><span><b>Revolt</b>, 100%</span></div>`;
   if (s.office) { const p = W.power(s), nx = W.nextTitle(s); return `<div class="goal"><span>World power <b>${Math.round(p * 100)}%</b></span><i><u style="width:${p * 100}%"></u></i><span><b>${nx ? nx[1] : W.titleOf(s)}</b>${nx ? `, ${Math.round(nx[0] * 100)}%` : ''}</span></div>`; }
   const n = L.netWorth(s), [m, name] = s.quit ? C.MARKS.find(([x]) => x > n) || C.MARKS.at(-1) : [C.FREEDOM.cash, 'Quit for good'], have = s.quit ? n : s.clean;
   return `<div class="goal"><span>${s.quit ? `Worth <b>${usd(Math.round(n))}</b>` : 'Clean cash'}</span><i><u style="width:${Math.max(0, Math.min(100, have / m * 100))}%"></u></i><span><b>${name}</b>, ${usd(m)}</span></div>`;
@@ -134,7 +137,7 @@ function primary() {
 }
 
 const P = {
-  politics() { return s.office ? [...V.warRoom(s, sel), primary()] : V.capital(s, sel, portrait(s.who, look())); },
+  politics() { return R.ordered(s) ? V.order(s, sel) : s.office ? [...V.warRoom(s, sel), primary()] : V.capital(s, sel, portrait(s.who, look())); },
   work() {
     const j = L.job(s), t = L.tasks(s).includes('job');
     const quit = `<p class="lock">${L.canQuit(s) ? '<b>You have the money. No boss, no more shifts or runs, and the market opens.</b>' : `<b>Freedom costs ${usd(C.FREEDOM.cash)} clean.</b> Reach it and you never play another shift.`}</p>`;
@@ -274,11 +277,11 @@ async function spinJob() {
   $('#jt').textContent = j ? `${usd(j.gross)} a week before tax. After tax and bills, about ${usd(C.BILLS.left(s.roll))} is yours. You have ${usd(s.clean)} saved.` : `No wage and no shifts, but you have ${usd(s.clean)}. Bills run ${usd(L.billsTotal(s))} a week.`;
   b.disabled = false; b.focus(); await p;
 }
-const ENDS = { stress: ['dies at', 'The doctors called it a heart attack. Everyone who knew you called it stress.'], sharks: ['is gone', 'The money was due and it was not there. Two men, one car, and nobody saw anything.'], evicted: ['leaves town', 'Nothing left to sell and nobody left to ask. One suitcase, the 6am bus.'] };
+const ENDS = { revolt: ['is overthrown', 'They came over the walls at dawn, from every country at once. Nobody on the gate raised a rifle.'], age: ['dies at', 'In bed, at home, very old, with the window open. Flags flew low in fourteen capitals.'], stress: ['dies at', 'The doctors called it a heart attack. Everyone who knew you called it stress.'], sharks: ['is gone', 'The money was due and it was not there. Two men, one car, and nobody saw anything.'], evicted: ['leaves town', 'Nothing left to sell and nobody left to ask. One suitcase, the 6am bus.'] };
 async function funeral() {
   let best = 0; const w = L.week(s), [verb, how] = ENDS[s.over] || ENDS.evicted; try { best = +localStorage.getItem(KEY + '-best') || 0; localStorage.setItem(KEY + '-best', Math.max(best, w)); } catch { /* no storage, no record */ }
-  panel = null; draw(); const k = s.kid;
-  const v = await ask(`<div class="stand">${bust(s.who, look({ mood: 5 }))}</div><h2>${esc(s.who.name)} ${verb === 'dies at' ? 'is dead' : verb}</h2><p>${how}</p><p>${w} weeks and ${s.stats.shifts} shifts. At best, worth ${usd(Math.round(s.stats.best))}. ${w > best ? 'Your longest life so far.' : `Your longest life is ${best} weeks.`}</p>${k ? `<p><b>Years pass. ${esc(k.name)} is grown now, and everything left is theirs${s.office ? ', the presidency included' : ''}${Q.law(s, 'estate') ? '.' : ', less 40% of the cash in estate tax.'}</b></p>` : ''}`, [...(k ? [['heir', `Carry on as ${esc(k.name)}`]] : []), ['new', 'Someone new', k ? 'pale' : '']], 'start');
+  panel = null; draw(); const k = R.chained(s) ? null : s.kid, exile = R.chained(s) && s.kid;
+  const v = await ask(`<div class="stand">${bust(s.who, look({ mood: 5 }))}</div><h2>${esc(s.who.name)} ${verb === 'dies at' ? 'is dead' : verb}</h2><p>${how}</p><p>${w} weeks and ${s.stats.shifts} shifts. At best, worth ${usd(Math.round(s.stats.best))}. ${w > best ? 'Your longest life so far.' : `Your longest life is ${best} weeks.`}</p>${k ? `<p><b>Years pass. ${esc(k.name)} is grown now, and everything left is theirs${s.office ? ', the presidency included' : ''}${s.era ? ', in good standing and free of estate tax.' : Q.law(s, 'estate') ? '.' : ', less 40% of the cash in estate tax.'}</b></p>` : exile ? `<p><b>${esc(exile.name)} was put on a boat that night and never allowed back. Your line ends here.</b></p>` : ''}`, [...(k ? [['heir', `Carry on as ${esc(k.name)}`]] : []), ['new', 'Someone new', k ? 'pale' : '']], 'start');
   if (v !== 'heir') return begin();
   const who = await design({ ...k.look, name: k.name }, `${esc(k.name)}, all grown up`, 'Carry on'); s = D.inherit(s, seed(), who); me = PLACE.home; save(); if (!s.quit) await spinJob(); draw();
 }
@@ -310,9 +313,16 @@ async function familyStep() {
 async function pending() {
   for (let i = 0; i < 9; i++) {
     if (s.over) return funeral();
-    if (s.sharkOffer) await shark(); else if (s.alert) await alertBox(); else if (s.matter) await matter(); else if (s.offer) await offer(); else if (s.event) await event(); else if (s.meet) await meeting(); else if (F.wantsAsking(s)) await familyStep(); else return;
+    if (s.sharkOffer) await shark(); else if (s.alert) await alertBox(); else if (s.matter) await matter(); else if (s.crown && R.canChoose(s)) await decide(); else if (s.offer) await offer(); else if (s.event) await event(); else if (s.meet) await meeting(); else if (F.wantsAsking(s)) await familyStep(); else return;
     save(); if (!s.over) draw();
   }
+}
+/** The end of the map: chains, a new order, or later. */
+async function decide() {
+  s.crown = false; const f = usd(R.gift(s));
+  const v = await ask(`<div class="stand gold">${bust(s.who, look({ mood: 60 }))}</div><h2>What now?</h2><p>The whole world answers to you. What happens to it is up to one person.</p><div class="fork"><div><b>A new world order</b>Give away ${f}, free every country, and keep ${C.ERA.share * 100}% of what they earn, for good.</div><div><b>Chains</b>Enslave them all and take ten times the tribute, for as long as they let you.</div></div>`, [['order', 'Free the world'], ['chains', 'Enslave it', 'red'], ['later', 'Not yet', 'pale']], 'start three');
+  if (v === 'order' && await sure('Free the world?', `Your companies, stocks, rentals and all but ${usd(C.ERA.keep)} of your cash go to the people. You leave office. You keep your home and everything you bought for show, and about $10B a week comes in.`, 'Sign it')) { R.newOrder(s); sel.land = 'home'; panel = 'politics'; }
+  else if (v === 'chains' && await sure('Enslave the world?', `People do not stay in chains. When they rise they will kill you${s.kid ? ` and banish ${esc(s.kid.name)}` : ''}, and there is no way back from this.`, 'Do it')) { R.enslave(s); sel.land = 'home'; panel = 'politics'; }
 }
 async function matter() {
   const q = Q.matterText(s), m = s.matter.kind;
@@ -352,6 +362,7 @@ async function night(v) {
   if (news.length && L.weekday(s) === 0 && !s.over) await ask(`<h2>Monday morning</h2><div class="list">${news.slice(0, 8).map((l) => `<div><span>${esc(l.text)}</span>${amt(l.amount, l.kind)}</div>`).join('')}</div>${news.length > 8 ? `<p>${news.length - 8} more in your feed.</p>` : ''}`, [['ok', 'Start the week']]);
 }
 const ACT = {
+  decide: async () => { await decide(); await pending(); },
   improve: (v) => { B.improve(s, v); toast(`${C.TRADE[v].name}: ${B.stepOf(s, v).name.toLowerCase()}.`); },
   ...Object.fromEntries(Object.entries(V.ACTS).map(([k, f]) => [k, async (v) => { const c = V.CHECK[k]?.(s, v); if (c && !await sure(...c)) return; toast(f(s, v)); }])),
   back: () => { panel = null; }, pick: (v) => { const [k, x] = v.split(':'); sel[k] = x; if (k === 'prop') sel.nth = 0; }, move: (v) => { L.moveHome(s, +v); panel = null; toast(`Welcome to ${C.HOMES[s.home].area}.`); }, seen: () => { E.beSeen(s); toast('People noticed.'); },
@@ -394,6 +405,6 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() 
 async function start(data) {
   try { s = data?.s?.v === 2 ? data.s : JSON.parse(localStorage.getItem(KEY)); } catch { s = null; }
   window.claude?.hot?.snapshot?.(() => ({ s }));
-  busy = true; try { if (s?.v === 2 && !s.over) { L.upgrade(s); modernise(s.who); draw(); await pending(); draw(); } else { s = null; await begin(); } } finally { busy = false; }
+  busy = true; try { if (s?.v === 2) { L.upgrade(s); modernise(s.who); draw(); await pending(); draw(); } else { s = null; await begin(); } } finally { busy = false; }
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
