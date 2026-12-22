@@ -1,6 +1,6 @@
 // Everything drawn: the street, the wheel, cards and slot symbols. Returns SVG or HTML strings.
 import { WHEEL, colour, rankOf } from '../engine/casino.js';
-import { weekday } from '../engine/life.js';
+import { weekday, atGate } from '../engine/life.js';
 
 const SKIES = [['#12636f', '#ffd0a0'], ['#17707c', '#ffc08c'], ['#1a7885', '#ffd7ae'], ['#146a7a', '#ffb27a'], ['#0f5a6b', '#ff9d6e'], ['#0c4a5c', '#ff8a62'], ['#093a4b', '#f0785a']];
 const rect = (x, y, w, h, f, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${extra}/>`;
@@ -39,10 +39,11 @@ export function street(s, boxW, boxH) {
   const van = s.ops.drug ? `<g>${rect(30, G - 6, 96, 40, '#fff')}${rect(30, G + 14, 96, 6, '#0b5563')}<path d="M126 ${G + 4}h18l12 16v14h-30z" fill="#fff"/><path d="M130 ${G + 8}h12l8 12h-20z" fill="#2c5a66"/><circle cx="54" cy="${G + 36}" r="10" fill="#10272d"/><circle cx="130" cy="${G + 36}" r="10" fill="#10272d"/></g>` : '';
   const shed = s.ops.gun ? rect(14, G - 96, 116, 96, '#47626a') + rect(100, G - 96, 30, 96, '#304950') + `<path d="M8 ${G - 94}l64-30 64 30z" fill="#26393f"/>` + rect(30, G - 62, 60, 62, '#b9cbcb') + [0, 1, 2, 3, 4].map((i) => rect(30, G - 54 + i * 12, 60, 3, '#7f9a9c')).join('') : '';
   const cop = s.fine ? `<g>${rect(334, G + 8, 104, 24, '#fff')}<path d="M352 ${G + 8}l12-18h42l14 18z" fill="#10272d"/>${rect(334, G + 18, 104, 6, '#10272d')}${rect(374, G - 18, 11, 8, '#d92f26')}${rect(386, G - 18, 11, 8, '#2f7be0')}<circle cx="356" cy="${G + 34}" r="10" fill="#10272d"/><circle cx="416" cy="${G + 34}" r="10" fill="#10272d"/></g>` : '';
+  const boss = atGate(s) ? `<g><path d="M196 ${G + 10}l16-22h54l20 22h30v22H180v-20z" fill="#0c0f12"/><path d="M206 ${G + 8}l10-15h20v15zM242 ${G - 7}h21l14 15h-35z" fill="#7f9a9c"/><circle cx="208" cy="${G + 34}" r="11" fill="#0c0f12" stroke="#c3dbd9" stroke-width="3"/><circle cx="288" cy="${G + 34}" r="11" fill="#0c0f12" stroke="#c3dbd9" stroke-width="3"/></g>` : '';
   const empty = s.props.length ? '' : rect(730, G - 70, 170, 48, '#fff') + rect(748, G - 24, 6, 24, '#fff') + rect(876, G - 24, 6, 24, '#fff') + `<text x="815" y="${G - 39}" text-anchor="middle" font-size="19" font-weight="800" fill="#d92f26">Lots for sale</text>`;
   let dash = ''; for (let p = 10; p < W; p += 80) dash += rect(p, G + 45, 40, 4, '#f3dfc0');
   return `<svg viewBox="0 0 ${W} ${H}" width="${W * boxH / H}" role="img" aria-label="Your street: base apartment, casino and ${s.props.length} owned properties"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
-   ${rect(0, 0, W, H, 'url(#sky)')}<circle cx="${W * .62}" cy="236" r="66" fill="#fff0cf"/>${far}${near}${rect(0, G, W, 70, '#2b3d43')}${rect(0, G, W, 12, '#d9c9b4')}${shed}${home}${casino}${empty}${lots}${dash}${van}${cop}</svg>`;
+   ${rect(0, 0, W, H, 'url(#sky)')}<circle cx="${W * .62}" cy="236" r="66" fill="#fff0cf"/>${far}${near}${rect(0, G, W, 70, '#2b3d43')}${rect(0, G, W, 12, '#d9c9b4')}${shed}${home}${casino}${empty}${lots}${dash}${van}${boss}${cop}</svg>`;
 }
 
 export function wheel(angle = 0) {

@@ -13,6 +13,6 @@ else {
   });
   const worker = async () => { while (todo.length) await run(todo.shift()); };
   await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - 1) }, worker));
-  console.log(`Net worth after ${weeks} weeks, ${lives} lives each\n${'strategy'.padEnd(42)}${'10th pct'.padStart(16)}${'median'.padStart(16)}${'90th pct'.padStart(16)}`);
-  for (const k in BOTS) console.log(BOTS[k].name.padEnd(42) + f(out[k].lo) + f(out[k].mid) + f(out[k].hi));
+  console.log(`Net worth after ${weeks} weeks, ${lives} lives each\n${'strategy'.padEnd(42)}${'10th pct'.padStart(16)}${'median'.padStart(16)}${'90th pct'.padStart(16)}${'alive'.padStart(8)}`);
+  for (const k in BOTS) console.log(BOTS[k].name.padEnd(42) + f(out[k].lo) + f(out[k].mid) + f(out[k].hi) + (Math.round(out[k].alive * 100) + '%').padStart(8));
 }

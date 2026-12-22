@@ -23,6 +23,7 @@ export function newLife(seed) {
     dirty: { drug: 0, gun: 0, loose: 0 }, // tracked per operation because a bust wipes only that operation's money
     ops: { drug: null, gun: null },
     fine: null, fineDays: 0,
+    gate: { from: 1, paid: 0 }, over: false, // `from`: the free week; `paid`: last week whose cut is settled
     props: [], nextId: 1,
     market: null,
     casino: { inside: false, chips: 0, bj: null, war: null },
@@ -53,9 +54,17 @@ export const netWorth = (s) => r2(s.clean + s.casino.chips + propValue(s) + stoc
 export const maxLoan = (p) => C.PROPS[p.type].price * C.LOAN.ltv;
 export const opReady = (s, op) => s.day >= op.start + C.OPS[op.tier].delay;
 
+const gateBase = (s) => (s.job.wage || C.WAGE_MIN) * 7 - C.APARTMENT_PER_DAY * 7; // unemployed pay like the lowest job
+export const gateShare = (s, w = week(s)) => (w <= s.gate.from ? 0 : Math.min(C.GATE.cap, C.GATE.first + C.GATE.step * (w - s.gate.from - 1)));
+export const gatePrice = (s, w = week(s)) => Math.round(gateBase(s) * gateShare(s, w));
+export const gateOwed = (s) => (s.gate.paid >= week(s) ? 0 : gatePrice(s));
+export const atGate = (s) => weekday(s) === 6 && gateOwed(s) > 0;
+/** Everything that could still be turned into the cut, dirty cash included since it can be gambled. */
+export const canRaise = (s) => r2(s.clean + s.casino.chips + dirtyTotal(s) + stockValue(s) + propValue(s) - debt(s));
+
 const fail = (msg) => { throw new Error(msg); };
 const need = (s, amount) => { if (!(amount > 0)) fail('Enter an amount above zero.'); if (amount > s.clean) fail(`That needs ${usd(amount)} in clean cash.`); };
-const away = (s) => { if (s.casino.inside) fail('Leave the casino first.'); };
+const away = (s) => { if (s.over) fail('This life is over.'); if (s.casino.inside) fail('Leave the casino first.'); };
 
 // ---- things the player can do on any day
 export function startOp(s, tier) {
@@ -83,6 +92,19 @@ function crimeIncome(s, slot) {
   const o = C.OPS[op.tier];
   s.dirty[slot] = r2(s.dirty[slot] + o.daily);
   note(s, 0, () => `${o.name} brought in dirty cash.`, o.daily, 'dirty');
+}
+export function payGate(s) {
+  away(s);
+  const due = gateOwed(s);
+  if (!due) fail('Nothing is owed this week.');
+  need(s, due);
+  s.clean = r2(s.clean - due); s.gate.paid = week(s);
+  note(s, 0, `Paid the Boss his cut for week ${week(s)}.`, -due, 'gate');
+}
+export function endLife(s) {
+  away(s);
+  s.over = true;
+  note(s, 0, `Could not pay the Boss ${usd(gateOwed(s))}. This life ends in week ${week(s)}.`, 0, 'bad');
 }
 export function payFine(s) {
   away(s);
@@ -156,6 +178,7 @@ export function sellStock(s, k, amount) {
  */
 export function* advance(s) {
   away(s);
+  if (atGate(s)) fail(`The Boss wants ${usd(gateOwed(s))} before Monday.`);
   if (s.fine) s.fineDays++;
   s.day++;
   if (s.fine && s.day >= s.fine.until) s.fine = null;

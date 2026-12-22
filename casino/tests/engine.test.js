@@ -6,7 +6,7 @@ import * as L from '../engine/life.js';
 import * as K from '../engine/casino.js';
 import { simulate } from '../engine/bots.js';
 
-const life = (over = {}) => Object.assign(L.newLife(7), { clean: 0, job: { roll: 1, title: 'x', wage: 100 }, log: [] }, over);
+const life = (over = {}) => Object.assign(L.newLife(7), { clean: 0, job: { roll: 1, title: 'x', wage: 100 }, log: [], gate: { from: 999, paid: 0 } }, over);
 /** Finds a seed position whose next roll satisfies `ok`. */
 const rig = (s, ok) => { for (let i = 0; ; i++) { if (ok(L.rand({ rng: i }))) { s.rng = i; return s; } } };
 const toMonday = (s, pay) => { do L.advanceAuto(s, pay); while (L.weekday(s) !== 0); return s; };
@@ -79,5 +79,18 @@ test('slots return 92.2%', () => {
   const y = C.SLOT.symbols; let rtp = 0;
   for (const a of y) for (const b of y) for (const c of y) rtp += a.weight * b.weight * c.weight / 8000 * K.slotMultiple([a.id, b.id, c.id]);
   near(rtp, 0.92175, 1e-9, 'rtp');
+});
+test('gate: week 1 free, then no Monday until the cut is paid in clean cash', () => {
+  const s = life({ gate: { from: 1, paid: 0 } }); toMonday(s); assert.equal(s.clean, 560); // take-home at $100 a day
+  while (!L.atGate(s)) L.advanceAuto(s);
+  assert.equal(s.day, 14); assert.equal(L.gateOwed(s), 280); assert.throws(() => L.advanceAuto(s));
+  const broke = structuredClone(s); broke.clean = 279; broke.dirty.drug = 9999; assert.throws(() => L.payGate(broke)); L.endLife(broke); assert.throws(() => L.payGate(broke));
+  L.payGate(s); assert.equal(s.clean, 280); assert.throws(() => L.payGate(s)); L.advanceAuto(s); assert.equal(s.day, 15); assert.equal(L.gateOwed(s), 336);
+  assert.equal(L.gatePrice(s, 500), 672);
+  s.quit = true; assert.equal(L.gatePrice(s, 500), 672, 'quitting does not lower the cut');
+});
+test('gate: wages alone always fail by week 16, side income can last', () => {
+  assert.equal(simulate('clock', 16, 300).at(-1).alive, 0);
+  assert.ok(simulate('crime', 16, 300).at(-1).alive > 0.5);
 });
 test('same seed, same life', () => assert.deepEqual(simulate('hustler', 30, 5, 3), simulate('hustler', 30, 5, 3)));

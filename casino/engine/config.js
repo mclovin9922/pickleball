@@ -3,6 +3,11 @@ export const APARTMENT_PER_DAY = 20;
 export const UNEMPLOYED_CASH = 2000;
 export const WAGE_MIN = 100, WAGE_MAX = 700;
 
+// The gate (not in the V1 spec, added at the designer's request): Monday only comes once Sunday's cut is
+// paid in clean cash. The cut is a share of the weekly take-home of the job you rolled, even after you quit.
+// Week 1 is free, week 2 costs `first`, and it climbs by `step` a week to `cap`. Above 1 a wage alone loses money.
+export const GATE = { first: 0.5, step: 0.1, cap: 1.2 };
+
 export const OPS = {
   weed:    { name: 'Weed',    slot: 'drug', cost: 1200,  daily: 40,  bust: 0.03, delay: 0 },
   acid:    { name: 'Acid',    slot: 'drug', cost: 2500,  daily: 70,  bust: 0.04, delay: 1 },

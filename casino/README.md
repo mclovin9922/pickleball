@@ -8,6 +8,10 @@ Casino life sim prototype, built from the V1 design spec. It shares this reposit
 
 `engine/` holds the rules with no DOM (`config.js` has every number), `ui/` draws them. Randomness is seeded and saved with the life.
 
+## The gate (added after the spec)
+
+From week 2, Monday only comes once you pay the Boss's cut on Sunday, in clean cash. It is a share of your rolled job's weekly take-home (wage x 7 less $140; a roll of 0 pays as the lowest job): 50% in week 2, up 10 points a week, level at 120%. Quitting does not lower it. If you cannot pay, you can sell, borrow or gamble that night, or the life ends, which replaces the spec's "no hard game over". Tune it in `GATE` in `engine/config.js` and check with `tools/sim.js`.
+
 ## Where the spec left a choice
 
 | Question | What V1 does |

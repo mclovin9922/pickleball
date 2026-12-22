@@ -111,3 +111,4 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 details{margin-top:14px}summary{cursor:pointer;font-weight:800;min-height:44px;padding-top:10px}
 @media(max-width:600px){.hud .in{gap:4px 16px}.facts{order:3;font-size:13px;gap:0 12px}.daybar .soft{display:none}main{padding-top:18px}.card{width:54px;height:80px}table{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.facts .due{color:var(--peach)}
