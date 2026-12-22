@@ -3,7 +3,7 @@
 import { law } from './politics.js';
 import { perks } from './empire.js';
 import { tableMood } from './fate.js';
-import { SLOT, HOMES } from './config.js';
+import { SLOT, HOMES, ODDS } from './config.js';
 import { r2, rand, dirtyTotal, note, usd } from './life.js';
 
 const fail = (m) => { throw new Error(m); };
@@ -14,10 +14,16 @@ export function leave(s) {
   if (s.casino.bj && !s.casino.bj.over) fail('Finish your blackjack hand first.');
   if (s.casino.war) fail('Settle your war hand first.');
   const out = s.casino.chips, diff = r2(bankroll(s) - s.casino.start);
-  s.clean = r2(s.clean + out); tableMood(s, diff, s.casino.start);
+  s.clean = r2(s.clean + out); s.table = r2(s.table + diff); tableMood(s, diff, s.casino.start);
   s.casino = { inside: false, chips: 0, bj: null, war: null };
   note(s, () => `Left the casino ${diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(diff))}.`, out, 'casino');
   return { out, diff };
+}
+/** What Monday pays back if the week ends `net` down at the tables. */
+export const rakeback = (net) => r2(Math.max(0, -net) * ODDS.rakeback);
+export function rakebackMonday(s) {
+  const back = rakeback(s.table); s.table = 0;
+  if (back) { s.clean = r2(s.clean + back); note(s, 'Rakeback from the casino on last week’s losses.', back, 'casino'); }
 }
 /** The house limit: the most you may put on one round. Doubling and splitting may go past it. */
 export const maxBet = (s) => Math.round(HOMES[s.home].max * perks(s).limit * (law(s, 'gaming') ? 5 : 1));
@@ -56,17 +62,19 @@ export function covers(key, n) {
   }
   return key[0] === 'd' ? Math.ceil(n / 12) === +key[1] : (n - 1) % 3 + 1 === +key[1];
 }
-export const oddsOf = (key) => (/^n\d/.test(key) ? 35 : /^[dc]\d/.test(key) ? 2 : 1);
+export const oddsOf = (key) => (key === 'n0' ? 36 : /^n\d/.test(key) ? 35 : /^[dc]\d/.test(key) ? 2 : 1);
+/** Total returned per $1 on `key` when the ball lands on n. */
+export const returns = (key, n) => (covers(key, n) ? oddsOf(key) + 1 : n === 0 ? ODDS.zero : 0);
 export function roulette(s, bets) {
   const list = Object.entries(bets).filter(([, a]) => a > 0), total = r2(list.reduce((t, [, a]) => t + a, 0));
   limit(s, total); stake(s, total);
   const n = Math.floor(rand(s) * 37);
-  const back = r2(list.reduce((t, [k, a]) => t + (covers(k, n) ? a * (oddsOf(k) + 1) : 0), 0));
+  const back = r2(list.reduce((t, [k, a]) => t + a * returns(k, n), 0));
   pay(s, back);
   return { n, total, back };
 }
 
-// ---- blackjack: 6 decks shuffled every hand, dealer stands on soft 17 and peeks, 3:2,
+// ---- blackjack: 6 decks shuffled every hand, dealer stands on soft 17 and peeks, a natural pays 7:4,
 // double any two cards, split to four hands, double after split, split aces take one card
 export function handValue(cards) {
   let t = 0, aces = 0;
@@ -78,10 +86,10 @@ const natural = (cards) => cards.length === 2 && handValue(cards).total === 21;
 /** The most you may put on each side bet. Side bets sit outside the round's limit. */
 export const sideMax = (s) => Math.floor(maxBet(s) / 2);
 export const SIDES = { pair: 'Pairs', straight: 'Straight' };
-/** Your first two cards: a perfect pair (rank and suit) 25, same colour 12, mixed 6. */
+/** Your first two cards: a perfect pair (rank and suit) 25, same colour 13, mixed 7. */
 export function pairPays([a, b]) {
   if (rankOf(a) !== rankOf(b)) return [0, 'No pair']; const x = Math.floor(a / 13), y = Math.floor(b / 13);
-  return x === y ? [25, 'Perfect pair'] : x % 2 === y % 2 ? [12, 'Coloured pair'] : [6, 'Mixed pair'];
+  return x === y ? [25, 'Perfect pair'] : x % 2 === y % 2 ? [13, 'Coloured pair'] : [7, 'Mixed pair'];
 }
 /** Your first two cards and the dealer's face-up card in a row, ace high or low, pays 25. */
 export function straightPays(cards) {
@@ -133,7 +141,7 @@ function settle(s, g) {
   const d = handValue(g.dealer).total;
   for (const h of g.hands) {
     const p = handValue(h.cards).total; let mult;
-    if (bj && !dbj) { h.result = 'Blackjack'; mult = 2.5; }
+    if (bj && !dbj) { h.result = 'Blackjack'; mult = ODDS.natural; }
     else if (p > 21) { h.result = 'Bust'; mult = 0; }
     else if (dbj && !bj) { h.result = 'Dealer blackjack'; mult = 0; }
     else if (d > 21 || p > d) { h.result = 'Win'; mult = 2; }
@@ -144,7 +152,7 @@ function settle(s, g) {
   pay(s, g.back);
 }
 
-// ---- baccarat: 8 decks, 5% commission on banker, tie pays 8:1 and pushes the other two
+// ---- baccarat: 8 decks, player pays 1.04:1, banker 0.98:1, tie 9.5:1 and pushes the other two
 const pts = (cards) => cards.reduce((t, c) => t + (rankOf(c) < 9 ? rankOf(c) + 1 : 0), 0) % 10;
 export function baccarat(s, bets) { // { player, banker, tie }
   const { player = 0, banker = 0, tie = 0 } = bets, total = r2(player + banker + tie);
@@ -160,7 +168,7 @@ export function baccarat(s, bets) { // { player, banker, tie }
     if (hit) b.push(c());
   }
   const pt = pts(p), bt = pts(b), winner = pt > bt ? 'player' : bt > pt ? 'banker' : 'tie';
-  const back = r2(winner === 'player' ? player * 2 : winner === 'banker' ? banker * 1.95 : tie * 9 + player + banker);
+  const back = r2(winner === 'player' ? player * ODDS.player : winner === 'banker' ? banker * ODDS.banker : tie * ODDS.tie + player + banker);
   pay(s, back);
   return { p, b, pt, bt, winner, total, back };
 }
@@ -194,7 +202,7 @@ export function warTie(s, fight) {
   if (!fight) { const back = r2(w.bet / 2); pay(s, back); s.casino.war = null; return { p: w.p, d: w.d, total: w.bet, back, gaveUp: true }; }
   stake(s, w.bet);
   const p = draw(s, w.used, 6), d = draw(s, w.used, 6);
-  const back = high(p) >= high(d) ? r2(w.bet * 3) : 0; // the raise pays 1:1, the first bet pushes
+  const back = high(p) >= high(d) ? r2(w.bet * 4) : 0; // both bets pay 1:1
   pay(s, back); s.casino.war = null;
   return { p, d, total: r2(w.bet * 2), back };
 }

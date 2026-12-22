@@ -1,4 +1,5 @@
 // The life sim: a plain JSON state plus functions that change it. No DOM, no Math.random.
+import { rakebackMonday } from './casino.js';
 import * as C from './config.js';
 import { taxShare, incomeBoost, familyNight, mingle, dateCost } from './family.js';
 import { pageMonday, fineWeek } from './page.js';
@@ -31,7 +32,7 @@ export function newLife(seed, who = {}) {
     mood: C.MOOD.start, pet: null, evening: false, hours: 0, did: [], weekly: {}, event: null, seen: [],
     done: {}, dirty: { drug: 0, gun: 0, loose: 0 }, ops: { drug: null, gun: null }, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, era: null, crown: false, heat: { drug: 0, gun: 0 }, court: 0,
     home: 0, paidWeek: 0, owed: 0, strikes: 0, over: false,
-    things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, props: [], nextId: 1, market: null, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: 1, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), fines: null, record: 0, past: false, pol: null, matter: null, office: false, world: null, casino: { inside: false, chips: 0, bj: null, war: null },
+    things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, props: [], nextId: 1, market: null, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: 1, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), fines: null, record: 0, past: false, pol: null, matter: null, office: false, world: null, table: 0, casino: { inside: false, chips: 0, bj: null, war: null },
     stats: { shifts: 0, perfect: 0, best: 0 }, log: [], quiet: false,
   };
   s.roll = Math.floor(rand(s) * 37);
@@ -77,7 +78,7 @@ export const gameFor = (s, task) => { const list = task === 'job' ? job(s).play 
 /** This week's bills, itemised. Tax is taken from wages on payday, not here. */
 export function bills(s) {
   const roll = s.quit || !s.roll ? 1 : s.roll, gross = C.JOBS[roll - 1].gross; // out of work, you live as cheaply as the lowest job
-  const base = gross * (1 - taxRate(gross)) - C.BILLS.left(roll);
+  const base = gross * (1 - taxRate(gross)) - C.BILLS.left(roll, gross * (1 - taxRate(gross)));
   const home = C.HOMES[s.home], degree = roll === 23 || (roll >= 26 && roll !== 29);
   const parts = [[s.home ? 'Mortgage and upkeep' : roll < 10 ? 'Rent, shared flat' : 'Rent', .46], ['Groceries', .16], [roll < 10 ? 'Bus pass' : 'Car and fuel', .14], ['Power and water', .08], ['Phone and internet', .05], [degree ? 'Student loan' : 'Health insurance', .11]];
   const out = parts.map(([name, share]) => ({ name, amount: Math.round(base * share) }));
@@ -289,8 +290,9 @@ export function milestone(s) { let hit = null; const n = netWorth(s); while (C.M
 /** Brings a saved life from an older version up to date. */
 export function upgrade(s) {
   s.record ??= s.log.filter((l) => /^Busted\.|the police saw it/.test(l.text)).length; // older saves kept no count, so read it from the feed
-  for (const [k, v] of Object.entries({ home: 0, things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {}, past: false, pol: null, matter: null, office: false, world: null, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, era: null, crown: !!s.world?.won })) s[k] ??= v; s.trade = { ...newTrade(), ...s.trade }; if (s.office && (s.ops.drug || s.ops.gun)) shutDown(s); return s; }
+  for (const [k, v] of Object.entries({ home: 0, things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {}, past: false, pol: null, matter: null, office: false, world: null, table: 0, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, era: null, crown: !!s.world?.won })) s[k] ??= v; s.trade = { ...newTrade(), ...s.trade }; if (s.office && (s.ops.drug || s.ops.gun)) shutDown(s); return s; }
 function monday(s) {
+  rakebackMonday(s);
   eraMonday(s); if (s.over) return; worldMonday(s); politicsMonday(s); pageMonday(s); empireMonday(s); sharkMonday(s); if (s.over) return;
   for (const slot of ['drug', 'gun']) {
     const op = s.ops[slot]; if (!op) continue;

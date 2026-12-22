@@ -25,7 +25,7 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 ## Working for it
 
 - Monday to Friday is a shift a day, and every running crime needs its run every day. Pay is 60% of the rate for turning up, the rest for how well it went, and 10% on top for a perfect shift.
-- Wages arrive Friday, after tax. Bills are due Sunday night. Solid work leaves $150 to $400 a week. Bills stay level; only your home, things, pets and fines change them.
+- Wages arrive Friday, after tax. Bills are due Sunday night. Solid work leaves $200 to $650 a week, more in the top jobs. Bills stay level; only your home, things, pets and fines change them.
 - Short on Sunday: gamble, sell or borrow that night, or take a notice. On the third in a row, whatever you own is sold, cheapest first, until the bills are covered.
 - Monday rolls busts, loan interest, rent, breakages, companies, deals and the market.
 
@@ -48,8 +48,10 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 ## At the tables
 
 - Tap a chip, tap the felt, press the big button. The button then repeats the same bet. The gold chip reads DIRTY while you hold less dirty cash than the limit, and bets all of it; otherwise it reads MAX and bets as much as the limit or your money allows.
+- Every game leans to the player by about half a percent (roulette, slots, baccarat, blackjack played well; war about 1%). On zero, other roulette bets come back plus 20%, and zero itself pays 36 to 1. Blackjacks pay 7 to 4. Baccarat pays 1.04 on player, 0.98 on banker, 9.5 on a tie (about even). Winning a war pays both bets.
+- Rakeback: 20% of a losing week at the tables is paid in clean cash on Monday. Wins and losses in the week are netted first.
 - Roulette spins full screen; the ball lands in the number the engine drew.
-- Blackjack side bets have their own limit, half the table limit each, outside the round's limit, and need a main bet. Pairs, on your first two cards: 25 to 1 for the same rank and suit, 12 for the same colour, 6 for the rest (6.1% edge). A flat 25 on any pair would pay the player 92% a hand. Straight, on your two and the dealer's first: 25 to 1 (14% edge).
+- Blackjack side bets have their own limit, half the table limit each, outside the round's limit, and need a main bet. Pairs, on your first two cards: 25 to 1 for the same rank and suit, 13 for the same colour, 7 for the rest (about even). A flat 25 on any pair would pay the player 92% a hand. Straight, on your two and the dealer's first: 25 to 1 (14% edge).
 
 ## Your page
 
@@ -73,7 +75,7 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 - Quantity: 1.75 to 18 times the product, and 1 point more bust chance and a bigger fine per step. Quality: 1.3 to 2.5 times the price.
 - Automation does the making and packing. Runners do every drop, guns included, for 15% down to 10% of the take. With both, a drug business needs no shifts at all.
 - With runners a bust costs the week's cash and puts one of them in a cell. Pay the lawyer (a full day's take, at least $1,500) and they stay quiet. If not, they talk 30%, 20% or 12% of the time, by how good your runners are, and it is a normal bust: record, fine and stress. Better networks halve, then quarter, the chance. A viral risky post is the exception, since that is you on camera.
-- Scripted players quit around week 32 with no upgrades, 23 buying size alone (usually with a record), and 25 with runners early (36 in 60 with a clean record).
+- Scripted players quit around week 30 with no upgrades, 23 buying size alone (usually with a record), and 24 with runners early (34 in 60 with a clean record).
 
 ### Rivals and the compound
 
@@ -94,7 +96,7 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
   - Chains: ten times the tribute, then a revolt in 3 to 5 weeks kills you. The heir is banished, so the line ends.
   - A new order: companies, stocks, rentals and all but $100M are given away, you leave office, and 0.5% of what every country earns (about $10B a week to start) is yours for good. Paying for projects makes countries earn more. Old age comes some time after week 110 of it, and the heir takes over the lot untaxed.
 - If you die in office, an heir keeps the chair with 20 less approval.
-- The scripted player enters politics around week 127, takes office around 150 and rules everything around 193. A trillion arrives around week 178, inside that.
+- The scripted player enters politics around week 121, takes office around 145 and rules everything around 188. A trillion arrives around week 173, inside that.
 
 ## Failing
 

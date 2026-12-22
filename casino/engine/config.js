@@ -5,9 +5,9 @@ export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Sa
 
 // Pay for a shift or a run: `floor` of the day's rate for turning up, the rest for how well it went.
 export const PAY = { floor: 0.6, perfect: 0.95, tip: 0.1 };
-export const TAX = [[700, .12], [1200, .17], [2000, .22], [3500, .27], [Infinity, .33]]; // weekly gross up to, rate
-// Bills are sized so a full week of solid work leaves `left` dollars. They stay the same until your life changes.
-export const BILLS = { left: (roll) => 150 + 7 * roll, lateFee: 0.1, strikes: 3 };
+export const TAX = [[780, .12], [1350, .17], [2240, .22], [3920, .27], [Infinity, .33]]; // weekly gross up to, rate
+// Bills are sized so a full week of solid work leaves `left` dollars, out of `net` pay. They stay the same until your life changes.
+export const BILLS = { left: (roll, net) => 150 + 7 * roll + .107 * net, lateFee: 0.1, strikes: 3 };
 
 // Clean cash needed to quit for good. From then on the market is open, there are no shift games, and a crew
 // makes any crime runs, at the pay a run scored `crew` would earn.
@@ -200,10 +200,13 @@ export const PAGE = {
   },
 };
 
-export const SLOT = { // weights per 20-stop reel; pay is the total returned per $1. Returns 92.2%.
+// The tables lean about half a percent to the player. `zero`: when roulette lands on 0, every other bet comes back times this.
+// `natural`, `player`, `banker`, `tie`: total returned per $1. `rakeback`: share of a losing week paid back on Monday.
+export const ODDS = { zero: 1.2, natural: 2.75, player: 2.04, banker: 1.98, tie: 10.5, rakeback: .2 };
+export const SLOT = { // weights per 20-stop reel; pay is the total returned per $1. Returns 100.5%.
   symbols: [
-    { id: 'seven', weight: 1, pay: 400 }, { id: 'bar', weight: 2, pay: 80 }, { id: 'bell', weight: 3, pay: 30 },
-    { id: 'plum', weight: 4, pay: 16 }, { id: 'lemon', weight: 5, pay: 10 }, { id: 'cherry', weight: 5, pay: 8 },
+    { id: 'seven', weight: 1, pay: 420 }, { id: 'bar', weight: 2, pay: 100 }, { id: 'bell', weight: 3, pay: 34 },
+    { id: 'plum', weight: 4, pay: 18 }, { id: 'lemon', weight: 5, pay: 12 }, { id: 'cherry', weight: 5, pay: 8 },
   ],
   twoCherries: 2,
 };

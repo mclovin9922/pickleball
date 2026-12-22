@@ -24,11 +24,11 @@ test('jobs: 36, rising pay, every roll reachable', () => {
   assert.equal(C.JOBS.length, 36); C.JOBS.forEach((j, i) => { assert.ok(!i || j.gross >= C.JOBS[i - 1].gross); assert.ok(j.play.length); });
   const seen = new Set(); for (let i = 0; i < 2000; i++) { const s = L.newLife(i * 7919); seen.add(s.roll); assert.equal(s.clean, s.roll ? 800 : 2000); assert.equal(s.market, null); } assert.equal(seen.size, 37);
 });
-test('a mail carrier keeps $200 to $300 of a solid week', () => {
+test('a mail carrier keeps $325 to $425 of a solid week', () => {
   const s = life(); let kept = 0;
   for (let d = 0; d < 5; d++) { L.work(s, 1 - 0.0001 - 0.05); if (d < 4) { s.event = null; L.sleep(s); } }
-  kept = s.clean - L.billsTotal(s); assert.ok(kept >= 200 && kept <= 300, String(kept));
-  for (let roll = 1; roll <= 36; roll++) { const g = C.JOBS[roll - 1].gross; near(g * (1 - L.taxRate(g)) - L.billsTotal(life({ roll })), C.BILLS.left(roll), 4, 'roll ' + roll); }
+  kept = s.clean - L.billsTotal(s); assert.ok(kept >= 325 && kept <= 425, String(kept));
+  for (let roll = 1; roll <= 36; roll++) { const g = C.JOBS[roll - 1].gross; near(g * (1 - L.taxRate(g)) - L.billsTotal(life({ roll })), C.BILLS.left(roll, g * (1 - L.taxRate(g))), 4, 'roll ' + roll); }
 });
 test('no sleep until the shift and the run are done; weekends are off', () => {
   const s = life({ clean: 1200 }); L.startOp(s, 'weed'); assert.deepEqual(L.tasks(s), ['job', 'drug']); assert.throws(() => L.sleep(s));
@@ -36,8 +36,8 @@ test('no sleep until the shift and the run are done; weekends are off', () => {
   assert.deepEqual(L.tasks(life({ day: 6 })), []);
 });
 test('better work pays more, and pay lands on Friday after tax', () => {
-  const pay = (x) => L.work(life(), x); assert.equal(pay(0), 138); assert.ok(pay(.5) < pay(.9)); assert.equal(pay(1), 253);
-  const s = life({ day: 5, earned: 920 }); L.work(s, 0); assert.equal(s.clean, L.r2(1058 * .83)); assert.equal(s.earned, 0);
+  const pay = (x) => L.work(life(), x); assert.equal(pay(0), 154.8); assert.ok(pay(.5) < pay(.9)); assert.equal(pay(1), 283.8);
+  const s = life({ day: 5, earned: 920 }); L.work(s, 0); assert.equal(s.clean, L.r2(1074.8 * .83)); assert.equal(s.earned, 0);
 });
 test('setup delay, sloppy heat, and a bust that hits one operation and the bills', () => {
   const s = life({ clean: 2500, day: 6 }); L.startOp(s, 'acid'); assert.deepEqual(L.tasks(s), []); L.sleep(s); assert.deepEqual(L.tasks(s), ['drug']);
@@ -81,9 +81,9 @@ test('laundering: dirty first, only wagered money comes out clean', () => {
   const s = life({ clean: 100, dirty: { drug: 50, gun: 0, loose: 0 } }); K.enter(s); K.stake(s, 60); assert.equal(L.dirtyTotal(s), 0); assert.equal(s.clean, 90); s.casino.chips = 25; K.leave(s); assert.equal(s.clean, 115);
   const t = life({ dirty: { drug: 50, gun: 0, loose: 0 } }); K.enter(t); K.leave(t); assert.equal(L.dirtyTotal(t), 50);
 });
-test('roulette covers and pays every bet at a 1/37 edge; slots return 92.2%', () => {
-  for (const k of ['n0', 'n17', 'red', 'black', 'odd', 'even', 'low', 'high', 'd1', 'd2', 'd3', 'c1', 'c2', 'c3']) { let h = 0; for (let n = 0; n < 37; n++) h += K.covers(k, n); near(h * (K.oddsOf(k) + 1) / 37, 36 / 37, 1e-9, k); }
-  const y = C.SLOT.symbols; let rtp = 0; for (const a of y) for (const b of y) for (const c of y) rtp += a.weight * b.weight * c.weight / 8000 * K.slotMultiple([a.id, b.id, c.id]); near(rtp, .92175, 1e-9, 'rtp');
+test('roulette covers and pays every bet at even or better; slots return 100.5%', () => {
+  for (const k of ['n0', 'n17', 'red', 'black', 'odd', 'even', 'low', 'high', 'd1', 'd2', 'd3', 'c1', 'c2', 'c3']) { let h = 0; for (let n = 0; n < 37; n++) h += K.returns(k, n); near(h / 37, k === 'n0' ? 1 : 37.2 / 37, 1e-9, k); }
+  const y = C.SLOT.symbols; let rtp = 0; for (const a of y) for (const b of y) for (const c of y) rtp += a.weight * b.weight * c.weight / 8000 * K.slotMultiple([a.id, b.id, c.id]); near(rtp, 1.005, 1e-9, 'rtp');
 });
 test('every puzzle can be solved', () => {
   for (let i = 0; i < 400; i++) {
@@ -138,7 +138,7 @@ test('meeting someone is chance, needs Local face and a decent mood, and happens
   const s = life({ things: known, mood: 60, into: 'm' }); while (!s.meet) { s.metDay = 0; F.mingle(s, 'out'); } assert.equal(s.meet.sex, 'm'); F.answerMeet(s, true); assert.equal(s.partner.bond, 50); assert.equal(F.nextStep(s), null);
 });
 test('marriage waits for the next level and a strong bond, then halves tax and lifts income; a child cuts tax again', () => {
-  const pay = (o) => { const s = life({ roll: 18, day: 5, earned: 0, mood: 50, ...o }), c = s.clean; L.work(s, .8); return s.clean - c; }, g = 1150 / 5 * .92, tax = g * L.taxRate(g);
+  const pay = (o) => { const s = life({ roll: 18, day: 5, earned: 0, mood: 50, ...o }), c = s.clean; L.work(s, .8); return s.clean - c; }, g = 1290 / 5 * .92, tax = g * L.taxRate(g);
   near(pay({}), g - tax, .02, 'single'); near(pay({ partner: someone({ married: true }) }), g * 1.1 - g * 1.1 * L.taxRate(g) * .5, .02, 'married'); near(pay({ partner: someone({ married: true }), kid: {} }), g * 1.1 - g * 1.1 * L.taxRate(g) * .4, .02, 'kid');
   const s = life({ things: known, partner: someone() }); assert.equal(F.nextStep(s), null); s.things = [...known, 'chrono', 'saloon']; assert.equal(F.nextStep(s), 'marry'); s.partner.bond = 49; assert.equal(F.nextStep(s), null); s.partner.bond = 60;
   F.marry(s, false); assert.equal(F.wantsAsking(s), null); assert.equal(F.nextStep(s), 'marry'); F.marry(s, true); assert.ok(s.partner.married); assert.equal(F.nextStep(s), null);
@@ -171,14 +171,14 @@ test('a child inherits the estate, less 40% of the cash, and starts clean', () =
 
 const at = (rank, suit) => suit * 13 + rank;
 test('blackjack side bets: what pays, their own limit, and the house edge', () => {
-  assert.equal(K.pairPays([at(4, 0), at(4, 0)])[0], 25); assert.equal(K.pairPays([at(4, 0), at(4, 2)])[0], 12); assert.equal(K.pairPays([at(4, 0), at(4, 1)])[0], 6); assert.equal(K.pairPays([at(10, 0), at(11, 0)])[0], 0);
+  assert.equal(K.pairPays([at(4, 0), at(4, 0)])[0], 25); assert.equal(K.pairPays([at(4, 0), at(4, 2)])[0], 13); assert.equal(K.pairPays([at(4, 0), at(4, 1)])[0], 7); assert.equal(K.pairPays([at(10, 0), at(11, 0)])[0], 0);
   for (const [r, w] of [[[0, 1, 2], 25], [[12, 0, 11], 25], [[12, 0, 1], 0], [[5, 3, 4], 25], [[3, 3, 4], 0]]) assert.equal(K.straightPays(r.map((x, i) => at(x, i)))[0], w, String(r));
   const s = life({ clean: 1e6 }), max = K.maxBet(s), side = K.sideMax(s); K.enter(s); assert.equal(side, max / 2);
   assert.throws(() => K.bjDeal(s, max, { pair: side + 1 }), /limit/); assert.throws(() => K.bjDeal(s, 0, { pair: 5 }), /main bet/); assert.equal(K.bankroll(s), 1e6);
   const g = K.bjDeal(s, max, { pair: side, straight: side }); assert.equal(g.staked, max); assert.equal(K.bankroll(s), L.r2(1e6 - 2 * max + g.side.pair.back + g.side.straight.back + g.back));
   const N = 400000, sum = { pair: 0, straight: 0 }, q = life({ clean: 1e12, quiet: true }); K.enter(q);
   for (let i = 0; i < N; i++) { q.casino.bj = null; const h = K.bjDeal(q, 1, { pair: 100, straight: 100 }); sum.pair += h.side.pair.back; sum.straight += h.side.straight.back; }
-  near(1 - sum.pair / N / 100, .061, .03, 'pairs'); near(1 - sum.straight / N / 100, .140, .03, 'straight');
+  near(1 - sum.pair / N / 100, .003, .03, 'pairs'); near(1 - sum.straight / N / 100, .140, .03, 'straight');
 });
 test('posting: once a day, the right gains, viral odds, a bust, and a fine that lasts two Sundays', () => {
   const s = life({ clean: 0 }); const r = Pg.post(s, false); assert.ok(r.gain >= 3 && r.gain <= 8); assert.throws(() => Pg.post(s, false), /One post/); assert.throws(() => Pg.post(life(), true), /nothing risky/);
@@ -331,4 +331,11 @@ test('office closes the drug business for good, but not the casino', () => {
   const s = rich({ ops: { drug: { tier: 'meth', start: 1 }, gun: { tier: 'guns', start: 1 } } }); s.trade.size = 3; s.turf.own = ['mid']; s.dirty.drug = 700; W.takeOffice(s);
   assert.deepEqual([s.ops, s.trade.size, s.turf.own], [{ drug: null, gun: null }, 0, []]); assert.throws(() => L.startOp(s, 'weed'), /this job/); assert.equal(L.dirtyTotal(s), 700); K.enter?.(s);
   const old = rich({ ops: { drug: { tier: 'meth', start: 1 }, gun: null } }); for (const k of ['turf', 'jailed', 'raid']) delete old[k]; old.trade = { size: 2, grade: 0, auto: 1, run: 1 }; L.upgrade(old); assert.deepEqual([old.trade.size, old.trade.wall, old.turf.own.length], [2, 0, 0]); old.office = true; L.upgrade(old); assert.equal(old.ops.drug, null);
+});
+
+test('rakeback: a losing week pays 20% back on Monday, a winning one nothing, and visits net out', () => {
+  const visit = (s, d) => { K.enter(s); if (d < 0) K.stake(s, -d); else s.casino.chips = d; K.leave(s); };
+  const go = (...ds) => { const s = life({ day: 7, clean: 5000, paidWeek: 1, quiet: true }); for (const d of ds) visit(s, d); const c = s.clean; L.sleep(s); assert.equal(s.table, 0); return L.r2(s.clean - c); };
+  const base = go(); assert.equal(L.r2(go(-1000) - base), 200); assert.equal(L.r2(go(-1000, 400) - base), 120); assert.equal(go(-300, 900), base);
+  const s = life({ clean: 500 }); delete s.table; L.upgrade(s); visit(s, -100); assert.equal(s.table, -100);
 });

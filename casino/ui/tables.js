@@ -46,7 +46,7 @@ function roulette(s) {
   for (let n = 1; n <= 36; n++) h += cell('n' + n, 'n ' + (K.colour(n) === 'red' ? 'r' : 'k'), n, `--r:${Math.floor((n - 1) / 3)};--c:${(n - 1) % 3}`);
   for (let i = 0; i < 3; i++) h += cell('d' + (i + 1), 'd', label('d' + (i + 1)), `--i:${i}`) + cell('c' + (i + 1), 'c', '2:1', `--i:${i}`);
   h += [['low', '1-18'], ['even', 'Even'], ['red', '<i class="dia"></i>'], ['black', '<i class="dia k"></i>'], ['odd', 'Odd'], ['high', '19-36']].map(([k, l], i) => cell(k, 'e', l, `--i:${i}`)).join('');
-  return `<div class="hist" aria-label="Last numbers">${T.hist.length ? T.hist.map((n) => `<i class="${K.colour(n)}">${n}</i>`).join('') : '<span>Last numbers show here</span>'}</div><div class="board">${h}</div>${message(s, sum(b) ? 'Ready when you are.' : 'Pick a chip, then tap a number or a colour.')}${rail(s)}`;
+  return `<div class="hist" aria-label="Last numbers">${T.hist.length ? T.hist.map((n) => `<i class="${K.colour(n)}">${n}</i>`).join('') : '<span>Last numbers show here</span>'}</div><div class="board">${h}</div>${message(s, sum(b) ? 'Ready when you are.' : 'On zero, other bets come back plus 20%.')}${rail(s)}`;
 }
 
 const say = (c) => { const v = K.handValue(c); return (v.soft && v.total < 21 ? 'soft ' : '') + v.total; };
@@ -59,7 +59,7 @@ function blackjack(s) {
     const x = live || (g && T.busy) ? g.side?.[k] : null, done = g?.side?.[k], show = done && !sum(b) && (live || !T.busy);
     return spot(k, k === 'pair' ? 'Up to 25:1' : '25 to 1', x ? x.bet : b[k], live || T.busy, show ? `<span class="hitmsg ${done.back ? 'yes' : ''}">${done.back ? `${done.name} +${usd(r2(done.back - done.bet))}` : done.name}</span>` : ''); };
   const dealt = g && (live || !sum(b));
-  return `<div class="bj"><div class="dealer"><p class="print">Blackjack pays 3 to 2</p><div class="seat">${dealt ? hand('dealer', g.dealer, live, first ? (i) => i * 280 + 140 : (i) => (i - 1) * 420) : blank}${tag(dealt ? (live ? say([g.dealer[0]]) : T.busy ? '…' : say(g.dealer)) : 'Dealer', 'who')}</div><p class="print">Dealer stands on 17</p></div>
+  return `<div class="bj"><div class="dealer"><p class="print">Blackjack pays 7 to 4</p><div class="seat">${dealt ? hand('dealer', g.dealer, live, first ? (i) => i * 280 + 140 : (i) => (i - 1) * 420) : blank}${tag(dealt ? (live ? say([g.dealer[0]]) : T.busy ? '…' : say(g.dealer)) : 'Dealer', 'who')}</div><p class="print">Dealer stands on 17</p></div>
    <div class="hands n${dealt ? g.hands.length : 1}">${dealt ? g.hands.map((h, i) => `<div class="seat ${live && i === g.at && g.hands.length > 1 ? 'act' : ''}">${hand('h' + i, h.cards, false, first ? (j) => j * 280 : () => 0)}${tag(`${say(h.cards)}${h.result && !T.busy ? `, ${h.result}` : ''}`, h.result && !T.busy ? (/Win|Blackjack$/.test(h.result) && !/Dealer/.test(h.result) ? 'yes' : h.result === 'Push' ? '' : 'no') : '')}${g.hands.length > 1 ? `<small>${usd(h.bet)}</small>` : ''}</div>`).join('') : `<div class="seat">${blank}</div>`}</div>
    <div class="spots three">${side('pair')}${spot('main', `Up to ${short(cap(s))}`, live || (g && T.busy) ? g.staked : b.main, live || T.busy)}${side('straight')}</div></div>
    ${message(s, live ? (g.hands.length > 1 ? `Hand ${g.at + 1}: your move.` : 'Your move.') : sum(b) ? (b.main ? 'Ready to deal.' : 'Side bets need a main bet too.') : 'Tap a circle to bet. <button class="link" data-act="odds">Side bet odds</button>')}
@@ -68,7 +68,7 @@ function blackjack(s) {
 function baccarat(s) {
   const r = T.res, b = bets(), show = r?.p && !sum(b), on = T.busy ? T.last.baccarat : b, side = (k, c, t) => `<div class="seat ${show && !T.busy && r.winner === k ? 'act' : ''}"><h3>${label(k)}</h3>${show ? hand(k, c, false, (i) => (i < 2 ? i * 500 + (k === 'banker' ? 250 : 0) : k === 'player' ? 1150 : 1600)) : blank}${tag(show && !T.busy ? t : '–', show && !T.busy && r.winner === k ? 'yes' : '')}</div>`;
   return `<div class="hist road" aria-label="Past winners">${T.road.length ? T.road.map((w) => `<i class="${w}">${w[0].toUpperCase()}</i>`).join('') : '<span>Closest to 9 wins. Past winners show here</span>'}</div><div class="bac"><div class="hands two">${side('player', r?.p, r?.pt)}${side('banker', r?.b, r?.bt)}</div>
-   <div class="spots three">${spot('player', '1 to 1', on.player, T.busy)}${spot('tie', '8 to 1', on.tie, T.busy)}${spot('banker', '0.95 to 1', on.banker, T.busy)}</div></div>${message(s, sum(b) ? 'Ready to deal.' : 'Back the player, the banker or a tie.')}${rail(s)}`;
+   <div class="spots three">${spot('player', '1.04 to 1', on.player, T.busy)}${spot('tie', '9.5 to 1', on.tie, T.busy)}${spot('banker', '0.98 to 1', on.banker, T.busy)}</div></div>${message(s, sum(b) ? 'Ready to deal.' : 'Back the player, the banker or a tie.')}${rail(s)}`;
 }
 const IDS = SLOT.symbols.map((x) => x.id), near = (id, d) => IDS[(IDS.indexOf(id) + d + IDS.length) % IDS.length], sym = (id) => `<div>${symbol(id)}</div>`;
 function slotsView(s) {
@@ -86,8 +86,8 @@ const purse = (s) => ({ d: dirtyTotal(s), chips: s.casino.chips, clean: s.clean 
 
 export function floor(s) {
   if (s.casino.bj && !s.casino.bj.over) T.game = 'blackjack'; if (s.casino.war) T.game = 'war';
-  const h = HOMES[s.home], p = T.hold || purse(s), side = T.game === 'blackjack' ? `, side bets ${usd(K.sideMax(s))}` : '';
-  return `<div class="floor d${s.home}"><header class="top"><div class="sign"><b>${h.casino}</b><span>Limit ${usd(cap(s))}${side}</span></div>
+  const h = HOMES[s.home], p = T.hold || purse(s); if (!T.hold && !locked(s)) T.rake = K.rakeback(r2(s.table + p.d + p.chips + p.clean - s.casino.start)); const side = T.game === 'blackjack' ? `, side bets ${usd(K.sideMax(s))}` : '';
+  return `<div class="floor d${s.home}"><header class="top"><div class="sign"><b>${h.casino}</b><span>Limit ${usd(cap(s))}${side}</span>${T.rake ? `<span>Rakeback Monday ${usd(T.rake)}</span>` : ''}</div>
     <div class="cash"><div class="dirt ${p.d ? '' : 'none'}"><span>Dirty</span><b class="num">${usd(p.d)}</b></div><div><span>Chips</span><b class="num">${usd(p.chips)}</b></div><div><span>Clean</span><b class="num">${usd(p.clean)}</b></div></div>
     <button class="out" data-act="leave" ${locked(s) ? 'disabled' : ''}>Cash out</button></header>
    <nav aria-label="Games">${Object.entries(GAMES).map(([k, n]) => `<button data-act="game" data-v="${k}" ${T.game === k ? 'aria-current="page"' : ''} ${locked(s) && T.game !== k ? 'disabled' : ''}>${n}</button>`).join('')}</nav>
@@ -116,7 +116,7 @@ export async function act(s, name, v, draw, save) {
     case 'clear': T.past.push({ ...bets() }); T.bets[T.game] = {}; break;
     case 'dbl': { const b = bets(), t = sum(b), x = Object.fromEntries(Object.entries(b).map(([k, a]) => [k, r2(a * 2)]));
       if (t * 2 > K.bankroll(s)) throw new Error(`You only have ${usd(K.bankroll(s))} to play with.`); if (Object.keys(b).some((k) => room(s, k, x) < 0)) throw new Error('Doubling that goes over the limit.'); T.past.push({ ...b }); T.bets[T.game] = x; break; }
-    case 'odds': await sheet('Side bets', '<p>Both are settled on the deal, whatever happens to your hand.</p><table><tr><th>Pairs</th><td>your first two cards</td></tr><tr><td>Same rank and suit</td><td>25 to 1</td></tr><tr><td>Same rank and colour</td><td>12 to 1</td></tr><tr><td>Same rank</td><td>6 to 1</td></tr><tr><th>Straight</th><td>your two and the dealer’s first</td></tr><tr><td>Three in a row</td><td>25 to 1</td></tr></table>'); break;
+    case 'odds': await sheet('Side bets', '<p>Both are settled on the deal, whatever happens to your hand.</p><table><tr><th>Pairs</th><td>your first two cards</td></tr><tr><td>Same rank and suit</td><td>25 to 1</td></tr><tr><td>Same rank and colour</td><td>13 to 1</td></tr><tr><td>Same rank</td><td>7 to 1</td></tr><tr><th>Straight</th><td>your two and the dealer’s first</td></tr><tr><td>Three in a row</td><td>25 to 1</td></tr></table>'); break;
     case 'deal': await round(s, before, draw, save); break;
     case 'bj': { const g = K.bjAct(s, v); save(); if (g.over) { bjResult(g); if (!sum(T.last.blackjack)) T.last.blackjack = { main: g.main, ...Object.fromEntries(Object.entries(g.side || {}).map(([k, x]) => [k, x.bet])) }; await reveal(before, 500 + Math.max(0, g.dealer.length - 1) * 420, draw); } break; }
     case 'fight': case 'yield': { T.last.war = { main: s.casino.war?.bet || 0 }; const r = K.warTie(s, name === 'fight'); save(); T.res = { ...r, text: r.gaveUp ? 'You gave up half.' : r.back ? 'You won the war.' : 'The dealer won the war.' }; if (!r.gaveUp) { T.seen = {}; await reveal(before, 950, draw); } break; }
@@ -178,7 +178,7 @@ function spinView(s, b, r, from) {
     const finish = () => {
       if (done) return; done = true; at(end); el.classList.add('close', 'landed'); el.querySelector(`[data-n="${r.n}"]`).classList.add('hit');
       el.querySelector('.riding').innerHTML = ride([...on].sort((x, y) => K.covers(y[0], r.n) - K.covers(x[0], r.n)));
-      el.querySelector('.verdict').innerHTML = `<b class="num ${col}">${r.n}</b><p><strong class="${net > 0 ? 'good' : net < 0 ? 'bad' : ''}">${net > 0 ? `You won ${usd(net)}` : net < 0 ? `You lost ${usd(-net)}` : 'Even'}</strong><span>${r.n ? `${col === 'red' ? 'Red' : 'Black'}, ${r.n % 2 ? 'odd' : 'even'}` : 'Zero'}</span></p>`;
+      el.querySelector('.verdict').innerHTML = `<b class="num ${col}">${r.n}</b><p><strong class="${net > 0 ? 'good' : net < 0 ? 'bad' : ''}">${net > 0 ? `You won ${usd(net)}` : net < 0 ? `You lost ${usd(-net)}` : 'Even'}</strong><span>${r.n ? `${col === 'red' ? 'Red' : 'Black'}, ${r.n % 2 ? 'odd' : 'even'}` : 'Zero, other bets back plus 20%'}</span></p>`;
       const foot = el.querySelector('.foot'); foot.innerHTML = `<button data-k="back">Back to table</button><button class="play" data-k="again" ${again ? '' : 'disabled'}>Spin again, ${usd(r.total)}</button>`;
       foot.onclick = (e) => { const k = e.target.closest('button')?.dataset.k; if (k === 'back' || k === 'again') { el.remove(); ok(k === 'again'); } }; foot.querySelector('button:not(:disabled)').focus({ preventScroll: true });
     };

@@ -2,7 +2,7 @@ import test from 'node:test';
 import * as K from '../engine/casino.js';
 import { near, edge } from './helpers.js';
 
-test('blackjack with basic strategy loses about 0.4%', () => {
+test('blackjack with basic strategy wins about 0.7%', () => {
   const play = (s) => {
     let g = K.bjDeal(s, 100);
     while (!g.over) {
@@ -17,5 +17,5 @@ test('blackjack with basic strategy loses about 0.4%', () => {
       g = K.bjAct(s, m);
     }
   };
-  near(edge(2e6, play), 0.0041, 0.003, 'blackjack');
+  near(edge(2e6, play), -0.007, 0.003, 'blackjack');
 });

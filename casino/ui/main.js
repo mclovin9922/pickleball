@@ -406,7 +406,7 @@ const ACT = {
 async function press(el) {
   if (busy) return; busy = true; const { act, v } = el.dataset;
   try {
-    if (T.isCasino(act)) { const r = await T.act(s, act, v, draw, save); if (r) toast(`You leave ${r.diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(r.diff))}. ${usd(r.out)} is clean.`); if (r) { await pending(); await honour(); draw(); } }
+    if (T.isCasino(act)) { const r = await T.act(s, act, v, draw, save); if (r) toast(`You leave ${r.diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(r.diff))}. ${usd(r.out)} is clean.${K.rakeback(s.table) ? ` ${usd(K.rakeback(s.table))} rakeback on Monday.` : ''}`); if (r) { await pending(); await honour(); draw(); } }
     else if (ACT[act]) { await ACT[act](v); await pending(); await honour(); draw(); const same = [...app.querySelectorAll('[data-act]')].find((e) => e.dataset.act === act && e.dataset.v === v); (same || app.querySelector('.main'))?.focus({ preventScroll: true }); }
   } catch (e) { toast(e.message); } finally { busy = false; }
 }
