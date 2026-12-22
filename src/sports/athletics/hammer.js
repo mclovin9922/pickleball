@@ -29,7 +29,7 @@ export const HAMMER = {
 export class HammerThrow {
   constructor(seed = 1) {
     this.rand = rng(seed);
-    this.bal = new Balance(this.rand, { shove: 3.6 });
+    this.bal = new Balance(this.rand, { unstable: 1.2, gain: 10, shove: 1.4 });
     this.phase = 'ready';   // ready, spin, flight, done
     this.t = 0;
     this.theta = -Math.PI / 2; // starts behind, swinging round
@@ -73,8 +73,9 @@ export class HammerThrow {
     b.step(dt, input.lean || 0, this.stress);
     // holding spins it up; bad balance bleeds the speed away, letting go slows it
     const sag = 1 - 0.55 * clamp(Math.abs(b.lam) / b.fall, 0, 1);
-    if (input.spin) this.omega += H.SPIN_UP * (1 - this.omega / H.OMEGA_MAX) * sag * dt;
-    else this.omega -= 2.2 * dt;
+    // spinPower (0..1) is how hard the thumb is circling; a plain held button counts as full power
+    const pw = clamp(input.spinPower ?? (input.spin ? 1 : 0), 0, 1);
+    this.omega += (H.SPIN_UP * pw * (1 - this.omega / H.OMEGA_MAX) * sag - 2.2 * (1 - pw)) * dt;
     this.omega = clamp(this.omega, 0, H.OMEGA_MAX);
     const target = lerp(H.PHI_MIN, H.PHI_MAX, clamp(input.loft ?? 0.5, 0, 1));
     this.phi += (target - this.phi) * Math.min(1, 6 * dt);

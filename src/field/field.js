@@ -131,8 +131,8 @@ let excite = 0, last = null, tNow = 0;
 
 const NAMES = { hammer: 'Hammer throw', javelin: 'Javelin' };
 const HOW = {
-  hammer: 'HOLD to spin up. ◀ ▶ keep your balance. ▲▼ set the angle. Let go when the hammer swings out in front.',
-  javelin: 'HOLD to run. ◀ ▶ keep your balance. ▲▼ set the angle. Let go before the line: the throw takes about 3 m.',
+  hammer: 'Hold the button, circle the stick to spin up, release the button to throw.',
+  javelin: 'Run with the left stick. Flick the right stick up to throw, about 3 m before the line.',
 };
 const fmt = (r) => (r.foul ? 'FOUL' : r.distance.toFixed(2) + ' m');
 
@@ -153,7 +153,15 @@ function startTurn() {
   $('who').textContent = S.who === 'you' ? 'You' : 'CPU';
   $('evName').textContent = NAMES[S.event];
   const you = S.who === 'you';
-  for (const id of ['padL', 'padR', 'meter', 'bal']) $(id).classList.toggle('hide', !you);
+  for (const id of ['meter', 'bal', 'hint']) $(id).classList.toggle('hide', !you);
+  const hm = S.event === 'hammer';
+  $('stL').classList.toggle('hide', !you);
+  $('stR').classList.toggle('hide', !you || hm);
+  $('bGo').classList.toggle('hide', !you || !hm);
+  $('lbL').textContent = hm ? 'Circle to spin' : 'Push up to run';
+  $('lbR').textContent = 'Flick up to throw';
+  $('hint').textContent = hm ? 'Hold the button to start, circle the stick to spin, keep the circle centred to stay upright, release the button to throw.' : 'Push the left stick up to run. Flick the right stick up to throw. Sway the left stick to balance.';
+  stL.reset(); stR.reset(); resetGesture();
   $('msg').innerHTML = you ? `<div class="big">Your throw</div><div class="sm">${HOW[S.event]}</div>` : `<div class="big">CPU's throw</div>`;
   scoreboard();
   bodyPose(0);
@@ -189,7 +197,7 @@ function best(list) { return Math.max(0, ...list.filter((r) => !r.foul).map((r) 
 function endMatch() {
   const y = best(S.scores.you), c = best(S.scores.cpu);
   S.mode = 'menu';
-  for (const id of ['padL', 'padR', 'meter', 'bal']) $(id).classList.add('hide');
+  for (const id of ['stL', 'stR', 'bGo', 'meter', 'bal', 'hint']) $(id).classList.add('hide');
   $('menu').classList.remove('hide');
   const head = y > c ? 'You win!' : y < c ? 'CPU wins' : 'A tie';
   $('menu').querySelector('h1').textContent = head;
@@ -298,27 +306,91 @@ function moveCamera(dt) {
 }
 
 // ---------- the loop ----------
+// ---------- joysticks ----------
+class Stick {
+  constructor(el) {
+    this.el = el; this.knob = el.querySelector('i'); this.x = 0; this.y = 0; this.on = false; this.id = null;
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); this.id = e.pointerId; el.setPointerCapture?.(e.pointerId); this.on = true; this.move(e); });
+    el.addEventListener('pointermove', (e) => { if (e.pointerId === this.id) this.move(e); });
+    const up = (e) => { if (e.pointerId === this.id) this.reset(); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+  }
+  move(e) {
+    const r = this.el.getBoundingClientRect(), R = r.width / 2 - 8;
+    let x = (e.clientX - r.left - r.width / 2) / R, y = -(e.clientY - r.top - r.height / 2) / R;
+    const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+    this.x = x; this.y = y; this.draw();
+  }
+  reset() { this.x = this.y = 0; this.on = false; this.id = null; this.draw(); }
+  draw() { this.knob.style.transform = `translate(${(this.x * (this.el.clientWidth / 2 - 8)).toFixed(0)}px, ${(-this.y * (this.el.clientHeight / 2 - 8)).toFixed(0)}px)`; }
+}
+const stL = new Stick($('stL')), stR = new Stick($('stR'));
+
+// reading the sticks
+const G = { pts: [], lastA: null, prevA: null, power: 0, cx: 0, cy: 0, ys: [], latch: false, loft: 0.5 };
+function resetGesture() { Object.assign(G, { pts: [], lastA: null, prevA: null, power: 0, cx: 0, cy: 0, ys: [], latch: false, loft: 0.5 }); }
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
 function readInput(dt) {
-  const go = keys.go || ui.go, l = keys.l || ui.l, r = keys.r || ui.r;
-  input.lean = (r ? 1 : 0) - (l ? 1 : 0);
-  const du = (keys.u || ui.u ? 1 : 0) - (keys.d || ui.d ? 1 : 0);
-  input.loft = clamp(input.loft + du * 0.6 * dt, 0, 1);
-  if (S.event === 'hammer') input.spin = go; else input.run = go;
-  $('bGo').classList.toggle('on', go);
-  $('bGo').textContent = S.ev && S.ev.phase !== 'ready' && go ? 'HOLDING' : 'HOLD';
+  const kb = { go: keys.go, lean: (keys.r ? 1 : 0) - (keys.l ? 1 : 0), du: (keys.u ? 1 : 0) - (keys.d ? 1 : 0) };
+  if (S.event === 'hammer') {
+    const btn = kb.go || ui.go;
+    input.spin = btn;
+    // circling speed of the thumb is the spin power; where the circle sits is the lean and the angle
+    const r = Math.hypot(stL.x, stL.y);
+    let target = 0;
+    if (r > 0.35) {
+      const a = Math.atan2(stL.y, stL.x);
+      if (G.prevA !== null) target = clamp(Math.abs(wrap(a - G.prevA)) / dt / 7, 0, 1);
+      G.prevA = a;
+    } else G.prevA = null;
+    if (kb.go && !stL.on) target = 1;
+    G.power += (target - G.power) * Math.min(1, dt * 12);
+    // centre of the circle = average stick position over the last full turn (or just the stick when not circling)
+    if (stL.on && G.prevA !== null) { G.pts.push([stL.x, stL.y, Math.abs(wrap(Math.atan2(stL.y, stL.x) - (G.lastA ?? Math.atan2(stL.y, stL.x))))]); }
+    else G.pts.length = 0;
+    G.lastA = Math.atan2(stL.y, stL.x);
+    let sum = 0, n = 0; for (let i = G.pts.length - 1; i >= 0 && sum < 2 * Math.PI; i--) { sum += G.pts[i][2]; n++; }
+    G.pts.splice(0, G.pts.length - n);
+    let cx = 0, cy = 0;
+    if (stL.on) {
+      if (G.pts.length > 1 && sum > 3) { for (const q of G.pts) { cx += q[0]; cy += q[1]; } cx /= G.pts.length; cy /= G.pts.length; }
+      else { cx = stL.x; cy = stL.y; }
+    }
+    G.cx += (cx - G.cx) * Math.min(1, dt * 20); G.cy += (cy - G.cy) * Math.min(1, dt * 20);
+    input.spinPower = G.power;
+    input.lean = clamp(G.cx * 1.8 + kb.lean, -1, 1);
+    G.loft = clamp(G.loft + kb.du * 0.6 * dt, 0, 1);
+    input.loft = stL.on ? clamp(0.5 + G.cy * 0.9, 0, 1) : G.loft;
+    $('bGo').classList.toggle('on', btn);
+    $('bGo').textContent = btn ? 'RELEASE' : 'HOLD';
+  } else {
+    // left stick runs and balances, a quick flick up on the right stick throws
+    const running = stL.y > 0.3 || keys.go;
+    input.lean = clamp(stL.x * 1.4 + kb.lean, -1, 1);
+    G.ys.push([tNow, stR.y]); while (G.ys.length && G.ys[0][0] < tNow - 0.25) G.ys.shift();
+    const lo = Math.min(...G.ys.map((v) => v[1]));
+    if (!G.latch && stR.on && stR.y > 0.3 && stR.y - lo > 0.9) { G.latch = true; input.loft = clamp(0.5 + stR.x * 0.5, 0, 1); }
+    G.loft = clamp(G.loft + kb.du * 0.6 * dt, 0, 1);
+    if (!G.latch) input.loft = G.loft;
+    if (S.ev && S.ev.phase === 'run' && keys.u) G.latch = true; // keyboard: W throws
+    input.run = running && !G.latch;
+    $('hint').textContent = S.ev && S.ev.phase === 'run' ? 'Now flick the right stick up to throw!' : 'Push the left stick up to run. Flick the right stick up to throw. Sway the left stick to balance.';
+  }
 }
 
 let acc = 0;
 function tick(dt) {
   tNow += dt;
   if (S.mode === 'turn' && S.ev) {
+    if (S.who === 'you') readInput(dt);
     acc += dt;
     while (acc >= DT) {
       acc -= DT;
       if (S.who === 'cpu') {
         S.timer += DT;
         if (S.timer > 1.2) S.bot.step(DT);
-      } else { readInput(DT); S.ev.step(DT, input); }
+      } else { S.ev.step(DT, input); }
       if (S.ev.phase === 'done') { finishTurn(); break; }
     }
     if (S.who === 'you' && S.ev.phase === 'ready') {
@@ -372,7 +444,7 @@ function hold(id, key) {
   const off = (e) => { e.preventDefault(); ui[key] = false; };
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
 }
-hold('bL', 'l'); hold('bR', 'r'); hold('bU', 'u'); hold('bD', 'd'); hold('bGo', 'go');
+hold('bGo', 'go');
 const MAP = { ' ': 'go', ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowUp: 'u', w: 'u', ArrowDown: 'd', s: 'd' };
 addEventListener('keydown', (e) => { const k = MAP[e.key]; if (k) { keys[k] = true; e.preventDefault(); } });
 addEventListener('keyup', (e) => { const k = MAP[e.key]; if (k) keys[k] = false; });
@@ -385,5 +457,5 @@ for (const b of document.querySelectorAll('[data-lvl]')) b.onclick = () => {
 $('how').textContent = 'Hammer: spin, balance, release. Javelin: run, balance, throw before the line.';
 
 // test hooks: ?manual stops the clock so a script can step and take pictures
-window.__field = { S, input, ui, keys, begin, tick, bodies, camera, scene, renderer };
+window.__field = { S, input, ui, keys, begin, tick, bodies, camera, scene, renderer, stL, stR };
 if (!new URLSearchParams(location.search).has('manual')) requestAnimationFrame(frame);
