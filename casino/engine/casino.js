@@ -1,0 +1,177 @@
+// Casino games and the laundering rule. Stakes leave the state when a bet is made; whatever a game
+// returns lands in `chips`, which turn into clean cash on the way out the door.
+import { SLOT } from './config.js';
+import { r2, rand, dirtyTotal, note, usd } from './life.js';
+
+const fail = (m) => { throw new Error(m); };
+export const bankroll = (s) => r2(dirtyTotal(s) + s.casino.chips + s.clean);
+
+export function enter(s) { s.casino.inside = true; s.casino.chips = 0; s.casino.start = bankroll(s); note(s, 0, 'Walked into the casino.', 0, 'casino'); }
+export function leave(s) {
+  if (s.casino.bj && !s.casino.bj.over) fail('Finish your blackjack hand first.');
+  if (s.casino.war) fail('Settle your war hand first.');
+  const out = s.casino.chips, diff = r2(bankroll(s) - s.casino.start);
+  s.clean = r2(s.clean + out);
+  s.casino = { inside: false, chips: 0, bj: null, war: null };
+  note(s, 0, () => `Left the casino ${diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(diff))}. Cashed out as clean.`, out, 'casino');
+  return { out, diff };
+}
+/** Dirty money goes first, then chips already won, then clean cash. */
+export function stake(s, amount) {
+  amount = r2(amount);
+  if (!s.casino.inside) fail('Enter the casino first.');
+  if (!(amount > 0)) fail('Place a bet first.');
+  if (amount > bankroll(s)) fail(`You only have ${usd(bankroll(s))} to play with.`);
+  let left = amount;
+  const from = (obj, key) => { const x = Math.min(left, obj[key]); obj[key] = r2(obj[key] - x); left = r2(left - x); };
+  from(s.dirty, 'gun'); from(s.dirty, 'drug'); from(s.dirty, 'loose'); from(s.casino, 'chips'); from(s, 'clean');
+}
+const pay = (s, amount) => { s.casino.chips = r2(s.casino.chips + amount); };
+
+// ---- cards: 0..51, rank = c % 13 (0 is the ace), suit = floor(c / 13)
+export const rankOf = (c) => c % 13;
+function draw(s, used, decks) { // without replacement from a freshly shuffled shoe
+  let i; do i = Math.floor(rand(s) * 52 * decks); while (used.includes(i));
+  used.push(i); return i % 52;
+}
+
+// ---- roulette, single zero
+export const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+export const colour = (n) => (n === 0 ? 'zero' : REDS.has(n) ? 'red' : 'black');
+/** Bet keys: n0..n36, red, black, odd, even, low, high, d1..d3 (dozens), c1..c3 (columns). */
+export function covers(key, n) {
+  if (key[0] === 'n') return n === +key.slice(1);
+  if (n === 0) return false;
+  switch (key) {
+    case 'red': case 'black': return colour(n) === key;
+    case 'odd': return n % 2 === 1; case 'even': return n % 2 === 0;
+    case 'low': return n <= 18; case 'high': return n > 18;
+  }
+  return key[0] === 'd' ? Math.ceil(n / 12) === +key[1] : (n - 1) % 3 + 1 === +key[1];
+}
+export const oddsOf = (key) => (/^n\d/.test(key) ? 35 : /^[dc]\d/.test(key) ? 2 : 1);
+export function roulette(s, bets) {
+  const list = Object.entries(bets).filter(([, a]) => a > 0), total = r2(list.reduce((t, [, a]) => t + a, 0));
+  stake(s, total);
+  const n = Math.floor(rand(s) * 37);
+  const back = r2(list.reduce((t, [k, a]) => t + (covers(k, n) ? a * (oddsOf(k) + 1) : 0), 0));
+  pay(s, back);
+  return { n, total, back };
+}
+
+// ---- blackjack: 6 decks shuffled every hand, dealer stands on soft 17 and peeks, 3:2,
+// double any two cards, split to four hands, double after split, split aces take one card
+export function handValue(cards) {
+  let t = 0, aces = 0;
+  for (const c of cards) { const r = rankOf(c); if (r === 0) { aces++; t += 11; } else t += Math.min(r + 1, 10); }
+  while (t > 21 && aces) { t -= 10; aces--; }
+  return { total: t, soft: aces > 0 };
+}
+const natural = (cards) => cards.length === 2 && handValue(cards).total === 21;
+export function bjDeal(s, bet) {
+  if (s.casino.bj && !s.casino.bj.over) fail('Hand in progress.');
+  bet = r2(bet); stake(s, bet);
+  const used = [], c = () => draw(s, used, 6);
+  const p1 = c(), d1 = c(), p2 = c(), d2 = c();
+  const g = s.casino.bj = { used, dealer: [d1, d2], hands: [{ cards: [p1, p2], bet, done: false }], at: 0, over: false, staked: bet, back: 0 };
+  if (natural(g.dealer) || natural(g.hands[0].cards)) settle(s, g);
+  return g;
+}
+export function bjOptions(s) {
+  const g = s.casino.bj; if (!g || g.over) return {};
+  const h = g.hands[g.at], two = h.cards.length === 2, afford = bankroll(s) >= h.bet;
+  const val = (c) => Math.min(rankOf(c), 9);
+  return { hit: true, stand: true, double: two && afford, split: two && afford && g.hands.length < 4 && val(h.cards[0]) === val(h.cards[1]) };
+}
+export function bjAct(s, move) {
+  const g = s.casino.bj;
+  if (!bjOptions(s)[move]) fail('You cannot do that now.');
+  const h = g.hands[g.at], c = () => draw(s, g.used, 6);
+  if (move === 'hit') h.cards.push(c());
+  if (move === 'stand') h.done = true;
+  if (move === 'double') { stake(s, h.bet); g.staked = r2(g.staked + h.bet); h.bet = r2(h.bet * 2); h.cards.push(c()); h.done = true; }
+  if (move === 'split') {
+    stake(s, h.bet); g.staked = r2(g.staked + h.bet);
+    const aces = rankOf(h.cards[0]) === 0, other = { cards: [h.cards.pop()], bet: h.bet, done: false };
+    h.cards.push(c()); other.cards.push(c());
+    if (aces) h.done = other.done = true;
+    g.hands.splice(g.at + 1, 0, other);
+  }
+  for (const x of g.hands) if (handValue(x.cards).total >= 21) x.done = true;
+  while (g.at < g.hands.length && g.hands[g.at].done) g.at++;
+  if (g.at >= g.hands.length) settle(s, g);
+  return g;
+}
+function settle(s, g) {
+  g.over = true; g.at = -1;
+  const bj = g.hands.length === 1 && natural(g.hands[0].cards), dbj = natural(g.dealer);
+  if (!bj && !dbj && g.hands.some((h) => handValue(h.cards).total <= 21)) while (handValue(g.dealer).total < 17) g.dealer.push(draw(s, g.used, 6));
+  const d = handValue(g.dealer).total;
+  for (const h of g.hands) {
+    const p = handValue(h.cards).total; let mult;
+    if (bj && !dbj) { h.result = 'Blackjack'; mult = 2.5; }
+    else if (p > 21) { h.result = 'Bust'; mult = 0; }
+    else if (dbj && !bj) { h.result = 'Dealer blackjack'; mult = 0; }
+    else if (d > 21 || p > d) { h.result = 'Win'; mult = 2; }
+    else if (p === d) { h.result = 'Push'; mult = 1; }
+    else { h.result = 'Lose'; mult = 0; }
+    g.back = r2(g.back + h.bet * mult);
+  }
+  pay(s, g.back);
+}
+
+// ---- baccarat: 8 decks, 5% commission on banker, tie pays 8:1 and pushes the other two
+const pts = (cards) => cards.reduce((t, c) => t + (rankOf(c) < 9 ? rankOf(c) + 1 : 0), 0) % 10;
+export function baccarat(s, bets) { // { player, banker, tie }
+  const { player = 0, banker = 0, tie = 0 } = bets, total = r2(player + banker + tie);
+  stake(s, total);
+  const used = [], c = () => draw(s, used, 8);
+  const p = [c()], b = [c()]; p.push(c()); b.push(c());
+  if (pts(p) < 8 && pts(b) < 8) {
+    let third = null;
+    if (pts(p) <= 5) { const x = c(); p.push(x); third = pts([x]); }
+    const v = pts(b);
+    const hit = third === null ? v <= 5
+      : v <= 2 || (v === 3 && third !== 8) || (v === 4 && third >= 2 && third <= 7) || (v === 5 && third >= 4 && third <= 7) || (v === 6 && third >= 6 && third <= 7);
+    if (hit) b.push(c());
+  }
+  const pt = pts(p), bt = pts(b), winner = pt > bt ? 'player' : bt > pt ? 'banker' : 'tie';
+  const back = r2(winner === 'player' ? player * 2 : winner === 'banker' ? banker * 1.95 : tie * 9 + player + banker);
+  pay(s, back);
+  return { p, b, pt, bt, winner, total, back };
+}
+
+// ---- slots
+const REEL = SLOT.symbols.flatMap((x) => Array(x.weight).fill(x.id));
+const PAYS = Object.fromEntries(SLOT.symbols.map((x) => [x.id, x.pay]));
+export function slotMultiple(r) {
+  if (r[0] === r[1] && r[1] === r[2]) return PAYS[r[0]];
+  return r.filter((x) => x === 'cherry').length === 2 ? SLOT.twoCherries : 0;
+}
+export function slots(s, bet) {
+  stake(s, bet);
+  const reels = [0, 0, 0].map(() => REEL[Math.floor(rand(s) * REEL.length)]);
+  const back = r2(bet * slotMultiple(reels)); pay(s, back);
+  return { reels, total: bet, back };
+}
+
+// ---- casino war: 6 decks, ace high. On a tie, surrender half or match the bet and go to war.
+const high = (c) => (rankOf(c) + 12) % 13;
+export function war(s, bet) {
+  if (s.casino.war) fail('Settle the tie first.');
+  bet = r2(bet); stake(s, bet);
+  const used = [], p = draw(s, used, 6), d = draw(s, used, 6);
+  if (high(p) === high(d)) { s.casino.war = { used, p, d, bet }; return { p, d, tie: true, total: bet, back: 0 }; }
+  const back = high(p) > high(d) ? bet * 2 : 0; pay(s, back);
+  return { p, d, total: bet, back };
+}
+export function warTie(s, fight) {
+  const w = s.casino.war || fail('No tie to settle.');
+  if (!fight) { const back = r2(w.bet / 2); pay(s, back); s.casino.war = null; return { p: w.p, d: w.d, total: w.bet, back, gaveUp: true }; }
+  stake(s, w.bet);
+  const p = draw(s, w.used, 6), d = draw(s, w.used, 6);
+  const back = high(p) >= high(d) ? r2(w.bet * 3) : 0; // the raise pays 1:1, the first bet pushes
+  pay(s, back); s.casino.war = null;
+  return { p, d, total: r2(w.bet * 2), back };
+}
