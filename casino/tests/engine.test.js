@@ -13,6 +13,7 @@ import * as W from '../engine/world.js';
 import * as Er from '../engine/era.js';
 import * as B from '../engine/trade.js';
 import * as Tf from '../engine/turf.js';
+import * as Z from '../engine/biz.js';
 import * as P from '../engine/puzzles.js';
 import { simulate, botDay } from '../engine/bots.js';
 
@@ -338,4 +339,35 @@ test('rakeback: a losing week pays 20% back on Monday, a winning one nothing, an
   const go = (...ds) => { const s = life({ day: 7, clean: 5000, paidWeek: 1, quiet: true }); for (const d of ds) visit(s, d); const c = s.clean; L.sleep(s); assert.equal(s.table, 0); return L.r2(s.clean - c); };
   const base = go(); assert.equal(L.r2(go(-1000) - base), 200); assert.equal(L.r2(go(-1000, 400) - base), 120); assert.equal(go(-300, 900), base);
   const s = life({ clean: 500 }); delete s.table; L.upgrade(s); visit(s, -100); assert.equal(s.table, -100);
+});
+
+const owner = (id = 'truck', n = 1, over = {}) => life({ quit: true, clean: 1e14, firms: { [id]: n }, ...over });
+test('companies: a new one makes its plain profit, and careful settings and every upgrade beat it', () => {
+  const long = (s, id, set) => { let rep = 50, f; for (let i = 0; i < 30; i++) { f = Z.forecast(s, id, set, rep, 1); rep = (rep + f.goal) / 2; } return f.profit; };
+  for (const id in C.FIRMS) {
+    const s = owner(id, 2), b = Z.bizOf(s, id), W = 2 * C.FIRMS[id].weekly; near(Z.forecast(s, id).profit / W, 1, 1e-6, id);
+    const f = Z.forecast(s, id); near(f.sales - f.goods - f.wages - f.ads - f.rent, f.profit, W * 1e-6 + .1, 'adds up'); assert.ok(long(s, id, Z.tuned(s, id)) >= W * .995, id + ' tuned');
+    const base = long(s, id, Z.tuned(s, id)); for (const k of ['reach', 'grade', 'kit', 'crew']) { b.up[k] = 1; assert.ok(long(s, id, Z.tuned(s, id)) > base * 1.01, `${id} ${k}`); b.up[k] = 0; }
+    b.up.reach = 3; const tight = long(s, id, Z.tuned(s, id)); b.up.cap = 2; assert.ok(long(s, id, Z.tuned(s, id)) > tight * 1.01, id + ' capacity follows demand');
+    for (const k in b.up) b.up[k] = 5; const full = long(s, id, Z.tuned(s, id)) / W; assert.ok(full > 5 && full < 9, `${id} ${full}`); assert.ok(full > 1.4 * long(s, id, { price: 1, make: 1, ads: 1, pay: 1 }) / W);
+  }
+});
+test('companies: price, output, marketing and pay each pull the way you would expect', () => {
+  const s = owner(), f = (o, rep = 50) => Z.forecast(s, 'truck', { ...{ price: 1, make: 1, ads: 1, pay: 1 }, ...o }, (Z.bizOf(s, 'truck'), rep), 1), x = f({});
+  assert.ok(f({ price: 1.3 }).demand < x.demand && f({ price: 1.3 }).goal < x.goal); assert.ok(f({ make: 1.4 }).waste > .2 && f({ make: 1.4 }).profit < x.profit); assert.ok(f({ make: .6 }).unmet > .3 && f({ make: .6 }).goal < x.goal);
+  assert.ok(f({ ads: 2 }).demand > x.demand && f({ ads: 2 }).ads === 2 * x.ads); assert.ok(f({ pay: 1.3 }).goal > x.goal && f({ pay: 1.3 }).wages > x.wages); assert.ok(f({}, 80).demand > x.demand);
+  Z.slide(s, 'truck', 'price', 99); assert.equal(s.biz.truck.set.price, C.BIZ.sliders.price[1]); assert.throws(() => Z.slide(s, 'truck', 'price', 'x')); assert.throws(() => Z.slide(s, 'truck', 'luck', 1)); assert.throws(() => Z.slide(s, 'club', 'price', 1), /own/);
+});
+test('companies: upgrades cost what they say, count in your worth, and leave with the last location', () => {
+  const s = owner('barber', 2), w = L.netWorth(s), c = s.clean; for (const k in s.biz.barber?.up || Z.bizOf(s, 'barber').up) for (let i = 0; i < 5; i++) Z.improveBiz(s, 'barber', k);
+  assert.throws(() => Z.improveBiz(s, 'barber', 'cap'), /better/); near(c - s.clean, 6 * 12 * 75000, 1, 'cost'); near(L.netWorth(s), w, .01, 'worth'); const sp = Z.spent(s, 'barber');
+  assert.ok(s.biz.barber.auto); assert.throws(() => Z.slide(s, 'barber', 'price', 1), /manager/); Z.setAuto(s, 'barber', false); Z.slide(s, 'barber', 'price', 1);
+  let b = s.clean; E.sellFirm(s, 'barber'); assert.equal(s.clean - b, 52500); assert.equal(Z.spent(s, 'barber'), sp); b = s.clean; E.sellFirm(s, 'barber'); assert.equal(s.clean - b, Math.round((75000 + sp) * .7)); assert.deepEqual([s.firms, s.biz], [{}, {}]);
+  assert.throws(() => Z.improveBiz(owner('truck', 1, { clean: 5 }), 'truck', 'cap')); assert.throws(() => Z.setAuto(owner(), 'truck', true), /manager/);
+});
+test('companies: Mondays pay the forecast, move the market, and ask for decisions', () => {
+  let good = 0, asks = 0; for (let i = 0; i < 400; i++) { const s = owner('hotel', 1, { rng: i * 977 }); const f = Z.forecast(s, 'hotel').profit, [p] = Z.bizWeek(s, 'hotel'); if (p === f) good++; assert.ok(s.biz.hotel.trend >= .6 && s.biz.hotel.trend <= 1.4); assert.equal(s.biz.hotel.last.profit, p); Z.askMonday(s); if (s.bizq) { asks++; if (s.bizq.key === 'bulk') { const c = s.clean; Z.answerBiz(s, 'a'); assert.ok(s.clean > c); } else Z.answerBiz(s, i % 2 ? 'a' : 'b'); assert.equal(s.bizq, null); } }
+  near(good / 400, .7, .07, 'plain weeks'); near(asks / 400, C.BIZ.ask, .07, 'asks');
+  const s = owner(); s.bizq = { id: 'truck', key: 'rival' }; s.rng = 5; Z.askMonday(s); assert.ok(s.biz.truck.trend < .8); for (const q of Object.values(C.BIZ.asks)) assert.equal(q.b[1], 0);
+  const old = owner(); delete old.biz; delete old.bizq; L.upgrade(old); assert.ok(L.netWorth(old) > 0); E.empireMonday(old); assert.ok(old.biz.truck.last); old.bizq = { id: 'truck', key: 'critic' }; Z.dropFirm(old, 'truck'); assert.equal(old.bizq, null);
 });

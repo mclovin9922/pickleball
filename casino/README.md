@@ -12,6 +12,7 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 | `engine/life.js`, `casino.js`, `puzzles.js` | The rules, casino games and puzzle makers. No DOM, seeded randomness |
 | `engine/family.js`, `fate.js` | Partners, marriage, a child; stress, forced sales, the loan shark, heirs |
 | `engine/trade.js`, `ui/trade.js` | Drug business upgrades, the room that shows them, arrested runners |
+| `engine/biz.js`, `ui/biz.js` | Running a company: sliders, forecast, upgrades, decisions, books |
 | `engine/turf.js`, `ui/turf.js` | Rival crews, districts, raids, the compound |
 | `engine/page.js` | Posts, followers, sponsors |
 | `engine/politics.js` | Influence, laws, gifts, the criminal record, the election |
@@ -77,6 +78,15 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 - With runners a bust costs the week's cash and puts one of them in a cell. Pay the lawyer (a full day's take, at least $1,500) and they stay quiet. If not, they talk 30%, 20% or 12% of the time, by how good your runners are, and it is a normal bust: record, fine and stress. Better networks halve, then quarter, the chance. A viral risky post is the exception, since that is you on camera.
 - Scripted players quit around week 30 with no upgrades, 23 buying size alone (usually with a record), and 24 with runners early (34 in 60 with a clean record).
 
+### Running a company
+
+- Every kind of company has four sliders (price, output, marketing, staff pay) shared by all its locations, and a live forecast of customers, output, profit and reputation. At the starting settings a location makes exactly its listed weekly profit.
+- Each kind reacts differently: `elastic` to price, `buzz` to marketing, `care` to staff pay. Good settings earn up to about 25% more on day one, and nearly double the untouched sliders once upgraded.
+- Reputation drifts towards what the settings deserve, so squeezing pays now and costs later. Demand wanders between 60% and 140% week to week.
+- Six upgrade tracks of five steps cover every location. A step costs 0.4 to 6 times one company. All thirty make about seven times the plain profit. They count in your worth, and go with the last location sold.
+- Management step 3 can set the sliders every Monday, within about 5% of the best long-run settings, ignoring this week's demand.
+- About one Monday in three a company needs a decision by the next Monday. The free answer is taken if you give none.
+
 ### Rivals and the compound
 
 - Walls, guards and lookouts defend the business. Walls fight only at home, guards also take districts, and lookouts cut the chance of busts and raids by up to half.
@@ -96,7 +106,7 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
   - Chains: ten times the tribute, then a revolt in 3 to 5 weeks kills you. The heir is banished, so the line ends.
   - A new order: companies, stocks, rentals and all but $100M are given away, you leave office, and 0.5% of what every country earns (about $10B a week to start) is yours for good. Paying for projects makes countries earn more. Old age comes some time after week 110 of it, and the heir takes over the lot untaxed.
 - If you die in office, an heir keeps the chair with 20 less approval.
-- The scripted player enters politics around week 121, takes office around 145 and rules everything around 188. A trillion arrives around week 173, inside that.
+- The scripted player enters politics around week 123, takes office around 148 and rules everything around 192. A trillion arrives around week 167, inside that.
 
 ## Failing
 

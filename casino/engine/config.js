@@ -61,6 +61,34 @@ export const FIRMS = {
 export const FIRM_TAX = .2; // on profits; marriage halves it
 export const FIRM_MAX = 5, CREDIT = .4;
 export const FIRM_WEEKS = [{ p: .12, x: 1.8, say: 'a record week' }, { p: .7, x: 1 }, { p: .13, x: .4, say: 'a slow week' }, { p: .05, x: -.6, say: 'a strike, and a loss' }];
+// Running a company. `sliders`: lowest, highest, name. `up`: what one step adds. `steps`: price of each step, as a share of the company's.
+// `elastic`: how fast customers leave when the price rises. `buzz`: how much marketing moves them. `care`: how much staff pay shows in the reputation. `asks`: [label, cost in plain weekly profits, effects, what the feed says]; b is what happens if you never answer.
+export const BIZ = {
+  sliders: { price: [.6, 1.8, 'Price'], make: [.3, 1.5, 'Output'], ads: [0, 3, 'Marketing'], pay: [.7, 1.5, 'Staff pay'] },
+  up: { cap: .15, reach: .15, grade: .05, kit: .07, crew: .07, boss: .18 }, steps: [.4, .8, 1.6, 3.2, 6], auto: 3, ask: .3,
+  kinds: {
+    truck: { unit: 'Meals', price: 14, each: 'a meal', goods: 'Food and gas', site: 'trucks', tint: '#c8553d', elastic: 1.9, buzz: 0.4, care: 30, up: { cap: 'Bigger grill', reach: 'Lunch app', grade: 'Better recipes', kit: 'Prep kitchen', crew: 'Fast hands', boss: 'Route manager' } },
+    barber: { unit: 'Cuts', price: 35, each: 'a cut', goods: 'Products and towels', site: 'shops', tint: '#1f5660', elastic: 2.3, buzz: 0.22, care: 85, up: { cap: 'More chairs', reach: 'Online booking', grade: 'Master barbers', kit: 'Steam and steel', crew: 'Barber school', boss: 'Shop manager' } },
+    club: { unit: 'Guests', price: 45, each: 'a head', goods: 'Bar stock', site: 'clubs', tint: '#c2459a', elastic: 2.2, buzz: 0.5, care: 45, up: { cap: 'Second floor', reach: 'Promoters', grade: 'Headline DJs', kit: 'Bar systems', crew: 'Door school', boss: 'Night manager' } },
+    build: { unit: 'Jobs', price: 42000, each: 'a job', goods: 'Timber and steel', site: 'crews', tint: '#d98a3a', elastic: 1.9, buzz: 0.18, care: 70, up: { cap: 'More cranes', reach: 'City tenders', grade: 'Architects', kit: 'Prefab yard', crew: 'Trade school', boss: 'Site director' } },
+    hotel: { unit: 'Rooms', price: 220, each: 'a night', goods: 'Linen and food', site: 'hotels', tint: '#8c6f56', elastic: 2.4, buzz: 0.3, care: 85, up: { cap: 'New wings', reach: 'Travel sites', grade: 'Five-star rooms', kit: 'Laundry plant', crew: 'Butler school', boss: 'General manager' } },
+    studio: { unit: 'Tickets', price: 12, each: 'a seat', goods: 'Sets and effects', site: 'stages', tint: '#7a5aa0', elastic: 2.3, buzz: 0.5, care: 35, up: { cap: 'Sound stages', reach: 'World premieres', grade: 'Star directors', kit: 'Virtual sets', crew: 'Film school', boss: 'Studio head' } },
+    air: { unit: 'Seats', price: 240, each: 'a seat', goods: 'Fuel', site: 'fleets', tint: '#2f6f96', elastic: 2, buzz: 0.35, care: 55, up: { cap: 'Wider jets', reach: 'New routes', grade: 'Lie-flat cabins', kit: 'Lean engines', crew: 'Flight academy', boss: 'Chief of operations' } },
+    pharma: { unit: 'Packs', price: 90, each: 'a pack', goods: 'Compounds', site: 'plants', tint: '#3f8f86', elastic: 1.8, buzz: 0.28, care: 60, up: { cap: 'Clean rooms', reach: 'Hospital deals', grade: 'Research labs', kit: 'Bulk chemistry', crew: 'Science grants', boss: 'Chief scientist' } },
+    chips: { unit: 'Wafers', price: 9000, each: 'a wafer', goods: 'Silicon and gas', site: 'foundries', tint: '#4f9a6a', elastic: 2.5, buzz: 0.15, care: 85, up: { cap: 'New fab lines', reach: 'Phone makers', grade: 'Smaller chips', kit: 'Robot handling', crew: 'Engineer pipeline', boss: 'Plant president' } },
+    energy: { unit: 'Megawatts', price: 80, each: 'each', goods: 'Fuel and parts', site: 'grids', tint: '#d2a24c', elastic: 1.7, buzz: 0.12, care: 65, up: { cap: 'More turbines', reach: 'Cross-border lines', grade: 'Clean power', kit: 'Smart grid', crew: 'Safety school', boss: 'Grid chief' } },
+    space: { unit: 'Tonnes', price: 1500000, each: 'a tonne', goods: 'Rockets and fuel', site: 'pads', tint: '#b5482f', elastic: 2.2, buzz: 0.3, care: 90, up: { cap: 'Launch towers', reach: 'Satellite clients', grade: 'Crewed flights', kit: 'Reusable boosters', crew: 'Astronaut corps', boss: 'Mission director' } },
+  },
+  asks: {
+    strike: { title: 'The staff want more', text: 'They have stopped talking when you walk in. Somebody printed a list.', a: ['Give a raise', 0, { pay: .15, rep: 6 }, 'you raised the pay and the mood lifted.'], b: ['Hold out', 0, { trend: -.2, rep: -5 }, 'you held out. It was a slow, sour week.'] },
+    supplier: { title: 'A supplier puts prices up', text: 'You can pay it, or switch to somebody cheaper and hope nobody notices.', a: ['Pay it', .3, {}, 'you paid the supplier and kept the quality.'], b: ['Go cheaper', 0, { rep: -9 }, 'you went cheaper. People noticed.'] },
+    critic: { title: 'A critic is coming', text: 'Famous, unkind, and booked in for Thursday.', a: ['Lay it on', .2, { rep: 10, trend: .08 }, 'the critic wrote something close to kind.'], b: ['Treat them like anyone', 0, { rep: -3 }, 'the critic was not impressed.'] },
+    rival: { title: 'A rival opens nearby', text: 'New paint, low prices, and a queue on the first day.', a: ['Out-advertise them', .5, { trend: .05 }, 'you were louder than the new place.'], b: ['Wait it out', 0, { trend: -.22 }, 'the new place took some of your customers.'] },
+    inspect: { title: 'An inspector finds something', text: 'It is small. It will not stay small.', a: ['Fix it properly', .35, { rep: 4 }, 'you fixed it properly.'], b: ['Argue', 0, { rep: -12 }, 'you argued with the inspector, and it made the papers.'] },
+    bulk: { title: 'A huge order', text: 'Good money today, and your regulars will have to wait.', a: ['Take it', -.8, { rep: -8 }, 'you took the big order. The regulars waited.'], b: ['Look after the regulars', 0, { rep: 4 }, 'you turned down the big order and kept the regulars happy.'] },
+    press: { title: 'A magazine wants a feature', text: 'Four pages, if you pay for the photographs.', a: ['Do the shoot', .25, { trend: .22 }, 'the feature ran, and people came.'], b: ['Pass', 0, {}, 'you passed on the magazine.'] },
+  },
+};
 export const DEAL = { chance: .4, share: .1, min: 5000, names: [
     ['a friend’s bar', 'a boxing card', 'a debut record'], ['a nightlife app', 'a fashion label', 'a crime film'], ['a port expansion', 'a fight-night broadcast', 'a hotel on the coast'], ['a satellite launch', 'a battery patent', 'a rival’s debt'], ['a fusion pilot plant', 'a city built from scratch', 'a sovereign bond rescue']],
   ends: [{ p: .3, x: 2.2, say: 'a hit.' }, { p: .35, x: 1.25, say: 'a solid return.' }, { p: .25, x: .5, say: 'it limped home.' }, { p: .1, x: 0, say: 'gone, all of it.' }] };

@@ -3,6 +3,7 @@ import * as C from './config.js';
 import { r2, rand, note, away, fail, feel, usd } from './life.js';
 import { tell } from './fate.js';
 import { level, motionBase, firmValue } from './empire.js';
+import { dropFirm } from './biz.js';
 
 const F = C.FAMILY, pick = (s, a) => a[Math.floor(rand(s) * a.length)];
 /** Share of normal tax you pay, and what your weekly income is multiplied by. */
@@ -55,7 +56,7 @@ export function part(s, why = 'You ended it') {
   const half = r2(s.clean / 2), lost = []; s.clean = r2(s.clean - half);
   const other = (list) => list.filter((_, i) => i % 2); // dearest first: you keep one, they take the next
   const firms = Object.keys(s.firms).flatMap((id) => Array(s.firms[id]).fill(id)).sort((a, b) => C.FIRMS[b].cost - C.FIRMS[a].cost);
-  for (const id of other(firms)) { if (!--s.firms[id]) delete s.firms[id]; lost.push(C.FIRMS[id].name); }
+  for (const id of other(firms)) { dropFirm(s, id); lost.push(C.FIRMS[id].name); }
   const things = other([...s.things].sort((a, b) => C.THINGS[b].cost - C.THINGS[a].cost)); s.things = s.things.filter((t) => !things.includes(t)); lost.push(...things.map((t) => C.THINGS[t].name));
   const places = other([...s.props, ...(s.home ? [null] : [])].sort((a, b) => val(s, b) - val(s, a)));
   for (const x of places) { if (x) { s.props = s.props.filter((q) => q !== x); lost.push(C.PROPS[x.type].name); } else { lost.push(C.HOMES[s.home].name); s.home = 0; } }

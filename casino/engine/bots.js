@@ -6,6 +6,7 @@ import * as F from './family.js';
 import * as D from './fate.js';
 import * as E from './empire.js';
 import * as K from './casino.js';
+import * as Z from './biz.js';
 import * as Q from './politics.js';
 import * as W from './world.js';
 import * as B from './trade.js';
@@ -67,6 +68,10 @@ export const BOTS = {
     // status first when it is small change, or when there is no company left worth buying
     while (things.length && spare(s) > E.priceOf(s, things[0][1]) && (E.priceOf(s, things[0][1]) < L.netWorth(s) * .12 || can.every(([id]) => grown(id)))) E.buyThing(s, things.shift()[0]);
     for (const [id, f] of can.reverse()) while (!grown(id) && spare(s) >= E.priceOf(s, f)) E.buyFirm(s, id);
+    if (s.bizq) Z.answerBiz(s, spare(s) > Z.askCost(s, 'a') ? 'a' : 'b');
+    for (const id of Object.keys(s.firms)) { const b = Z.bizOf(s, id); // the cheapest step anywhere, while it is small change
+      for (let go = true; go;) { const k = Object.keys(b.up).sort((x, y) => (Z.stepCost(s, id, x) || Infinity) - (Z.stepCost(s, id, y) || Infinity))[0], c = Z.stepCost(s, id, k); go = c > 0 && c < spare(s) * .25; if (go) Z.improveBiz(s, id, k); }
+      if (!b.auto) b.set = Z.tuned(s, id); }
     for (let h = C.HOMES.length - 1; h > s.home; h--) if (spare(s) > (C.HOMES[h].down) * 5) L.moveHome(s, h);
   } },
   free: { name: 'Crime, quits at $100,000, steady stocks', day(s) { crime(s); if (L.canQuit(s)) L.quitJob(s); if (s.market && spare(s) > 50) L.buyStock(s, 'RENT', L.r2(spare(s))); } },
