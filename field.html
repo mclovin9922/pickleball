@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Field Events</title>
+<style>
+  :root { --a:#2ec4b6; --b:#ffb703; --ink:#0d1b2a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; touch-action:none; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#9ad0f0; font-family:system-ui,sans-serif; color:#fff; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .top { position:fixed; left:0; right:0; top:env(safe-area-inset-top); padding:10px 12px; display:flex; justify-content:space-between; gap:8px; pointer-events:none; }
+  .card { background:rgba(13,27,42,.72); border-radius:14px; padding:8px 12px; min-width:110px; backdrop-filter:blur(6px); }
+  .card small { opacity:.7; display:block; font-size:11px; letter-spacing:.08em; text-transform:uppercase; }
+  .card b { font-size:20px; }
+  #msg { position:fixed; left:50%; top:26%; transform:translateX(-50%); text-align:center; pointer-events:none; text-shadow:0 2px 10px rgba(0,0,0,.45); }
+  #msg .big { font-size:46px; font-weight:900; letter-spacing:.02em; }
+  #msg .sm { font-size:16px; opacity:.95; margin-top:4px; }
+  #meter { position:fixed; left:50%; bottom:calc(200px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(300px,40vw); height:10px; background:rgba(13,27,42,.6); border-radius:6px; overflow:hidden; }
+  #meter i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--a),var(--b),#ef476f); }
+  #bal { position:fixed; left:50%; bottom:calc(222px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(300px,40vw); height:14px; background:rgba(13,27,42,.6); border-radius:8px; }
+  #bal i { position:absolute; top:-3px; width:6px; height:20px; border-radius:3px; background:#fff; left:50%; margin-left:-3px; }
+  #bal::before { content:""; position:absolute; left:calc(50% - 22px); width:44px; top:0; bottom:0; background:rgba(46,196,182,.45); border-radius:6px; }
+  .stick { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); width:150px; height:150px; border-radius:75px; background:rgba(13,27,42,.5); border:2px solid rgba(255,255,255,.35); }
+  .stick i { position:absolute; left:50%; top:50%; width:64px; height:64px; margin:-32px 0 0 -32px; border-radius:32px; background:var(--a); opacity:.9; }
+  .stick b { position:absolute; left:0; right:0; top:-22px; text-align:center; font-size:12px; letter-spacing:.08em; text-transform:uppercase; opacity:.85; }
+  #hint { position:fixed; left:50%; bottom:calc(8px + env(safe-area-inset-bottom)); transform:translateX(-50%); font-size:12px; opacity:.85; text-shadow:0 1px 4px #000; white-space:nowrap; }
+  .pad { position:fixed; bottom:calc(16px + env(safe-area-inset-bottom)); display:flex; gap:10px; }
+  .pad.l { left:14px; } .pad.r { right:14px; }
+  button { font:inherit; color:#fff; border:0; border-radius:20px; background:rgba(13,27,42,.78); padding:0; }
+  button:active, button.on { background:var(--a); color:var(--ink); }
+  .lean { width:84px; height:84px; font-size:34px; }
+  .loft { width:64px; height:64px; font-size:24px; align-self:flex-end; }
+  .go { width:150px; height:110px; font-size:22px; font-weight:900; background:var(--b); color:var(--ink); }
+  .go:active, .go.on { background:#ffd166; }
+  #menu { position:fixed; inset:0; background:rgba(13,27,42,.82); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; }
+  #menu h1 { margin:0 0 4px; font-size:34px; } #menu p { margin:0; opacity:.8; max-width:330px; }
+  #menu button { width:min(300px,80vw); padding:16px; font-size:19px; font-weight:800; }
+  #menu .row { display:flex; gap:8px; } #menu .row button { width:auto; padding:10px 16px; font-size:15px; }
+  #score { position:fixed; left:12px; top:calc(70px + env(safe-area-inset-top)); font-size:13px; background:rgba(13,27,42,.6); border-radius:10px; padding:6px 10px; line-height:1.5; pointer-events:none; }
+  .hide { display:none !important; }
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="top">
+  <div class="card"><small id="evName">Event</small><b id="attempt">Throw 1 of 3</b></div>
+  <div class="card" style="text-align:right"><small id="who">You</small><b id="speed">0.0</b></div>
+</div>
+<div id="score"></div>
+<div id="msg"></div>
+<div id="bal" class="hide"><i></i></div>
+<div id="meter" class="hide"><i></i></div>
+<div class="stick hide" id="stL" style="left:18px"><i></i><b id="lbL"></b></div>
+<div class="stick hide" id="stR" style="right:18px"><i></i><b id="lbR"></b></div>
+<button class="go hide" id="bGo" style="position:fixed;right:18px;bottom:calc(26px + env(safe-area-inset-bottom));width:140px;height:140px;border-radius:70px">HOLD</button>
+<div id="hint" class="hide"></div>
+<div id="menu">
+  <h1>Field Events</h1>
+  <p>Wobbly athletes, real physics. Three throws each against the CPU. Longest legal throw wins.</p>
+  <button id="mHammer">Hammer throw</button>
+  <button id="mJav">Javelin</button>
+  <div class="row"><button data-lvl="0.3" class="on">Easy</button><button data-lvl="0.6">Medium</button><button data-lvl="0.9">Pro</button></div>
+  <p id="how"></p>
+  <a href="./hub.html" style="color:#fff;opacity:.7">All sports</a>
+</div>
+<script type="module" src="./src/field/field.js"></script>
+</body>
+</html>

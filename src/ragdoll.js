@@ -263,7 +263,9 @@ export class Ragdoll {
 
   update(dt, a) {
     const s = a.side;
-    const f = v3(0, 0, -s), r = v3(s, 0, 0);
+    // field events: an athlete may face any way (a.yaw, 0 = toward -z)
+    const f = a.yaw === undefined ? v3(0, 0, -s) : v3(Math.sin(a.yaw), 0, -Math.cos(a.yaw));
+    const r = a.yaw === undefined ? v3(s, 0, 0) : v3(Math.cos(a.yaw), 0, Math.sin(a.yaw));
     const root = v3(a.pos.x, 0, a.pos.z);
     const vel = v3(a.vel.x, 0, a.vel.z);
     const pad = a.paddle;
@@ -273,6 +275,7 @@ export class Ragdoll {
     const crouch = 0.06 + clamp((0.8 - pad.p.y) * 0.45, 0, 0.32) + Math.min(a.speed() / 6.4, 1) * 0.05;
     // anchors: where a balanced athlete would hold each joint
     const lean = v3(-a.acc.x, 0, -a.acc.z).multiplyScalar(0.006).clampLength(0, 0.18);
+    if (a.leanVec) lean.add(a.leanVec); // field events: body lean in world space, metres at the chest
     A[I.pelvis].copy(root).addScaledVector(UP, 0.95 - crouch);
     A[I.chest].copy(P[I.pelvis]).addScaledVector(UP, 0.47).addScaledVector(f, 0.06 + crouch * 0.6).add(lean);
     A[I.head].copy(P[I.chest]).addScaledVector(UP, 0.3).addScaledVector(f, 0.03);
@@ -292,13 +295,18 @@ export class Ragdoll {
     toS.normalize();
     this.handle = toS;
     P[I.hR].copy(padP).addScaledVector(toS, 0.22);
+    // field events: both hands on the implement
+    const two = !!a.twoHand;
+    if (two) A[I.hL].copy(P[I.hR]).addScaledVector(toS, -0.08);
+    const Wl = two ? W.map((w, i) => (i === I.hL ? 0 : w)) : W;
+    if (two) P[I.hL].copy(A[I.hL]);
     this.stepFeet(dt, root, f, r, vel);
     A[I.kR].copy(P[I.hipR]).add(P[I.fR]).multiplyScalar(0.5).addScaledVector(f, 0.14 + crouch * 0.5);
     A[I.kL].copy(P[I.hipL]).add(P[I.fL]).multiplyScalar(0.5).addScaledVector(f, 0.14 + crouch * 0.5);
     // integrate
     const damp = Math.pow(0.82, dt * 60);
     for (let i = 0; i < J.length; i++) {
-      if (!W[i]) { this.prev[i].copy(P[i]); continue; }
+      if (!Wl[i]) { this.prev[i].copy(P[i]); continue; }
       const vx = (P[i].x - this.prev[i].x) * damp, vy = (P[i].y - this.prev[i].y) * damp, vz = (P[i].z - this.prev[i].z) * damp;
       this.prev[i].copy(P[i]);
       P[i].x += vx; P[i].y += vy; P[i].z += vz;
@@ -310,7 +318,7 @@ export class Ragdoll {
     for (let it = 0; it < 6; it++) {
       for (const [an, bn, len] of BONES) {
         const ia = I[an], ib = I[bn];
-        const wa = W[ia], wb = W[ib];
+        const wa = Wl[ia], wb = Wl[ib];
         if (wa + wb === 0) continue;
         d.subVectors(P[ib], P[ia]);
         const L = d.length() || 1e-6;
@@ -427,6 +435,8 @@ export class Ragdoll {
     this.pad.quaternion.setFromRotationMatrix(this.tmpM);
     this.pad.position.copy(padP);
     this.padShadow.position.set(padP.x, 0.009, padP.z);
+    const showPad = !this.noPad;
+    if (this.pad.visible !== showPad) this.pad.visible = this.padShadow.visible = showPad;
   }
 
   setFacing(side) {

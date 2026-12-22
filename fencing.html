@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Fencing</title>
+<style>
+  :root { --a:#2ec4b6; --b:#ffb703; --ink:#0d1b2a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; touch-action:none; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#9ad0f0; font-family:system-ui,sans-serif; color:#fff; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .top { position:fixed; left:0; right:0; top:env(safe-area-inset-top); padding:10px 12px; display:flex; justify-content:space-between; gap:8px; pointer-events:none; }
+  .card { background:rgba(13,27,42,.72); border-radius:14px; padding:8px 12px; min-width:110px; backdrop-filter:blur(6px); }
+  .card small { opacity:.7; display:block; font-size:11px; letter-spacing:.08em; text-transform:uppercase; }
+  .card b { font-size:20px; }
+  #msg { position:fixed; left:50%; top:26%; transform:translateX(-50%); text-align:center; pointer-events:none; text-shadow:0 2px 10px rgba(0,0,0,.45); }
+  #msg .big { font-size:46px; font-weight:900; letter-spacing:.02em; }
+  #msg .sm { font-size:16px; opacity:.95; margin-top:4px; }
+  #meter { position:fixed; left:50%; bottom:calc(150px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(340px,70vw); height:10px; background:rgba(13,27,42,.6); border-radius:6px; overflow:hidden; }
+  #meter i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--a),var(--b),#ef476f); }
+  #bal { position:fixed; left:50%; bottom:calc(172px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(340px,70vw); height:14px; background:rgba(13,27,42,.6); border-radius:8px; }
+  #bal i { position:absolute; top:-3px; width:6px; height:20px; border-radius:3px; background:#fff; left:50%; margin-left:-3px; }
+  #bal::before { content:""; position:absolute; left:calc(50% - 22px); width:44px; top:0; bottom:0; background:rgba(46,196,182,.45); border-radius:6px; }
+  .stick { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); width:150px; height:150px; border-radius:75px; background:rgba(13,27,42,.5); border:2px solid rgba(255,255,255,.35); }
+  .stick i { position:absolute; left:50%; top:50%; width:64px; height:64px; margin:-32px 0 0 -32px; border-radius:32px; background:var(--a); opacity:.9; }
+  .pad { position:fixed; bottom:calc(16px + env(safe-area-inset-bottom)); display:flex; gap:10px; }
+  .pad.l { left:14px; } .pad.r { right:14px; }
+  button { font:inherit; color:#fff; border:0; border-radius:20px; background:rgba(13,27,42,.78); padding:0; }
+  button:active, button.on { background:var(--a); color:var(--ink); }
+  .lean { width:84px; height:84px; font-size:34px; }
+  .loft { width:64px; height:64px; font-size:24px; align-self:flex-end; }
+  .go { width:150px; height:110px; font-size:22px; font-weight:900; background:var(--b); color:var(--ink); }
+  #hgt { position:fixed; right:calc(196px + 14px); bottom:calc(22px + env(safe-area-inset-bottom)); width:10px; height:96px; background:rgba(13,27,42,.6); border-radius:6px; }
+  #hgt i { position:absolute; left:-4px; width:18px; height:6px; border-radius:3px; background:var(--b); bottom:50%; }
+  .st { height:6px; background:rgba(255,255,255,.2); border-radius:3px; margin-top:4px; overflow:hidden; } .st i { display:block; height:100%; width:100%; background:var(--a); }
+  #bDodge.cool { opacity:.45; }
+  .stick b { position:absolute; left:0; right:0; top:-22px; text-align:center; font-size:12px; letter-spacing:.08em; text-transform:uppercase; opacity:.85; }
+  .vs { text-align:center; } .vs b { font-size:28px; }
+  .go:active, .go.on { background:#ffd166; }
+  #menu { position:fixed; inset:0; background:rgba(13,27,42,.82); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; }
+  #menu h1 { margin:0 0 4px; font-size:34px; } #menu p { margin:0; opacity:.8; max-width:330px; }
+  #menu button { width:min(300px,80vw); padding:16px; font-size:19px; font-weight:800; }
+  #menu .row { display:flex; gap:8px; } #menu .row button { width:auto; padding:10px 16px; font-size:15px; }
+  #score { position:fixed; left:12px; top:calc(70px + env(safe-area-inset-top)); font-size:13px; background:rgba(13,27,42,.6); border-radius:10px; padding:6px 10px; line-height:1.5; pointer-events:none; }
+  .hide { display:none !important; }
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="top">
+  <div class="card"><small>You</small><b id="sY">0</b><div class="st"><i id="stamY"></i></div></div>
+  <div class="card vs"><small id="tm">First to 5</small><b id="sub">En garde</b></div>
+  <div class="card" style="text-align:right"><small>CPU</small><b id="sC">0</b><div class="st"><i id="stamC"></i></div></div>
+</div>
+<div id="msg"></div>
+<div class="stick hide" id="stL" style="left:18px"><i></i></div>
+<div class="stick hide" id="stR" style="right:18px"><i></i><b>Sword</b></div>
+<button class="go hide" id="bDodge" style="position:fixed;right:190px;bottom:calc(30px + env(safe-area-inset-bottom));width:96px;height:96px;border-radius:48px;font-size:15px">DODGE</button>
+<div id="menu">
+  <h1>Fencing</h1>
+  <p>First to five touches in a round arena. Duel with a sword you steer yourself.</p>
+  <button id="mStart">Start bout</button>
+  <div class="row"><button data-lvl="0.3" class="on">Easy</button><button data-lvl="0.6">Medium</button><button data-lvl="0.9">Pro</button></div>
+  <p>Left stick walks and circles. Right stick is your sword: hold it where you want to guard, and raise it just as their blade arrives to parry. To strike, swipe it across the middle. One DODGE, on a cooldown, costs stamina.</p>
+  <a href="./hub.html" style="color:#fff;opacity:.7">All sports</a>
+</div>
+<script type="module" src="./src/fencing/fencing.js"></script>
+</body>
+</html>
