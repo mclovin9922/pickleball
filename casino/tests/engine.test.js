@@ -73,7 +73,7 @@ test('homes: trade up, higher bills and limits, sell back, foreclosure instead o
 });
 test('house limit applies to every game, in every district', () => {
   C.HOMES.forEach((h, i) => { const s = life({ clean: 1e7, home: i, quiet: true }), lim = (s.home = i, K.maxBet(s)), over = lim + 1; assert.ok(lim >= h.max); K.enter(s);
-    for (const f of [() => K.roulette(s, { red: lim, n1: 1 }), () => K.bjDeal(s, over), () => K.baccarat(s, { player: lim, tie: 1 }), () => K.slots(s, over), () => K.war(s, over)]) assert.throws(f, /limit/); assert.equal(K.bankroll(s), 1e7); K.roulette(s, { red: lim }); });
+    for (const f of [() => K.roulette(s, { red: lim, odd: 1 }), () => K.roulette(s, { n1: lim, n2: 1 }), () => K.bjDeal(s, over), () => K.baccarat(s, { player: lim, tie: 1 }), () => K.slots(s, over), () => K.war(s, over)]) assert.throws(f, /limit/); assert.equal(K.bankroll(s), 1e7); K.roulette(s, { red: lim, n1: lim }); });
 });
 test('evenings and events: three hours a night, choices change cash, mood and pets', () => {
   const s = life({ clean: 100, mood: 50 }); L.evening(s, 'out'); assert.equal(s.clean, 55); assert.equal(s.mood, 65); assert.throws(() => L.evening(s, 'rest'));
@@ -83,10 +83,11 @@ test('laundering: dirty first, only wagered money comes out clean', () => {
   const s = life({ clean: 100, dirty: { drug: 50, gun: 0, loose: 0 } }); K.enter(s); K.stake(s, 60); assert.equal(L.dirtyTotal(s), 0); assert.equal(s.clean, 90); s.casino.chips = 25; K.leave(s); assert.equal(s.clean, 115);
   const t = life({ dirty: { drug: 50, gun: 0, loose: 0 } }); K.enter(t); K.leave(t); assert.equal(L.dirtyTotal(t), 50);
 });
-test('roulette covers and pays every bet at even or better; slots return 102.6% and win 37% of spins', () => {
+test('roulette covers and pays every bet at even or better; slots return 102.6% and win 51% of spins', () => {
   for (const k of ['n0', 'n17', 'red', 'black', 'odd', 'even', 'low', 'high', 'd1', 'd2', 'd3', 'c1', 'c2', 'c3']) { let h = 0; for (let n = 0; n < 37; n++) h += K.returns(k, n); near(h / 37, (k[0] === 'n' ? 38.5 : 38) / 37, 1e-9, k); }
-  const y = C.SLOT.symbols; let rtp = 0, hit = 0; for (const a of y) for (const b of y) for (const c of y) { const p = a.weight * b.weight * c.weight / 8000, m = K.slotMultiple([a.id, b.id, c.id]); rtp += p * m; if (m) { hit += p; assert.ok(m > 1); } } near(rtp, 1.026, .002, 'rtp'); near(hit, .372, .002, 'hits');
-  assert.equal(K.slotMultiple(['seven', 'lemon', 'seven']), 5); assert.equal(K.slotMultiple(['lemon', 'lemon', 'bar']), 0); assert.equal(K.slotMultiple(['bar', 'bar', 'bar']), 75);
+  for (let k = 0; k < 37; k++) { let h = 0; for (let n = 0; n < 37; n++) h += K.returns('n' + k, n) > 0; assert.equal(h, 9); } assert.equal(K.returns('n17', 17), 26.5); assert.equal(K.returns('n17', 25), 1.5); assert.equal(K.returns('n17', 18), 0); assert.equal(K.returns('n17', 0), 0); assert.equal(K.returns('n0', 26), 1.5);
+  const y = C.SLOT.symbols; let rtp = 0, hit = 0; for (const a of y) for (const b of y) for (const c of y) { const p = a.weight * b.weight * c.weight / 8000, m = K.slotMultiple([a.id, b.id, c.id]); rtp += p * m; if (m) { hit += p; assert.ok(m > 1); } } near(rtp, 1.026, .002, 'rtp'); near(hit, .5125, .002, 'hits');
+  assert.equal(K.slotMultiple(['seven', 'lemon', 'seven']), 5); assert.equal(K.slotMultiple(['lemon', 'lemon', 'bar']), 1.2); assert.equal(K.slotMultiple(['bar', 'bar', 'bar']), 75);
 });
 test('every puzzle can be solved', () => {
   for (let i = 0; i < 400; i++) {

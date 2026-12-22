@@ -244,11 +244,13 @@ export const BOX = {
 
 // The tables lean 2.5 to 3% to the player (war about 1%). `zero`: when roulette lands on 0, every other bet comes back times this.
 // `natural`, `player`, `banker`, `tie`: total returned per $1. `rakeback`: share of a losing week paid back on Monday.
+/** A bet on a number: `hit` is the total returned per $1 on the number itself, `near` when the ball lands within `reach` pockets of it. Pays on 9 pockets of 37, 4% to the player. */
+export const NUMBER = { hit: 26.5, near: 1.5, reach: 4 };
 export const ODDS = { zero: 2, natural: 3.25, player: 2.09, banker: 2.03, tie: 10.8, rakeback: .2 };
-export const SLOT = { // weights per 20-stop reel; `pay` (three alike) and `pair` (exactly two, anywhere) are the total returned per $1. Returns 102.6%, and 37% of spins win.
+export const SLOT = { // weights per 20-stop reel; `pay` (three alike) and `pair` (exactly two, anywhere) are the total returned per $1. Returns 102.6%, and 51% of spins win.
   symbols: [
-    { id: 'seven', weight: 1, pay: 450, pair: 5 }, { id: 'bar', weight: 2, pay: 75, pair: 3 }, { id: 'bell', weight: 3, pay: 26, pair: 2 },
-    { id: 'plum', weight: 4, pay: 10, pair: 1.5 }, { id: 'lemon', weight: 5, pay: 5, pair: 0 }, { id: 'cherry', weight: 5, pay: 4, pair: 1.5 },
+    { id: 'seven', weight: 1, pay: 450, pair: 5 }, { id: 'bar', weight: 2, pay: 75, pair: 2 }, { id: 'bell', weight: 3, pay: 26, pair: 1.5 },
+    { id: 'plum', weight: 4, pay: 10, pair: 1.25 }, { id: 'lemon', weight: 5, pay: 3, pair: 1.2 }, { id: 'cherry', weight: 5, pay: 3, pair: 1.2 },
   ],
 };
 

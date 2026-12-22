@@ -1,6 +1,6 @@
 // The casino floor. Each game is a table you put chips on, then one button plays it. Money only moves in engine/casino.js.
 import * as K from '../engine/casino.js';
-import { SLOT, HOMES } from '../engine/config.js';
+import { SLOT, HOMES, NUMBER } from '../engine/config.js';
 import { usd, r2, dirtyTotal } from '../engine/life.js';
 import { wheel, angleFor, cards, symbol, chip, pile, short } from './art.js';
 
@@ -15,7 +15,7 @@ const bets = () => T.bets[T.game];
 const solo = () => T.game === 'slots' || T.game === 'war'; // one place to bet, so tapping a chip bets it
 const cap = (s) => K.maxBet(s), isSide = (k) => T.game === 'blackjack' && k !== 'main';
 /** What may still go on a spot, by the house limits and by what you have. */
-const room = (s, k, b = bets()) => (isSide(k) ? K.sideMax(s) - (b[k] || 0) : cap(s) - (T.game === 'blackjack' ? b.main || 0 : sum(b)));
+const room = (s, k, b = bets()) => (isSide(k) ? K.sideMax(s) - (b[k] || 0) : cap(s) - (T.game === 'blackjack' ? b.main || 0 : T.game === 'roulette' ? sum(Object.fromEntries(Object.entries(b).filter(([x]) => K.isInside(x) === K.isInside(k)))) : sum(b)));
 const left = (s, b = bets()) => r2(K.bankroll(s) - sum(b));
 export const locked = (s) => (T.busy || (s.casino.bj && !s.casino.bj.over) || s.casino.war);
 
@@ -33,7 +33,7 @@ function message(s, idle) {
   const net = r2(r.back - r.total); return `<p class="msg ${net > 0 ? 'won' : net < 0 ? 'lost' : ''}" aria-live="polite"><b>${net > 0 ? `+${usd(net)}` : net < 0 ? `-${usd(-net)}` : 'Even'}</b><span>${r.text}</span></p>`;
 }
 function rail(s) {
-  const b = bets(), t = sum(b), again = sum(T.last[T.game]), play = PLAY[T.game], d = r2(dirtyTotal(s) - t), dirt = d > 0 && d < room(s, 'main') ? d : 0, list = tray(s), off = T.busy ? 'disabled' : ''; if (!list.includes(T.chip) && T.chip !== 'max') T.chip = list[Math.min(1, list.length - 1)];
+  const b = bets(), t = sum(b), again = sum(T.last[T.game]), play = PLAY[T.game], d = r2(dirtyTotal(s) - t), dirt = d > 0 && d < Math.max(room(s, 'main'), T.game === 'roulette' ? room(s, 'n0') : 0) ? d : 0, list = tray(s), off = T.busy ? 'disabled' : ''; if (!list.includes(T.chip) && T.chip !== 'max') T.chip = list[Math.min(1, list.length - 1)];
   const c = (v, art, name) => `<button class="chip" data-act="chip" data-v="${v}" aria-pressed="${!solo() && T.chip === v}" aria-label="${name}" ${off}>${art}</button>`;
   return `<div class="tray" role="group" aria-label="Chips">${list.map((x) => c(x, chip(x), `${usd(x)} chip`)).join('')}${c('max', chip(1, dirt ? 'DIRTY' : 'MAX', true), dirt ? `All your dirty cash, ${usd(dirt)}` : 'As much as the table or your money allows')}</div>
    <div class="ctl"><button data-act="undo" ${T.past.length && !T.busy ? '' : 'disabled'}>Undo</button><button data-act="clear" ${t && !T.busy ? '' : 'disabled'}>Clear</button><button data-act="dbl" ${t && !T.busy ? '' : 'disabled'}>Double</button>
@@ -41,12 +41,13 @@ function rail(s) {
 }
 
 function roulette(s) {
-  const b = bets(), cell = (k, cls, text, st = '') => `<button class="${cls} ${T.n !== null && k === 'n' + T.n ? 'hit' : ''}" style="${st}" data-act="place" data-v="${k}" aria-label="${label(k)}${b[k] ? `, ${usd(b[k])} on it` : ''}"><span>${text}</span>${pile(b[k], T.drop === k)}</button>`;
+  const b = bets(), mine = Object.keys(b).filter((k) => b[k] && K.isInside(k)), near = (k) => K.isInside(k) && !b[k] && mine.some((m) => K.isNear(m, +k.slice(1)));
+  const cell = (k, cls, text, st = '') => `<button class="${cls} ${T.n !== null && k === 'n' + T.n ? 'hit' : ''} ${near(k) ? 'near' : ''}" style="${st}" data-act="place" data-v="${k}" aria-label="${label(k)}${b[k] ? `, ${usd(b[k])} on it` : ''}"><span>${text}</span>${pile(b[k], T.drop === k)}</button>`;
   let h = cell('n0', 'z', '0');
   for (let n = 1; n <= 36; n++) h += cell('n' + n, 'n ' + (K.colour(n) === 'red' ? 'r' : 'k'), n, `--r:${Math.floor((n - 1) / 3)};--c:${(n - 1) % 3}`);
   for (let i = 0; i < 3; i++) h += cell('d' + (i + 1), 'd', label('d' + (i + 1)), `--i:${i}`) + cell('c' + (i + 1), 'c', '2:1', `--i:${i}`);
   h += [['low', '1-18'], ['even', 'Even'], ['red', '<i class="dia"></i>'], ['black', '<i class="dia k"></i>'], ['odd', 'Odd'], ['high', '19-36']].map(([k, l], i) => cell(k, 'e', l, `--i:${i}`)).join('');
-  return `<div class="hist" aria-label="Last numbers">${T.hist.length ? T.hist.map((n) => `<i class="${K.colour(n)}">${n}</i>`).join('') : '<span>Last numbers show here</span>'}</div><div class="board">${h}</div>${message(s, sum(b) ? 'Ready when you are.' : 'Numbers pay 35.5 to 1. On zero, every other bet pays double.')}${rail(s)}`;
+  return `<div class="hist" aria-label="Last numbers">${T.hist.length ? T.hist.map((n) => `<i class="${K.colour(n)}">${n}</i>`).join('') : '<span>Last numbers show here</span>'}</div><div class="board">${h}</div>${message(s, mine.length ? `Outlined numbers sit beside yours on the wheel and pay ${NUMBER.near}x.` : sum(b) ? 'On zero, outside bets pay double.' : `Numbers pay ${NUMBER.hit - 1} to 1, or ${NUMBER.near}x if the ball lands close.`)}${rail(s)}`;
 }
 
 const say = (c) => { const v = K.handValue(c); return (v.soft && v.total < 21 ? 'soft ' : '') + v.total; };
@@ -73,7 +74,7 @@ function baccarat(s) {
 const IDS = SLOT.symbols.map((x) => x.id), near = (id, d) => IDS[(IDS.indexOf(id) + d + IDS.length) % IDS.length], sym = (id) => `<div>${symbol(id)}</div>`;
 function slotsView(s) {
   const r = T.res, win = r?.back && !T.busy && !sum(bets());
-  return `<div class="slot"><div class="cab"><div class="marquee">${HOMES[s.home].casino}</div><div class="reels ${win ? 'win' : ''}" id="reels">${T.reels.map((x) => `<div class="reel"><div class="strip">${sym(near(x, -1))}${sym(x)}${sym(near(x, 1))}</div></div>`).join('')}<i class="line"></i></div><div class="meter"><span>Bet</span><b>${usd(sum(bets()) || sum(T.last.slots))}</b><span>Win</span><b class="${win ? 'lit' : ''}">${usd(win ? r.back : 0)}</b></div></div>
+  return `<div class="slot"><div class="cab"><div class="marquee">${HOMES[s.home].casino}</div><div class="reels ${win ? 'paid' : ''}" id="reels">${T.reels.map((x) => `<div class="reel"><div class="strip">${sym(near(x, -1))}${sym(x)}${sym(near(x, 1))}</div></div>`).join('')}<i class="line"></i></div><div class="meter"><span>Bet</span><b>${usd(sum(bets()) || sum(T.last.slots))}</b><span>Win</span><b class="${win ? 'lit' : ''}">${usd(win ? r.back : 0)}</b></div></div>
    <div class="pays">${[3, 2].map((n) => SLOT.symbols.map((x) => { const v = n === 3 ? x.pay : x.pair; return `<span class="${win && r.reels.filter((y) => y === x.id).length === n ? 'lit' : ''} ${v ? '' : 'none'}"><i>${symbol(x.id).repeat(n)}</i><b>${v ? v + 'x' : 'No pay'}</b></span>`; }).join('')).join('')}</div></div>${message(s, sum(bets()) ? 'Ready to pull.' : 'Tap chips to set your bet.')}${rail(s)}`;
 }
 function warView(s) {
@@ -87,7 +88,7 @@ const purse = (s) => ({ d: dirtyTotal(s), chips: s.casino.chips, clean: s.clean 
 export function floor(s) {
   if (s.casino.bj && !s.casino.bj.over) T.game = 'blackjack'; if (s.casino.war) T.game = 'war';
   const h = HOMES[s.home], p = T.hold || purse(s); if (!T.hold && !locked(s)) T.rake = K.rakeback(r2(s.table + p.d + p.chips + p.clean - s.casino.start)); const side = T.game === 'blackjack' ? `, side bets ${usd(K.sideMax(s))}` : '';
-  return `<div class="floor d${s.home}"><header class="top"><div class="sign"><b>${h.casino}</b><span>Limit ${usd(cap(s))}${side}</span>${T.rake ? `<span>Rakeback Monday ${usd(T.rake)}</span>` : ''}</div>
+  return `<div class="floor d${s.home}"><header class="top"><div class="sign"><b>${h.casino}</b><span>Limit ${usd(cap(s))}${side}${T.game === 'roulette' ? ' inside, same again outside' : ''}</span>${T.rake ? `<span>Rakeback Monday ${usd(T.rake)}</span>` : ''}</div>
     <div class="cash"><div class="dirt ${p.d ? '' : 'none'}"><span>Dirty</span><b class="num">${usd(p.d)}</b></div><div><span>Chips</span><b class="num">${usd(p.chips)}</b></div><div><span>Clean</span><b class="num">${usd(p.clean)}</b></div></div>
     <button class="out" data-act="leave" ${locked(s) ? 'disabled' : ''}>Cash out</button></header>
    <nav aria-label="Games">${Object.entries(GAMES).map(([k, n]) => `<button data-act="game" data-v="${k}" ${T.game === k ? 'aria-current="page"' : ''} ${locked(s) && T.game !== k ? 'disabled' : ''}>${n}</button>`).join('')}</nav>
@@ -98,7 +99,7 @@ function place(s, k, v) {
   const b = bets(), money = dirtyTotal(s) - sum(b), most = Math.min(room(s, k), left(s)); let x = +v;
   if (v === 'max') x = money > 0 ? Math.min(most, r2(money)) : most;
   if (left(s) <= 0 || x > left(s)) throw new Error(`You only have ${usd(K.bankroll(s))} to play with.`);
-  if (room(s, k) <= 0 || x > room(s, k)) throw new Error(isSide(k) ? `Side bets stop at ${usd(K.sideMax(s))} each.` : `The limit here is ${usd(cap(s))} a round.`);
+  if (room(s, k) <= 0 || x > room(s, k)) throw new Error(isSide(k) ? `Side bets stop at ${usd(K.sideMax(s))} each.` : T.game === 'roulette' ? `The limit is ${usd(cap(s))} on ${K.isInside(k) ? 'numbers' : 'outside bets'}.` : `The limit here is ${usd(cap(s))} a round.`);
   T.past.push({ ...b }); b[k] = r2((b[k] || 0) + x); T.drop = k;
 }
 /** Shows a result card by card, keeping the balances and the outcome back until the last one lands. */
@@ -144,9 +145,10 @@ async function round(s, before, draw, save) {
   } else {
     const r = K.slots(s, sum(b)), was = T.reels; done(); T.res = null; T.busy = true; T.hold = before; draw(); save();
     try { if (!calm()) await reelSpin(was, r.reels); } finally { T.busy = false; T.hold = null; }
-    T.reels = r.reels; T.res = { ...r, text: r.back ? (r.reels[0] === r.reels[1] && r.reels[1] === r.reels[2] ? 'Three of a kind' : 'Two cherries') : 'No match' };
+    T.reels = r.reels; T.res = { ...r, text: r.back ? (r.reels[0] === r.reels[1] && r.reels[1] === r.reels[2] ? 'Three of a kind' : `Two ${{ cherry: 'cherries' }[two(r.reels)] || two(r.reels) + 's'}`) : 'No match' };
   }
 }
+const two = (r) => r.find((x, i) => r.indexOf(x) !== i);
 async function reelSpin(from, to) {
   await Promise.all([...document.querySelectorAll('#reels .strip')].map((el, k) => {
     const n = 14 + k * 7, mid = Array.from({ length: n }, (_, i) => IDS[(i * 5 + k * 2) % IDS.length]), x = to[k];
@@ -162,11 +164,11 @@ function sheet(title, body) {
 
 /** The wheel, full screen. The ball runs against the rotor, drops, hops and settles in r.n. Resolves true to spin the same bets again. */
 function spinView(s, b, r, from) {
-  const el = document.createElement('div'), col = K.colour(r.n), net = r2(r.back - r.total), pocket = -angleFor(r.n), again = K.bankroll(s) >= r.total;
-  const on = Object.entries(b).sort((x, y) => y[1] - x[1]), ride = (list) => list.slice(0, 5).map(([k, x]) => `<span class="${K.covers(k, r.n) ? 'yes' : ''}">${chip(x)}${label(k)}</span>`).join('') + (on.length > 5 ? `<span>+${on.length - 5} more</span>` : '');
+  const el = document.createElement('div'), col = K.colour(r.n), net = r2(r.back - r.total), pocket = -angleFor(r.n), again = K.bankroll(s) >= r.total, close = !b['n' + r.n] && Object.keys(b).find((k) => b[k] && K.isNear(k, r.n));
+  const on = Object.entries(b).sort((x, y) => y[1] - x[1]), ride = (list) => list.slice(0, 5).map(([k, x]) => `<span class="${K.returns(k, r.n) ? 'yes' : ''}">${chip(x)}${label(k)}</span>`).join('') + (on.length > 5 ? `<span>+${on.length - 5} more</span>` : '');
   el.className = `spinview d${s.home}`; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Roulette wheel');
   el.innerHTML = `<div class="wheelroom"><div class="cam">${wheel(0, true)}</div></div><div class="call"><div class="riding">${ride(on)}</div><div class="verdict" aria-live="assertive"></div><div class="foot"></div></div>`;
-  document.body.append(el);
+  document.body.append(el); el.querySelectorAll('[data-n]').forEach((x) => x.classList.toggle('mine', Object.keys(b).some((k) => b[k] && K.isInside(k) && K.returns(k, +x.dataset.n))));
   const rotor = el.querySelector('.spin'), ball = el.querySelector('.ball'), end = 6600, land = 5300, goal = -pocket + 720, w0 = from === null ? 0 : angleFor(from), total = goal - w0;
   const at = (t) => {
     const p = Math.min(1, t / end), u = Math.min(1, t / land), w = w0 + total * (1 - (1 - p) ** 2), rel = pocket + 2700 * (1 - u) ** 2, x = Math.max(0, (u - .74) / .26);
@@ -177,8 +179,8 @@ function spinView(s, b, r, from) {
     let done = false, start = null, zoomed = false;
     const finish = () => {
       if (done) return; done = true; at(end); el.classList.add('close', 'landed'); el.querySelector(`[data-n="${r.n}"]`).classList.add('hit');
-      el.querySelector('.riding').innerHTML = ride([...on].sort((x, y) => K.covers(y[0], r.n) - K.covers(x[0], r.n)));
-      el.querySelector('.verdict').innerHTML = `<b class="num ${col}">${r.n}</b><p><strong class="${net > 0 ? 'good' : net < 0 ? 'bad' : ''}">${net > 0 ? `You won ${usd(net)}` : net < 0 ? `You lost ${usd(-net)}` : 'Even'}</strong><span>${r.n ? `${col === 'red' ? 'Red' : 'Black'}, ${r.n % 2 ? 'odd' : 'even'}` : 'Zero, other bets pay double'}</span></p>`;
+      el.querySelector('.riding').innerHTML = ride([...on].sort((x, y) => K.returns(y[0], r.n) - K.returns(x[0], r.n)));
+      el.querySelector('.verdict').innerHTML = `<b class="num ${col}">${r.n}</b><p><strong class="${net > 0 ? 'good' : net < 0 ? 'bad' : ''}">${net > 0 ? `You won ${usd(net)}` : net < 0 ? `You lost ${usd(-net)}` : 'Even'}</strong><span>${close ? `Close to your ${label(close)}` : r.n ? `${col === 'red' ? 'Red' : 'Black'}, ${r.n % 2 ? 'odd' : 'even'}` : 'Zero, outside bets pay double'}</span></p>`;
       const foot = el.querySelector('.foot'); foot.innerHTML = `<button data-k="back">Back to table</button><button class="play" data-k="again" ${again ? '' : 'disabled'}>Spin again, ${usd(r.total)}</button>`;
       foot.onclick = (e) => { const k = e.target.closest('button')?.dataset.k; if (k === 'back' || k === 'again') { el.remove(); ok(k === 'again'); } }; foot.querySelector('button:not(:disabled)').focus({ preventScroll: true });
     };

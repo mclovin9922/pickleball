@@ -3,7 +3,7 @@
 import { law } from './politics.js';
 import { perks } from './empire.js';
 import { tableMood } from './fate.js';
-import { SLOT, HOMES, ODDS } from './config.js';
+import { SLOT, HOMES, ODDS, NUMBER } from './config.js';
 import { r2, rand, dirtyTotal, note, usd } from './life.js';
 
 const fail = (m) => { throw new Error(m); };
@@ -62,12 +62,17 @@ export function covers(key, n) {
   }
   return key[0] === 'd' ? Math.ceil(n / 12) === +key[1] : (n - 1) % 3 + 1 === +key[1];
 }
-export const oddsOf = (key) => (key === 'n0' ? 37.5 : /^n\d/.test(key) ? 35.5 : /^[dc]\d/.test(key) ? 2 : 1);
+export const isInside = (key) => /^n\d/.test(key);
+/** How many pockets apart two numbers sit on the wheel. */
+export function apart(a, b) { const d = Math.abs(WHEEL.indexOf(a) - WHEEL.indexOf(b)); return Math.min(d, 37 - d); }
+export const isNear = (key, n) => isInside(key) && !covers(key, n) && apart(+key.slice(1), n) <= NUMBER.reach;
+export const oddsOf = (key) => (isInside(key) ? NUMBER.hit - 1 : /^[dc]\d/.test(key) ? 2 : 1);
 /** Total returned per $1 on `key` when the ball lands on n. */
-export const returns = (key, n) => (covers(key, n) ? oddsOf(key) + 1 : n === 0 ? ODDS.zero : 0);
+export const returns = (key, n) => (covers(key, n) ? oddsOf(key) + 1 : isNear(key, n) ? NUMBER.near : n === 0 && !isInside(key) ? ODDS.zero : 0);
 export function roulette(s, bets) {
   const list = Object.entries(bets).filter(([, a]) => a > 0), total = r2(list.reduce((t, [, a]) => t + a, 0));
-  limit(s, total); stake(s, total);
+  for (const inside of [true, false]) limit(s, r2(list.reduce((t, [k, a]) => t + (isInside(k) === inside ? a : 0), 0))); // each side of the table has its own limit
+  stake(s, total);
   const n = Math.floor(rand(s) * 37);
   const back = r2(list.reduce((t, [k, a]) => t + a * returns(k, n), 0));
   pay(s, back);
