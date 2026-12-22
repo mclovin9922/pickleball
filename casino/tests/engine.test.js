@@ -4,93 +4,79 @@ import assert from 'node:assert/strict';
 import * as C from '../engine/config.js';
 import * as L from '../engine/life.js';
 import * as K from '../engine/casino.js';
-import { simulate } from '../engine/bots.js';
+import * as P from '../engine/puzzles.js';
+import { simulate, botDay } from '../engine/bots.js';
 
-const life = (over = {}) => Object.assign(L.newLife(7), { clean: 0, job: { roll: 1, title: 'x', wage: 100 }, log: [], gate: { from: 999, paid: 0 } }, over);
-/** Finds a seed position whose next roll satisfies `ok`. */
-const rig = (s, ok) => { for (let i = 0; ; i++) { if (ok(L.rand({ rng: i }))) { s.rng = i; return s; } } };
-const toMonday = (s, pay) => { do L.advanceAuto(s, pay); while (L.weekday(s) !== 0); return s; };
+const life = (over = {}) => Object.assign(L.newLife(7), { clean: 0, roll: 18, market: null, log: [], seen: [] }, over); // a mail carrier
 const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) < tol, `${m}: ${a} vs ${b}`);
+const R = (seed) => { const r = { rng: seed }; return () => L.rand(r); };
 
-test('job roll: linear wage, 0 is unemployed with $2,000', () => {
-  assert.equal(L.wageFor(1), 100); assert.equal(L.wageFor(36), 700); assert.equal(L.wageFor(0), 0);
-  const seen = new Set();
-  for (let i = 0; i < 3000; i++) { const s = L.newLife(i * 7919); seen.add(s.job.roll); assert.equal(s.clean, s.job.roll === 0 ? 2000 : 0); }
-  assert.equal(seen.size, 37);
+test('jobs: 36, rising pay, every roll reachable, 0 is jobless with the market open', () => {
+  assert.equal(C.JOBS.length, 36); C.JOBS.forEach((j, i) => { assert.ok(!i || j.gross >= C.JOBS[i - 1].gross); assert.ok(j.play.length); });
+  const seen = new Set(); for (let i = 0; i < 2000; i++) { const s = L.newLife(i * 7919); seen.add(s.roll); assert.equal(s.clean, s.roll ? 800 : 2000); assert.equal(!!s.market, !s.roll); } assert.equal(seen.size, 37);
 });
-test('payday: wage x 7 less $140, only on Monday', () => {
-  const s = life(); for (let i = 0; i < 6; i++) L.advanceAuto(s); assert.equal(s.clean, 0);
-  L.advanceAuto(s); assert.equal(s.day, 8); assert.equal(s.clean, 560);
+test('a mail carrier keeps $200 to $300 of a solid week', () => {
+  const s = life(); let kept = 0;
+  for (let d = 0; d < 5; d++) { L.work(s, 1 - 0.0001 - 0.05); if (d < 4) { s.event = null; L.sleep(s); } }
+  kept = s.clean - L.billsTotal(s); assert.ok(kept >= 200 && kept <= 300, String(kept));
+  for (let roll = 1; roll <= 36; roll++) { const g = C.JOBS[roll - 1].gross; near(g * (1 - L.taxRate(g)) - L.billsTotal(life({ roll })), C.BILLS.left(roll), 4, 'roll ' + roll); }
 });
-test('apartment never pushes cash below zero', () => { const s = life({ quit: true, clean: 50 }); toMonday(s); assert.equal(s.clean, 0); });
-test('turnaround: weed pays same day, acid next day, guns after 7', () => {
-  let s = life({ clean: 1200 }); L.startOp(s, 'weed'); assert.equal(s.dirty.drug, 40); L.advanceAuto(s); assert.equal(s.dirty.drug, 80);
-  s = life({ clean: 2500 }); L.startOp(s, 'acid'); assert.equal(s.dirty.drug, 0); L.advanceAuto(s); assert.equal(s.dirty.drug, 70);
-  s = life({ clean: 35000, day: 2 }); L.startOp(s, 'guns'); for (let i = 0; i < 6; i++) L.advanceAuto(s); assert.equal(s.dirty.gun, 0); L.advanceAuto(s); assert.equal(s.dirty.gun, 350);
+test('no sleep until the shift and the run are done; weekends are off', () => {
+  const s = life({ clean: 1200 }); L.startOp(s, 'weed'); assert.deepEqual(L.tasks(s), ['job', 'drug']); assert.throws(() => L.sleep(s));
+  L.work(s, .5); assert.throws(() => L.sleep(s)); L.runOp(s, 'drug', 1); assert.equal(L.dirtyTotal(s), 60); assert.throws(() => L.work(s, 1)); L.sleep(s); assert.equal(s.day, 2);
+  assert.deepEqual(L.tasks(life({ day: 6 })), []);
 });
-test('bust wipes only that operation, keeps it running, halves the next 7 days', () => {
-  const s = life({ day: 7, dirty: { drug: 900, gun: 500, loose: 30 }, ops: { drug: { tier: 'weed', start: 1 }, gun: { tier: 'guns', start: 1 } } });
-  for (let i = 0; ; i++) { const t = { rng: i }; if (L.rand(t) < 0.03 && L.rand(t) >= 0.12) { s.rng = i; break; } }
-  L.advanceAuto(s);
-  assert.equal(s.dirty.drug, 40); assert.equal(s.dirty.gun, 850); assert.equal(s.dirty.loose, 30); assert.ok(s.ops.drug && s.fine);
-  assert.equal(s.clean, 560, 'the week already worked is paid in full');
-  s.ops = { drug: null, gun: null }; toMonday(s);
-  assert.equal(s.clean, 560 + 350 - 140); assert.equal(s.fine, null);
+test('better work pays more, and pay lands on Friday after tax', () => {
+  const pay = (x) => L.work(life(), x); assert.equal(pay(0), 138); assert.ok(pay(.5) < pay(.9)); assert.equal(pay(1), 253);
+  const s = life({ day: 5, earned: 920 }); L.work(s, 0); assert.equal(s.clean, L.r2(1058 * .83)); assert.equal(s.earned, 0);
 });
-test('paying $5,000 on bust day lifts the fine completely', () => {
-  const s = life({ day: 8, clean: 5000, fine: { until: 15 } }); L.payFine(s); toMonday(s); assert.equal(s.clean, 560);
+test('setup delay, sloppy heat, and a bust that hits one operation and the bills', () => {
+  const s = life({ clean: 2500, day: 6 }); L.startOp(s, 'acid'); assert.deepEqual(L.tasks(s), []); L.sleep(s); assert.deepEqual(L.tasks(s), ['drug']);
+  L.runOp(s, 'drug', .1); near(L.bustChance(s, 'drug'), .06, 1e-9, 'heat');
+  s.paidWeek = 1; s.dirty.loose = 9; for (let i = 0; ; i++) if (L.rand({ rng: i }) < .06) { s.rng = i; break; }
+  L.sleep(s); assert.equal(s.dirty.drug, 0); assert.equal(s.dirty.loose, 9); assert.ok(s.ops.drug); assert.ok(L.bills(s).some((b) => b.name === 'Court fine' && b.amount === 250));
 });
-test('loan: 60% cap, 8% weekly, seizure on a missed payment', () => {
-  const s = life({ clean: 15000 }); L.buyProp(s, 'studio');
-  assert.throws(() => L.borrow(s, 1, 9001)); L.borrow(s, 1, 9000);
-  s.day = 7; rig(s, (r) => r > 0.5); L.advanceAuto(s); assert.equal(s.clean, 9000 - 720 + 280 + 560);
-  s.clean = 719; s.day = 14; L.advanceAuto(s); assert.equal(s.props.length, 0); assert.equal(s.clean, 719 + 560);
+test('bills: Sunday gate, late fee, eviction on the third notice, creep', () => {
+  const s = life({ day: 7, clean: 100 }), due = L.billsTotal(s); assert.throws(() => L.sleep(s)); assert.throws(() => L.payBills(s));
+  L.payPart(s); assert.equal(s.clean, 0); near(s.owed, (due - 100) * 1.1, .02, 'owed'); L.sleep(s);
+  s.day = 14; s.clean = 9999; L.payBills(s); assert.equal(s.strikes, 0); assert.equal(s.owed, 0);
+  const t = life(); for (const d of [7, 14, 21]) { t.day = d; assert.ok(!t.over); L.payPart(t); } assert.ok(t.over);
+  const w = life(); assert.ok(L.bills(w, 20)[0].amount > L.bills(w, 1)[0].amount);
 });
-test('selling returns 100% and clears the loan', () => { const s = life({ clean: 50000 }); L.buyProp(s, 'house'); L.borrow(s, 1, 30000); L.sellProp(s, 1); assert.equal(s.clean, 50000); });
-test('bad renter: pay and collect, or skip and lose the rent', () => {
-  for (const pay of [true, false]) {
-    const s = rig(life({ clean: 1000, day: 7, props: [{ id: 1, type: 'studio', loan: 0 }] }), (r) => r < 0.15);
-    L.advanceAuto(s, () => pay); assert.equal(s.clean, 1000 + 560 + (pay ? 280 - 800 : 0)); assert.equal(s.props.length, 1);
-  }
+test('property: rent, breakage until repaired, loan interest and seizure', () => {
+  const s = life({ clean: 15000 }); L.buyProp(s, 'studio'); assert.throws(() => L.borrow(s, 1, 9001)); L.borrow(s, 1, 9000);
+  const go = () => { s.day = 7; s.paidWeek = 1; s.event = null; L.sleep(s); };
+  go(); assert.equal(s.clean, 9000 - 180 + 280); s.props[0].broken = true; const c = s.clean; go(); assert.equal(s.clean, c - 180);
+  L.repair(s, 1); assert.equal(s.clean, c - 180 - 800); s.clean = 100; go(); assert.equal(s.props.length, 0); assert.equal(s.clean, 100);
 });
-test('maintenance comes out before rent', () => { const s = rig(life({ clean: 5000, day: 7, props: [{ id: 1, type: 'building', loan: 0 }] }), (r) => r > 0.5); L.advanceAuto(s); assert.equal(s.clean, 5000 - 3500 + 4550 + 560); });
-test('market: locked until quitting; $100k of dividend stock pays $500-600 a day', () => {
-  const s = life({ clean: 100000 }); assert.throws(() => L.buyStock(s, 'GRID', 1)); L.quitJob(s);
-  for (let i = 0; i < 200; i++) {
-    const t = structuredClone(s); t.rng = i * 104729; L.buyStock(t, 'GRID', 50000); L.buyStock(t, 'RENT', 50000); t.clean = 0; toMonday(t);
-    const daily = (t.clean + 140) / 7; assert.ok(daily >= 500 && daily <= 600, String(daily));
-  }
-  for (const c of Object.values(C.STOCK_CLASSES)) near(c.table.reduce((t, [, p]) => t + p, 0), 1, 1e-9, 'probabilities');
-  assert.throws(() => L.quitJob(life({ job: { roll: 0, title: 'Unemployed', wage: 0 } })));
+test('market needs no job; quitting pays out the week and cuts the bills', () => {
+  const s = life({ roll: 36, earned: 1000 }), before = L.billsTotal(s); assert.throws(() => L.buyStock(s, 'GRID', 1)); L.quitJob(s); assert.equal(s.clean, 830); assert.ok(L.billsTotal(s) < before / 5); L.buyStock(s, 'GRID', 830); L.sellStock(s, 'GRID', Infinity); assert.equal(s.clean, 830);
+  for (const c of Object.values(C.STOCK_CLASSES)) near(c.table.reduce((t, [, p]) => t + p, 0), 1, 1e-9, 'odds');
+});
+test('evenings and events: one evening a day, choices change cash, mood and pets', () => {
+  const s = life({ clean: 100, mood: 50 }); L.evening(s, 'out'); assert.equal(s.clean, 55); assert.equal(s.mood, 68); assert.throws(() => L.evening(s, 'rest'));
+  s.event = 'cat'; L.answer(s, 'a'); assert.equal(s.pet, 'cat'); assert.ok(L.bills(s).some((b) => b.name === 'Cat food')); s.event = 'friend'; assert.throws(() => L.answer(s, 'a')); L.answer(s, 'b');
 });
 test('laundering: dirty first, only wagered money comes out clean', () => {
-  const s = life({ clean: 100, dirty: { drug: 50, gun: 0, loose: 0 } }); K.enter(s);
-  K.stake(s, 60); assert.equal(L.dirtyTotal(s), 0); assert.equal(s.clean, 90); s.casino.chips = 25; K.leave(s); assert.equal(s.clean, 115);
-  const t = life({ dirty: { drug: 50, gun: 0, loose: 0 } }); K.enter(t); K.leave(t); assert.equal(t.clean, 0); assert.equal(L.dirtyTotal(t), 50);
-  assert.throws(() => L.startOp(Object.assign(life({ clean: 9e9 }), { casino: { inside: true } }), 'weed'));
+  const s = life({ clean: 100, dirty: { drug: 50, gun: 0, loose: 0 } }); K.enter(s); K.stake(s, 60); assert.equal(L.dirtyTotal(s), 0); assert.equal(s.clean, 90); s.casino.chips = 25; K.leave(s); assert.equal(s.clean, 115);
+  const t = life({ dirty: { drug: 50, gun: 0, loose: 0 } }); K.enter(t); K.leave(t); assert.equal(L.dirtyTotal(t), 50);
 });
-test('roulette covers and pays every bet at a 1/37 edge', () => {
-  for (const k of ['n0', 'n17', 'red', 'black', 'odd', 'even', 'low', 'high', 'd1', 'd2', 'd3', 'c1', 'c2', 'c3']) {
-    let hits = 0; for (let n = 0; n < 37; n++) hits += K.covers(k, n); near(hits * (K.oddsOf(k) + 1) / 37, 36 / 37, 1e-9, k);
+test('roulette covers and pays every bet at a 1/37 edge; slots return 92.2%', () => {
+  for (const k of ['n0', 'n17', 'red', 'black', 'odd', 'even', 'low', 'high', 'd1', 'd2', 'd3', 'c1', 'c2', 'c3']) { let h = 0; for (let n = 0; n < 37; n++) h += K.covers(k, n); near(h * (K.oddsOf(k) + 1) / 37, 36 / 37, 1e-9, k); }
+  const y = C.SLOT.symbols; let rtp = 0; for (const a of y) for (const b of y) for (const c of y) rtp += a.weight * b.weight * c.weight / 8000 * K.slotMultiple([a.id, b.id, c.id]); near(rtp, .92175, 1e-9, 'rtp');
+});
+test('every puzzle can be solved', () => {
+  for (let i = 0; i < 400; i++) {
+    const t = P.town(R(i)); let at = t.start, n = 0; for (const x of t.best) while (at !== x) { const to = P.stepTowards(t, at, x); assert.ok(P.adjacent(t.n, at, to) && !t.walls.includes(to)); at = to; n++; } assert.equal(n, t.par);
+    const h = P.heist(R(i)); { let c = h.cop, a = h.start; const left = new Set(h.stops); for (const x of h.path) { assert.ok((x === a || P.adjacent(5, a, x)) && !h.walls.includes(x)); a = x; c = P.patrolNext(h, c); assert.ok(!P.watched(h, c, a)); left.delete(x); } assert.equal(left.size, 0); }
+    const p = P.pipes(R(i)); assert.ok(!P.flow(p).done); assert.ok(P.flow({ ...p, tiles: p.solved }).done); p.tiles.forEach((m, k) => assert.ok([0, 1, 2, 3].some((r) => { let x = m; while (r--) x = P.turn(x); return x === p.solved[k]; })));
+    const w = P.weights(R(i)); assert.equal(w.use.reduce((a, k) => a + w.w[k], 0), w.target);
   }
-  assert.equal(new Set(K.WHEEL).size, 37);
 });
-test('slots return 92.2%', () => {
-  const y = C.SLOT.symbols; let rtp = 0;
-  for (const a of y) for (const b of y) for (const c of y) rtp += a.weight * b.weight * c.weight / 8000 * K.slotMultiple([a.id, b.id, c.id]);
-  near(rtp, 0.92175, 1e-9, 'rtp');
+test('every job and crime names a game, and lives replay from their seed', () => {
+  for (let roll = 0; roll <= 36; roll++) { const s = life({ roll }); if (!roll) s.quit = true; s.quiet = true; for (let d = 0; d < 60 && !s.over; d++) botDay(s, 'crime', .8); }
+  assert.deepEqual(simulate('both', 20, 5, 3), simulate('both', 20, 5, 3));
 });
-test('gate: week 1 free, then no Monday until the cut is paid in clean cash', () => {
-  const s = life({ gate: { from: 1, paid: 0 } }); toMonday(s); assert.equal(s.clean, 560); // take-home at $100 a day
-  while (!L.atGate(s)) L.advanceAuto(s);
-  assert.equal(s.day, 14); assert.equal(L.gateOwed(s), 280); assert.throws(() => L.advanceAuto(s));
-  const broke = structuredClone(s); broke.clean = 279; broke.dirty.drug = 9999; assert.throws(() => L.payGate(broke)); L.endLife(broke); assert.throws(() => L.payGate(broke));
-  L.payGate(s); assert.equal(s.clean, 280); assert.throws(() => L.payGate(s)); L.advanceAuto(s); assert.equal(s.day, 15); assert.equal(L.gateOwed(s), 336);
-  assert.equal(L.gatePrice(s, 500), 672);
-  s.quit = true; assert.equal(L.gatePrice(s, 500), 672, 'quitting does not lower the cut');
+test('job alone stalls, crime grows', () => {
+  const a = simulate('clock', 40, 60).at(-1), b = simulate('crime', 40, 60).at(-1); assert.ok(b.mid > 3 * a.mid, `${a.mid} ${b.mid}`);
 });
-test('gate: wages alone always fail by week 16, side income can last', () => {
-  assert.equal(simulate('clock', 16, 300).at(-1).alive, 0);
-  assert.ok(simulate('crime', 16, 300).at(-1).alive > 0.5);
-});
-test('same seed, same life', () => assert.deepEqual(simulate('hustler', 30, 5, 3), simulate('hustler', 30, 5, 3)));

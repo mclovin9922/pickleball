@@ -1,8 +1,8 @@
 // Everything drawn: the street, the wheel, cards and slot symbols. Returns SVG or HTML strings.
 import { WHEEL, colour, rankOf } from '../engine/casino.js';
-import { weekday, atGate } from '../engine/life.js';
+import { job } from '../engine/life.js';
 
-const SKIES = [['#12636f', '#ffd0a0'], ['#17707c', '#ffc08c'], ['#1a7885', '#ffd7ae'], ['#146a7a', '#ffb27a'], ['#0f5a6b', '#ff9d6e'], ['#0c4a5c', '#ff8a62'], ['#093a4b', '#f0785a']];
+const SKIES = { day: ['#1a8090', '#ffdcb0'], dusk: ['#0f5a6b', '#ff9d6e'], night: ['#08303f', '#c9604f'] };
 const rect = (x, y, w, h, f, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${extra}/>`;
 const windows = (x, y, cols, rows, dx, dy, w, h, seed) => {
   let o = ''; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) o += rect(x + c * dx, y + r * dy, w, h, (r * 7 + c * 5 + seed) % 3 ? '#ffe2a8' : '#2c5a66');
@@ -19,31 +19,31 @@ function lot(type, x, i, owed) {
   if (owed) o += rect(x + 30, G - 26, 62, 24, '#fff', 'stroke="#10272d" stroke-width="2"') + `<text x="${x + 61}" y="${G - 9}" text-anchor="middle" font-size="13" font-weight="800" fill="#10272d">LOAN</text>`;
   return o;
 }
-export function street(s, boxW, boxH) {
-  const H = 420, shown = s.props.slice(0, 14);
-  let x = 690, lots = '';
-  shown.forEach((p, i) => { lots += lot(p.type, x, i, p.loan); x += LOT[p.type]; });
-  if (s.props.length > shown.length) { lots += `<text x="${x + 6}" y="${G - 14}" font-size="24" font-weight="800" fill="#fff">+${s.props.length - shown.length} more</text>`; x += 130; }
-  const W = Math.max(Math.ceil(boxW / boxH * H), x + 40), [a, b] = SKIES[weekday(s)];
+
+/** Where things stand on the street, in world units. `H` is the world's height. */
+export const PLACE = { crime: 90, home: 238, casino: 509, work: 800, bank: 1010, property: 1190 }, H = 420, FEET = G + 30;
+export const worldWidth = (s) => 1130 + Math.max(230, s.props.slice(0, 10).reduce((t, p) => t + LOT[p.type], 0)) + 60;
+/** The scenery between 0 and W. The camera is the viewBox, set by the caller. */
+export function street(s, W, sky, ready) {
+  let x = 1130, lots = '';
+  s.props.slice(0, 10).forEach((p, i) => { lots += lot(p.type, x, i, p.loan) + (p.broken ? `<path d="M${x + 30} ${G - 110}l10-22 10 22z" fill="#ffb27a" stroke="#10272d" stroke-width="2"/>` : ''); x += LOT[p.type]; });
+  const [a, b] = SKIES[sky], j = job(s), at = (id, label, art) => `<a data-act="go" data-v="${id}" role="button" tabindex="0" aria-label="${label}"><g class="hot">${art}</g></a>`;
   let far = '', near = '';
-  for (let i = 0, p = -20; p < W; i++) { const w = 46 + (i * 37) % 50, h = 70 + (i * 53) % 110; far += rect(p, G - h, w, h, '#d98a72'); p += w + 6; }
-  for (let i = 0, p = -10; p < W; i++) { const w = 60 + (i * 41) % 70, h = 34 + (i * 29) % 60; near += rect(p, G - h, w, h, '#8a4a51'); p += w + 14; }
+  for (let i = 0, p = -20; p < W; i++) { const w = 46 + (i * 37) % 50, h = 70 + (i * 53) % 110; far += rect(p, G - h, w, h, sky === 'night' ? '#6b4a58' : '#d98a72'); p += w + 6; }
+  for (let i = 0, p = -10; p < W; i++) { const w = 60 + (i * 41) % 70, h = 34 + (i * 29) % 60; near += rect(p, G - h, w, h, sky === 'night' ? '#43303f' : '#8a4a51'); p += w + 14; }
   const bulbs = Array.from({ length: 15 }, (_, i) => `<circle cx="${392 + i * 17.6}" cy="${G - 206}" r="4.5" fill="${i % 2 ? '#ffe9b8' : '#ffb27a'}"/><circle cx="${392 + i * 17.6}" cy="${G - 142}" r="4.5" fill="${i % 2 ? '#ffb27a' : '#ffe9b8'}"/>`).join('');
-  const casino = `<a data-act="enter" role="button" tabindex="0" aria-label="Enter the casino"><g class="hot">
-    ${rect(372, G - 134, 288, 134, '#b3261e')}${rect(580, G - 134, 80, 134, '#8c1a14')}${rect(362, G - 222, 294, 96, '#7c121b')}${rect(374, G - 214, 270, 80, '#fff4dd')}
-    <text x="509" y="${G - 158}" text-anchor="middle" font-family="Bowlby One,Impact" font-size="42" fill="#b3261e">CASINO</text>${bulbs}
-    ${rect(462, G - 84, 94, 84, '#3f0a0e')}${rect(470, G - 76, 36, 76, '#ffcf8f')}${rect(512, G - 76, 36, 76, '#ffcf8f')}
-    <path d="M440 ${G - 92}h138l16 22H424z" fill="#fff4dd"/><path d="M463 ${G - 92}h23l-3 22h-28zM509 ${G - 92}h23l5 22h-28zM555 ${G - 92}h23l16 22h-28z" fill="#d92f26"/>
-    ${rect(390, G - 92, 34, 50, '#ffcf8f')}${rect(602, G - 92, 34, 50, '#ffcf8f')}</g></a>`;
-  const home = rect(150, G - 168, 176, 168, '#e9dcc8') + rect(276, G - 168, 50, 168, '#c9b89f') + rect(144, G - 178, 188, 12, '#5a3a35') + windows(166, G - 150, 4, 3, 39, 42, 22, 26, 1) + rect(202, G - 36, 28, 36, '#5a3a35') + `<text x="238" y="${G - 184}" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">Your place</text>`;
-  const van = s.ops.drug ? `<g>${rect(30, G - 6, 96, 40, '#fff')}${rect(30, G + 14, 96, 6, '#0b5563')}<path d="M126 ${G + 4}h18l12 16v14h-30z" fill="#fff"/><path d="M130 ${G + 8}h12l8 12h-20z" fill="#2c5a66"/><circle cx="54" cy="${G + 36}" r="10" fill="#10272d"/><circle cx="130" cy="${G + 36}" r="10" fill="#10272d"/></g>` : '';
-  const shed = s.ops.gun ? rect(14, G - 96, 116, 96, '#47626a') + rect(100, G - 96, 30, 96, '#304950') + `<path d="M8 ${G - 94}l64-30 64 30z" fill="#26393f"/>` + rect(30, G - 62, 60, 62, '#b9cbcb') + [0, 1, 2, 3, 4].map((i) => rect(30, G - 54 + i * 12, 60, 3, '#7f9a9c')).join('') : '';
-  const cop = s.fine ? `<g>${rect(334, G + 8, 104, 24, '#fff')}<path d="M352 ${G + 8}l12-18h42l14 18z" fill="#10272d"/>${rect(334, G + 18, 104, 6, '#10272d')}${rect(374, G - 18, 11, 8, '#d92f26')}${rect(386, G - 18, 11, 8, '#2f7be0')}<circle cx="356" cy="${G + 34}" r="10" fill="#10272d"/><circle cx="416" cy="${G + 34}" r="10" fill="#10272d"/></g>` : '';
-  const boss = atGate(s) ? `<g><path d="M196 ${G + 10}l16-22h54l20 22h30v22H180v-20z" fill="#0c0f12"/><path d="M206 ${G + 8}l10-15h20v15zM242 ${G - 7}h21l14 15h-35z" fill="#7f9a9c"/><circle cx="208" cy="${G + 34}" r="11" fill="#0c0f12" stroke="#c3dbd9" stroke-width="3"/><circle cx="288" cy="${G + 34}" r="11" fill="#0c0f12" stroke="#c3dbd9" stroke-width="3"/></g>` : '';
-  const empty = s.props.length ? '' : rect(730, G - 70, 170, 48, '#fff') + rect(748, G - 24, 6, 24, '#fff') + rect(876, G - 24, 6, 24, '#fff') + `<text x="815" y="${G - 39}" text-anchor="middle" font-size="19" font-weight="800" fill="#d92f26">Lots for sale</text>`;
-  let dash = ''; for (let p = 10; p < W; p += 80) dash += rect(p, G + 45, 40, 4, '#f3dfc0');
-  return `<svg viewBox="0 0 ${W} ${H}" width="${W * boxH / H}" role="img" aria-label="Your street: base apartment, casino and ${s.props.length} owned properties"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
-   ${rect(0, 0, W, H, 'url(#sky)')}<circle cx="${W * .62}" cy="236" r="66" fill="#fff0cf"/>${far}${near}${rect(0, G, W, 70, '#2b3d43')}${rect(0, G, W, 12, '#d9c9b4')}${shed}${home}${casino}${empty}${lots}${dash}${van}${boss}${cop}</svg>`;
+  const casino = rect(372, G - 134, 288, 134, '#b3261e') + rect(580, G - 134, 80, 134, '#8c1a14') + rect(362, G - 222, 294, 96, '#7c121b') + rect(374, G - 214, 270, 80, '#fff4dd') + `<text x="509" y="${G - 158}" text-anchor="middle" font-family="Bowlby One,Impact" font-size="42" fill="#b3261e">CASINO</text>${bulbs}${rect(462, G - 84, 94, 84, '#3f0a0e')}${rect(470, G - 76, 36, 76, '#ffcf8f')}${rect(512, G - 76, 36, 76, '#ffcf8f')}<path d="M440 ${G - 92}h138l16 22H424z" fill="#fff4dd"/><path d="M463 ${G - 92}h23l-3 22h-28zM509 ${G - 92}h23l5 22h-28zM555 ${G - 92}h23l16 22h-28z" fill="#d92f26"/>${rect(390, G - 92, 34, 50, '#ffcf8f')}${rect(602, G - 92, 34, 50, '#ffcf8f')}`;
+  const home = rect(150, G - 168, 176, 168, '#e9dcc8') + rect(276, G - 168, 50, 168, '#c9b89f') + rect(144, G - 178, 188, 12, '#5a3a35') + windows(166, G - 150, 4, 3, 39, 42, 22, 26, 1) + rect(224, G - 44, 30, 44, '#5a3a35') + `<text x="238" y="${G - 184}" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">Home</text>`;
+  const shed = rect(32, G - 96, 104, 96, '#47626a') + rect(108, G - 96, 28, 96, '#304950') + `<path d="M26 ${G - 94}l58-30 58 30z" fill="#26393f"/>` + rect(44, G - 62, 56, 62, '#b9cbcb') + [0, 1, 2, 3, 4].map((i) => rect(44, G - 54 + i * 12, 56, 3, '#7f9a9c')).join('') + (s.ops.drug || s.ops.gun ? rect(60, G - 86, 22, 14, '#ffe2a8') : '');
+  const shop = (X, w, h, wall, side, sign, ink, text) => rect(X - w / 2, G - h, w, h, wall) + rect(X + w / 2 - 34, G - h, 34, h, side) + rect(X - w / 2 - 6, G - h - 8, w + 12, 10, '#10272d') + rect(X - w / 2 + 8, G - h + 12, w - 16, 34, sign) + `<text x="${X}" y="${G - h + 36}" text-anchor="middle" font-size="${Math.min(21, (w - 26) / text.length * 1.7).toFixed(1)}" font-weight="800" fill="${ink}">${text}</text>` + windows(X - w / 2 + 14, G - h + 58, Math.floor((w - 50) / 32), Math.max(1, Math.floor((h - 118) / 34)), 32, 34, 20, 22, 2) + rect(X - 18, G - 50, 36, 50, '#10272d') + rect(X - 14, G - 46, 28, 46, '#ffcf8f');
+  const work = j ? shop(800, 200, 186, '#f4d9a8', '#dbb87d', j.top === '#ffffff' ? '#0b5563' : j.top, j.top === '#e8b52c' ? '#10272d' : '#fff', j.place.replace('&', '&amp;')) : shop(800, 200, 150, '#b9c4c4', '#96a5a6', '#f4efe4', '#47626a', s.quit ? 'Your old job' : 'Not hiring');
+  const bank = shop(1010, 150, 156, '#cfe0dd', '#a3bfbc', '#07343e', '#fff', 'Exchange');
+  const sale = s.props.length ? '' : rect(1140, G - 70, 170, 48, '#fff') + rect(1158, G - 24, 6, 24, '#fff') + rect(1286, G - 24, 6, 24, '#fff') + `<text x="1225" y="${G - 39}" text-anchor="middle" font-size="19" font-weight="800" fill="#d92f26">Lots for sale</text>`;
+  const cop = s.court ? `<g>${rect(334, G + 40, 104, 20, '#fff')}<path d="M352 ${G + 40}l12-16h42l14 16z" fill="#10272d"/>${rect(334, G + 48, 104, 5, '#10272d')}${rect(374, G + 16, 11, 8, '#d92f26')}${rect(386, G + 16, 11, 8, '#2f7be0')}<circle cx="356" cy="${G + 60}" r="9" fill="#10272d"/><circle cx="416" cy="${G + 60}" r="9" fill="#10272d"/></g>` : '';
+  const pin = ready.map((id) => { const y = { job: 206, drug: 138, gun: 138 }[id], X = id === 'job' ? 800 : id === 'drug' ? 70 : 104; return `<g class="pin"><path d="M${X} ${G - y}l-14-18a18 18 0 1 1 28 0z" fill="#fff"/><path d="M${X - 2.5} ${G - y - 42}h5v15h-5zM${X - 2.5} ${G - y - 24}h5v5h-5z" fill="#d92f26"/></g>`; }).join('');
+  let dash = ''; for (let p = 10; p < W; p += 80) dash += rect(p, G + 52, 40, 4, '#f3dfc0');
+  const sun = sky === 'night' ? `<circle cx="${W * .5}" cy="90" r="24" fill="#f7ead0"/>` : `<circle cx="${W * .52}" cy="${sky === 'day' ? 110 : 226}" r="${sky === 'day' ? 38 : 62}" fill="#fff0cf"/>`;
+  return `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>${rect(0, 0, W, H, 'url(#sky)')}${sun}${far}${near}${rect(0, G, W, 70, '#2b3d43')}${rect(0, G, W, 34, '#d9c9b4')}${rect(0, G + 34, W, 4, '#a8957d')}${at('crime', 'Side jobs', shed)}${at('home', 'Home', home)}${at('casino', 'Casino', casino)}${at('work', 'Work', work)}${at('stocks', 'Stocks', bank)}${at('property', 'Property', sale + lots)}${dash}${cop}${pin}`;
 }
 
 export function wheel(angle = 0) {

@@ -2,7 +2,7 @@
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { BOTS, simulate } from '../engine/bots.js';
-const [weeks = 52, lives = 300, only] = process.argv.slice(2).map((x, i) => (i < 2 ? +x : x));
+const [weeks = 40, lives = 300, only] = process.argv.slice(2).map((x, i) => (i < 2 ? +x : x));
 const f = (x) => ('$' + Math.round(x).toLocaleString('en-US')).padStart(16);
 if (only) process.send(simulate(only, weeks, lives).at(-1));
 else {

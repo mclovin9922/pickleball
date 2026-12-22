@@ -6,14 +6,14 @@ import { r2, rand, dirtyTotal, note, usd } from './life.js';
 const fail = (m) => { throw new Error(m); };
 export const bankroll = (s) => r2(dirtyTotal(s) + s.casino.chips + s.clean);
 
-export function enter(s) { s.casino.inside = true; s.casino.chips = 0; s.casino.start = bankroll(s); note(s, 0, 'Walked into the casino.', 0, 'casino'); }
+export function enter(s) { s.casino.inside = true; s.casino.chips = 0; s.casino.start = bankroll(s); note(s, 'Walked into the casino.', 0, 'casino'); }
 export function leave(s) {
   if (s.casino.bj && !s.casino.bj.over) fail('Finish your blackjack hand first.');
   if (s.casino.war) fail('Settle your war hand first.');
   const out = s.casino.chips, diff = r2(bankroll(s) - s.casino.start);
   s.clean = r2(s.clean + out);
   s.casino = { inside: false, chips: 0, bj: null, war: null };
-  note(s, 0, () => `Left the casino ${diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(diff))}. Cashed out as clean.`, out, 'casino');
+  note(s, () => `Left the casino ${diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(diff))}.`, out, 'casino');
   return { out, diff };
 }
 /** Dirty money goes first, then chips already won, then clean cash. */
