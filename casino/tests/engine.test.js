@@ -12,6 +12,7 @@ import * as Q from '../engine/politics.js';
 import * as W from '../engine/world.js';
 import * as Er from '../engine/era.js';
 import * as B from '../engine/trade.js';
+import * as Tf from '../engine/turf.js';
 import * as P from '../engine/puzzles.js';
 import { simulate, botDay } from '../engine/bots.js';
 
@@ -263,7 +264,7 @@ test('taking every country makes you ruler; zero approval throws you out; an hei
   const old = life(); for (const k of ['pol', 'world', 'office', 'matter', 'record', 'past']) delete old[k]; old.log = [{ day: 1, text: 'Busted. The weed money is gone', amount: 0 }]; L.upgrade(old); assert.equal(old.record, 1); L.work(old, 1); L.sleep(old);
 });
 
-const dealer = (trade = {}, over = {}) => life({ clean: 2e6, mood: 60, ops: { drug: { tier: 'weed', start: 1 }, gun: null }, trade: { size: 0, grade: 0, auto: 0, run: 0, ...trade }, ...over });
+const dealer = (trade = {}, over = {}) => life({ clean: 2e6, mood: 60, ops: { drug: { tier: 'weed', start: 1 }, gun: null }, trade: { ...B.newTrade(), ...trade }, ...over });
 test('trade: size and quality multiply the take, runners take a cut, guns only pay the cut', () => {
   const take = (t, slot = 'drug') => { const s = dealer(t, { day: 1, done: { job: true }, ops: { drug: { tier: 'weed', start: 1 }, gun: { tier: 'guns', start: -9 } } }); return L.runOp(s, slot, 1); };
   assert.equal(take({}), 120); assert.equal(take({ size: 2, grade: 1 }), 120 * 3 * 1.3); assert.equal(take({ run: 1 }), 102); assert.equal(take({ size: 5, grade: 4 }, 'gun'), 800);
@@ -280,7 +281,7 @@ test('trade: machines pack, runners deliver, and together the business runs itse
 test('trade: size draws the police, runners keep every bust off you', () => {
   near(L.bustChance(dealer({ size: 5 }), 'drug'), .08, 1e-9, 'heat'); near(L.bustChance(dealer({ size: 5, run: 3 }), 'drug'), .02, 1e-9, 'cover');
   const go = (t) => { let n = 0; for (let i = 0; i < 1500; i++) { const s = dealer(t, { rng: i * 977, day: 7, paidWeek: 1, clean: 1000, dirty: { drug: 5000, gun: 0, loose: 0 }, done: { drug: true }, ops: { drug: { tier: 'meth', start: -9 }, gun: null } }); L.sleep(s); if (s.dirty.drug) continue; n++;
-    if (t.run) { assert.equal(s.record, 0); assert.equal(s.court, 0); assert.equal(s.stress, 0); assert.equal(s.alert.kind, 'fall'); } else { assert.equal(s.record, 1); assert.equal(s.court, 1200 * (1 + (t.size || 0))); assert.ok(s.stress > 20); } } return n / 1500; };
+    if (t.run) { assert.deepEqual([s.record, s.court, s.stress, s.jailed.length], [0, 0, 0, 1]); s.done = { job: true, drug: true }; assert.throws(() => L.sleep(s), /cell/); } else { assert.equal(s.record, 1); assert.equal(s.court, 1200 * (1 + (t.size || 0))); assert.ok(s.stress > 20); } } return n / 1500; };
   near(go({}), .09, .025, 'alone'); near(go({ size: 2 }), .11, .025, 'bigger'); near(go({ run: 1 }), .09, .025, 'runner'); near(go({ run: 2 }), .045, .02, 'network');
 });
 
@@ -306,4 +307,28 @@ test('new order: the fortune goes, the countries go free, and half a percent of 
 test('new order: old age comes in the end, and the heir takes everything untaxed with a clean name', () => {
   const s = ruler({ record: 2 }); Er.newOrder(s); let n = 0; while (!s.over && n < 900) { monday(s); n++; } assert.equal(s.over, 'age'); assert.ok(n > C.ERA.age.from, String(n));
   const h = D.inherit(s, 5); assert.ok(h.clean >= s.clean); assert.deepEqual([h.era.kind, h.era.weeks, h.record, h.office, h.over], ['order', 0, 0, false, false]); assert.equal(Er.cutTotal(h), Er.cutTotal(s)); const w = h.clean; monday(h); assert.ok(h.clean > w);
+});
+
+test('runners: a lawyer keeps them quiet, and without one a few talk', () => {
+  const held = (run, i = 1) => { const s = dealer({ run, size: 2 }, { rng: i * 977 }); s.dirty.drug = 900; B.arrest(s, 'drug'); return s; };
+  const p = held(1), had = p.clean; assert.equal(p.dirty.drug, 0); B.answerRunner(p, true); assert.deepEqual([p.record, p.jailed.length, had - p.clean], [0, 0, C.LAWYER]); assert.throws(() => B.answerRunner(p, true), /cell/);
+  const poor = held(1); poor.clean = 5; assert.throws(() => B.answerRunner(poor, true)); assert.equal(poor.jailed.length, 1);
+  for (const [run, want] of [[1, .3], [2, .2], [3, .12]]) { let n = 0; for (let i = 0; i < 2000; i++) { const s = held(run, i); if (B.answerRunner(s, false)) { n++; assert.equal(s.record, 1); assert.ok(s.court > 0 && s.stress > 20); } else assert.equal(s.record, 0); } near(n / 2000, want, .035, 'flip ' + run); }
+});
+test('rivals: districts lift the take, raids come only to a real operation, and defence decides them', () => {
+  const s = dealer({ size: 2, guard: 3 }); const was = B.topDay(s, 'drug'); let n = 0; while (!Tf.takeTurf(s, 'flats')) { s.day += 7; n++; assert.ok(n < 20); } near(B.topDay(s, 'drug'), was * 1.15, 1, 'take'); assert.throws(() => Tf.takeTurf(s, 'mid'), /week/); assert.throws(() => Tf.takeTurf(dealer(), 'flats'), /guards/); assert.throws(() => Tf.takeTurf(life({ clean: 1e6 }), 'flats'), /sell/);
+  assert.equal(Tf.raidChance(dealer({ size: 1 })), 0); assert.ok(Tf.raidChance(s) > .3); assert.ok(Tf.raidChance(dealer({ size: 2, eyes: 3 })) < .04);
+  const go = (t, score) => { let held = 0; for (let i = 0; i < 800; i++) { const r = dealer({ size: 3, ...t }, { rng: i * 977 }); r.dirty.drug = 500; r.raid = { who: 'X', str: 32 }; const x = Tf.settleRaid(r, score); assert.equal(r.raid, null); if (x.held) { held++; assert.ok(r.dirty.drug > 500); } else { assert.equal(r.dirty.drug, 0); assert.equal(r.trade.size, 2); } } return held / 800; };
+  assert.ok(go({}) < .06); near(go({ guard: 2 }), .55, .06, 'even'); assert.ok(go({ guard: 3, wall: 3 }) > .93); assert.equal(go({}, .9), 1); assert.equal(go({ guard: 5 }, .2), 0);
+  const o = dealer({ size: 3 }); o.turf.own = ['flats', 'mid']; o.raid = { who: 'X', str: 32 }; const x = Tf.settleRaid(o, 0); assert.deepEqual([x.gone, o.turf.own, o.trade.size], ['Midtown', ['flats'], 3]);
+  let raids = 0; for (let i = 0; i < 700; i++) { const r = dealer({ size: 3 }, { rng: i * 977 }); for (r.day = 2; r.day <= 7; r.day++) Tf.turfNight(r); if (r.raid) { raids++; assert.throws(() => L.sleep(Object.assign(r, { day: 2, done: { job: true, drug: true } })), /gate/); } } near(raids / 700, .07, .03, 'weekly raids');
+});
+test('war: one battle a week, and its score moves the front', () => {
+  const s = elect(); assert.equal(W.canFight(s), false); assert.throws(() => W.battle(s, 1), /no war/); s.world.war = { id: 'doru', front: 50, theirs: false, extra: 0, weeks: 0 }; const orders = s.world.orders;
+  assert.equal(W.battle(s, 1), 16); assert.equal(s.world.war.front, 66); assert.equal(s.world.orders, orders); assert.throws(() => W.battle(s, 1), /this week/); s.world.did = {}; assert.equal(W.battle(s, 0), -10);
+});
+test('office closes the drug business for good, but not the casino', () => {
+  const s = rich({ ops: { drug: { tier: 'meth', start: 1 }, gun: { tier: 'guns', start: 1 } } }); s.trade.size = 3; s.turf.own = ['mid']; s.dirty.drug = 700; W.takeOffice(s);
+  assert.deepEqual([s.ops, s.trade.size, s.turf.own], [{ drug: null, gun: null }, 0, []]); assert.throws(() => L.startOp(s, 'weed'), /this job/); assert.equal(L.dirtyTotal(s), 700); K.enter?.(s);
+  const old = rich({ ops: { drug: { tier: 'meth', start: 1 }, gun: null } }); for (const k of ['turf', 'jailed', 'raid']) delete old[k]; old.trade = { size: 2, grade: 0, auto: 1, run: 1 }; L.upgrade(old); assert.deepEqual([old.trade.size, old.trade.wall, old.turf.own.length], [2, 0, 0]); old.office = true; L.upgrade(old); assert.equal(old.ops.drug, null);
 });

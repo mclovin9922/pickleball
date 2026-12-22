@@ -4,9 +4,10 @@ import * as L from '../engine/life.js';
 import * as B from '../engine/trade.js';
 import { avatar, LOOK } from './avatar.js';
 
-const { usd } = L, pc = (x) => +(x * 100).toFixed(1) + '%', many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
-const rect = (x, y, w, h, f, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${extra}/>`;
-const who = (i) => Object.fromEntries(Object.entries(LOOK).map(([k, v], j) => [k, v[(i * 5 + j * 3 + 1) % v.length]]));
+const { usd } = L, pc = (x) => +(x * 100).toFixed(1) + '%';
+export const many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+export const rect = (x, y, w, h, f, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${extra}/>`;
+export const who = (i) => Object.fromEntries(Object.entries(LOOK).map(([k, v], j) => [k, v[(i * 5 + j * 3 + 1) % v.length]]));
 const TINT = ['#8d7a5c', '#6f8f86', '#4f86a0', '#8a6db0', '#d8b25a'];
 /** Crates for size, their colour for quality, a belt for automation, people for runners. */
 export function room(s, look) {
@@ -27,12 +28,14 @@ const EFFECT = {
 };
 const WHY = {
   size: 'More product, more cash, more attention from the police.', grade: 'Better product sells for more, and nobody arrests you for it.',
-  auto: 'No more packing shifts. Better kit does better work, so you earn more.', run: 'They make every drop, drugs or guns. In a bust a runner goes down, not you. The week’s cash goes, but no fine, stress or record.',
+  auto: 'No more packing shifts. Better kit does better work, so you earn more.', run: 'They make every drop, drugs or guns. In a bust a runner goes down, not you. Pay their lawyer, or they might talk.',
 };
+/** A row of upgrade tracks with their steps. */
+export const tracks = (s, list, key, k) => { const all = Object.entries(list).filter(([, v]) => v.steps); return `<div class="tiles two n${all.length}">${all.map(([q, v]) => `<button data-act="pick" data-v="${key}:${q}" aria-pressed="${q === k}"><b>${v.name}</b><span>${B.stepOf(s, q).name}</span><i class="pips">${v.steps.slice(1).map((_, i) => `<u class="${i < s.trade[q] ? 'got' : ''}"></u>`).join('')}</i></button>`).join('')}</div>`; };
 /** The upgrades tab, as [body, foot]. */
 export function upgrades(s, sel, look) {
   const k = C.TRADE[sel.up] ? sel.up : 'size', now = B.stepOf(s, k), n = B.nextStep(s, k), any = s.ops.drug || s.ops.gun, d = s.ops.drug;
-  return [`${room(s, look)}<div class="tiles two">${Object.entries(C.TRADE).filter(([, v]) => v.steps).map(([q, v]) => `<button data-act="pick" data-v="up:${q}" aria-pressed="${q === k}"><b>${v.name}</b><span>${B.stepOf(s, q).name}</span><i class="pips">${v.steps.slice(1).map((_, i) => `<u class="${i < s.trade[q] ? 'got' : ''}"></u>`).join('')}</i></button>`).join('')}</div>
+  return [`${room(s, look)}${tracks(s, C.TRADE, 'up', k)}
     <div class="detail"><p>${WHY[k]}</p>${n ? `<p><b>Next, ${n.name.toLowerCase()}:</b> ${EFFECT[k](n, s).join('. ')}.</p>` : `<p><b>${now.name}: as good as it gets.</b></p>`}${d ? `<p class="soft">${C.OPS[d.tier].name} now brings up to ${usd(Math.round(B.topDay(s, 'drug') * (1 - B.cut(s))))} a day.${B.handsFree(s) ? ' It runs without you.' : ''}</p>` : ''}</div>`,
   `<button class="main" data-act="improve" data-v="${k}" ${!n || !any || s.clean < n.cost ? 'disabled' : ''}>${!n ? 'Nothing better to buy' : !any ? 'Set up a side job first' : `Upgrade for ${usd(n.cost)}`}</button>`];
 }

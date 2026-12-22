@@ -2,6 +2,7 @@
 import * as C from './config.js';
 import { r2, rand, note, need, away, fail, feel, netWorth } from './life.js';
 import { tell } from './fate.js';
+import { shutDown } from './trade.js';
 
 const W = C.WORLD, ALL = Object.keys(C.LANDS), TOTAL = ALL.reduce((t, id) => t + C.LANDS[id].str, 0);
 const clamp = (x) => Math.max(0, Math.min(100, r2(x)));
@@ -27,9 +28,10 @@ export const scandal = (s, n) => approve(s, -n);
 export function takeOffice(s) {
   const old = s.world, lands = old?.lands || Object.fromEntries(ALL.map((id) => [id, { str: C.LANDS[id].str, rel: Math.round(30 + rand(s) * 25), tie: 'free' }]));
   s.world = { lands, army: Math.max(W.army, old?.army || 0), approval: W.approval, alarm: 0, orders: 0, did: {}, war: null, scale: Math.max(C.POLITICS.worth, netWorth(s)), title: 0, weeks: old?.weeks || 0, won: old?.won || false };
+  const had = s.ops.drug || s.ops.gun; shutDown(s); if (had) note(s, 'Your side business was packed up overnight. There was never anything there.', 0, 'crime');
   s.office = true; s.world.orders = ordersFor(s); s.world.title = W.titles.findLastIndex(([n]) => power(s) >= n); s.court = 0; s.fines = null; s.owed = 0; s.strikes = 0; feel(s, 40);
   note(s, `Sworn in as president of ${C.HOMELAND}.`, 0, 'good');
-  tell(s, { kind: 'say', good: true, title: `President of ${C.HOMELAND}`, text: 'A hand on the book, a cold morning, a million people. The state pays your bills from now on.', more: 'Money stopped being the point some time ago. There are thirteen other countries on the map.' });
+  tell(s, { kind: 'say', good: true, title: `President of ${C.HOMELAND}`, text: 'A hand on the book, a cold morning, a million people. The state pays your bills from now on.' + (had ? ' The drug business is gone: no compound, no crew, no trace.' : ''), more: 'Money stopped being the point some time ago. There are thirteen other countries on the map.' });
 }
 /** Out of power: half of what was held breaks away, and influence has to be rebuilt. */
 function fall(s) {
@@ -62,7 +64,12 @@ export function invade(s, id) {
   l.rel = 0; s.world.war = { id, front: 50, theirs: false, extra: 0, weeks: 0 }; approve(s, W.invade.approval); alarm(s, W.invade.alarm); everyone(s, W.invade.rel, id); spent(s, id); note(s, `Your army crossed into ${C.LANDS[id].name}.`, 0, 'bad');
 }
 export const enemy = (s) => { const w = s.world.war; return s.world.lands[w.id].str + w.extra; };
-export function advance(s) { order(s, 'war'); const w = s.world.war || fail('There is no war.'); w.front = Math.min(95, r2(w.front + W.war.push)); s.world.army = r2(s.world.army * (1 - W.war.pushArmy)); spent(s, 'war'); note(s, 'Sent in the reserves.'); }
+/** This week's battle, led by you: a score from 0 to 1 moves the front. Costs no order, once a week. */
+export const canFight = (s) => !!s.office && !!s.world.war && !used(s, 'war');
+export function battle(s, score) {
+  away(s); if (!canFight(s)) fail(s.world?.war ? 'You fought this week’s battle.' : 'There is no war.'); const w = s.world.war, b = W.war.battle, by = Math.round(b.low + b.span * score);
+  w.front = Math.max(2, Math.min(98, r2(w.front + by))); s.world.army = r2(s.world.army * (1 - b.army)); s.world.did.war = true; note(s, `Led the battle against ${C.LANDS[w.id].name}: the front moved ${by > 0 ? '+' : ''}${by}%.`, 0, by > 0 ? 'good' : 'bad'); return by;
+}
 export function peace(s) { away(s); const w = s.world?.war || fail('There is no war.'); s.world.war = null; approve(s, w.front >= 50 ? -3 : -8); note(s, `Signed a ceasefire with ${C.LANDS[w.id].name}.`); if (s.world.approval <= 0) fall(s); }
 export function build(s) { order(s, 'build'); pay(s, cost(s, W.build.cost), 'New regiments, new hardware.'); s.world.army = r2(s.world.army + W.build.gain); spent(s, 'build'); }
 export function speak(s) { order(s, 'speak'); approve(s, W.speak.gain); spent(s, 'speak'); note(s, 'Spoke to the nation, live, no notes.'); }

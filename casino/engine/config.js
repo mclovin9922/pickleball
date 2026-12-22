@@ -80,7 +80,23 @@ export const TRADE = {
   size: { name: 'Quantity', steps: [{ name: 'Kitchen table', x: 1 }, { name: 'Back room', x: 1.75, cost: 3000 }, { name: 'Lock-up', x: 3, cost: 12000 }, { name: 'Warehouse', x: 5, cost: 50000 }, { name: 'Two warehouses', x: 9, cost: 300000 }, { name: 'The whole dock', x: 18, cost: 1200000 }] },
   grade: { name: 'Quality', steps: [{ name: 'Street', x: 1 }, { name: 'Clean', x: 1.3, cost: 5000 }, { name: 'Strong', x: 1.6, cost: 20000 }, { name: 'Pure', x: 2, cost: 120000 }, { name: 'Asked for by name', x: 2.5, cost: 800000 }] },
   auto: { name: 'Automation', steps: [{ name: 'By hand', does: 0 }, { name: 'Hired help', does: .5, cost: 4000 }, { name: 'Packing line', does: .75, cost: 25000 }, { name: 'Full plant', does: 1, cost: 250000 }] },
-  run: { name: 'Runners', steps: [{ name: 'Just you', does: 0, cut: 0, risk: 1 }, { name: 'Two runners', does: .6, cut: .15, risk: 1, cost: 6000 }, { name: 'A network', does: .8, cut: .12, risk: .5, cost: 40000 }, { name: 'Cut-outs', does: 1, cut: .1, risk: .25, cost: 300000 }] },
+  run: { name: 'Runners', steps: [{ name: 'Just you', does: 0, cut: 0, risk: 1 }, { name: 'Two runners', does: .6, cut: .15, risk: 1, flip: .3, cost: 6000 }, { name: 'A network', does: .8, cut: .12, risk: .5, flip: .2, cost: 40000 }, { name: 'Cut-outs', does: 1, cut: .1, risk: .25, flip: .12, cost: 300000 }] },
+};
+export const LAWYER = 1500; // at least this much for an arrested runner, or a full day's take
+/** What defends it. `x` is strength, `bust` and `raid` multiply the chance of each. */
+export const COMPOUND = {
+  wall: { name: 'Walls', steps: [{ name: 'A front door', x: 0 }, { name: 'Chain fence', x: 10, cost: 4000 }, { name: 'Brick and a gate', x: 25, cost: 25000 }, { name: 'Concrete and wire', x: 60, cost: 120000 }, { name: 'Fortress', x: 130, cost: 600000 }] },
+  guard: { name: 'Guards', steps: [{ name: 'Nobody', x: 0 }, { name: 'Two on the door', x: 14, cost: 6000 }, { name: 'Night shift', x: 35, cost: 30000 }, { name: 'Trained crew', x: 80, cost: 150000 }, { name: 'Hired soldiers', x: 160, cost: 600000 }, { name: 'Private army', x: 280, cost: 2500000 }] },
+  eyes: { name: 'Lookouts', steps: [{ name: 'Nobody watching', bust: 1, raid: 1 }, { name: 'Kids on corners', bust: .85, raid: .85, cost: 5000 }, { name: 'Cameras', bust: .7, raid: .7, cost: 45000 }, { name: 'Scanners and drones', bust: .5, raid: .5, cost: 300000 }] },
+};
+/** Districts, the crews that hold them, and raids. A raid's strength follows the size of your operation. */
+export const TURF = {
+  from: 2, gain: .15, cost: 500, edge: 1.1, outsiders: 'A crew from out of town',
+  districts: {
+    flats: { name: 'The Flats', crew: 'The Tannery Boys', str: 15, about: 'Loud, young, and rarely all in one place.' }, mid: { name: 'Midtown', crew: 'The Clerks', str: 35, about: 'Clean shirts and very good books.' },
+    river: { name: 'Riverside', crew: 'The Ferrymen', str: 70, about: 'Everything that comes in by water pays them.' }, heights: { name: 'The Heights', crew: 'The Valets', str: 130, about: 'They park the cars, and they know every house.' }, crown: { name: 'Crown Point', crew: 'The Quiet Men', str: 220, about: 'Nobody has ever seen them raise their voices.' },
+  },
+  raid: { base: .07, each: .015, grudge: .35, str: [0, 0, 14, 32, 75, 150], walkover: 3, hold: .6, loot: 60 },
 };
 export const SLOPPY = { below: 0.4, heat: 0.02 }; // each run scored under this raises Monday's bust chance
 
@@ -239,7 +255,7 @@ export const WORLD = {
   court: { cost: .001, gain: [6, 12] }, ally: { rel: 70, alarm: -4 }, agents: { cost: .002, hit: .15, seen: .25, rel: -20, alarm: 6 },
   buy: { cost: .0012, rel: 65, friend: .7, alarm: 13 }, invade: { approval: -6, alarm: 17, rel: -5 },
   build: { cost: .004, gain: 4 }, speak: { gain: 8 }, works: { cost: .004, gain: 6 }, // approval
-  war: { swing: 65, luck: 42, wear: .04, theirs: .06, approval: -2, push: 9, pushArmy: .05, weeks: 10, win: 10, lose: -15, rout: .3, left: .6 },
+  war: { swing: 65, luck: 42, wear: .04, theirs: .06, approval: -2, battle: { low: -10, span: 26, army: .04 }, weeks: 10, win: 10, lose: -15, rout: .3, left: .6 },
   calm: 1.5, tired: 1, grow: .005, coalition: { alarm: 55, p: .3, second: .4, vent: 30 }, revolt: { low: .02, high: .003, line: 50 },
   tribute: .00002, titles: [[0, 'President'], [.15, 'Regional power'], [.4, 'Superpower'], [.7, 'Hegemon'], [1, 'Ruler of the world']],
 };

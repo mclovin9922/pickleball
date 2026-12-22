@@ -1,7 +1,8 @@
 // The shift games. play(host, [kind, theme], look) runs one and resolves with a score from 0 to 1.
 // Every game runs against a clock, so every game ends.
 import * as P from '../engine/puzzles.js';
-import { pet } from './avatar.js';
+import { pet, figure } from './avatar.js';
+import { who } from './trade.js';
 
 const R = Math.random, pick = (a) => P.pick(R, a), $ = (h, q) => h.querySelector(q), clamp = (x) => Math.max(0, Math.min(1, x));
 /** For automated tests: peek.step() returns the next correct element to press, or null to wait. */
@@ -40,19 +41,20 @@ const SCRUB = { plate: 'Scrub the plates', car: 'Wash the car', floor: 'Mop the 
 const SPOT = { cars: ['Spot the problem', 'One car is missing a wheel. Tap it.'], cams: ['Watch the cameras', 'One screen has an intruder. Tap it.'], cards: ['Catch the cheat', 'One card is marked. Tap it.'], plans: ['Check the plans', 'One room has no door. Tap it.'] };
 const SIMON = { spin: ['Learn the routine', 'Watch the moves, then repeat them.', ['Left', 'Up', 'Down', 'Right']], cockpit: ['Pre-flight checks', 'Watch the switches, then repeat them.', ['Fuel', 'Flaps', 'Gear', 'Radio']] };
 const CHANGE = { till: ['Work the till', 'Give exact change.'], chips: ['Pay the table', 'Blackjack pays 3 to 2. Pay the exact winnings.'] };
-const TITLES = { sort: SORT, order: LAYERS, timing: TIMING, hold: HOLD, route: ROUTE, weigh: WEIGH, spot: SPOT, simon: SIMON, change: CHANGE };
+const BATTLE = { field: ['Lead the battle', 'Pick the unit that beats theirs, then tap the lane.'] }, DEFEND = { raid: ['Hold the gate', 'Tap them before they reach the wall.'] };
+const TITLES = { battle: BATTLE, defend: DEFEND, sort: SORT, order: LAYERS, timing: TIMING, hold: HOLD, route: ROUTE, weigh: WEIGH, spot: SPOT, simon: SIMON, change: CHANGE };
 export function about([kind, theme]) {
   if (kind === 'scrub') return { title: SCRUB[theme], how: 'Rub every bit of grime away before time runs out.' };
   if (kind === 'pipes') return theme === 'wire' ? { title: 'Wire it up', how: 'Tap tiles to turn them. Carry the power from left to right.' } : { title: 'Fix the leak', how: 'Tap pipes to turn them. Carry the water from left to right.' };
   const x = TITLES[kind][theme]; return Array.isArray(x) ? { title: x[0], how: x[1] } : x;
 }
 
-export async function play(host, game, face) {
+export async function play(host, game, face, o = {}) {
   const [kind, theme] = game, a = about(game);
   host.innerHTML = `<div class="game"><header><span class="gface">${face(60)}</span><div><h2>${a.title}</h2><p>${a.how}</p></div></header><div class="clock"><i></i></div><div class="stage k-${kind}"></div></div>`;
   const stage = $(host, '.stage'), bar = $(host, '.clock i'); let live = true, turnId = 0;
   const g = {
-    stage, theme, react: (ok) => { $(host, '.gface').innerHTML = face(ok ? 90 : 10); },
+    stage, theme, o, react: (ok) => { $(host, '.gface').innerHTML = face(ok ? 90 : 10); },
     /** Runs the clock; resolves when time is up. */
     clock(sec, tick) { const me = ++turnId; return new Promise((ok) => { let t = 0, last = null; const f = (now) => { if (!live || me !== turnId) return; // a newer clock replaces this one
       if (last !== null) { const dt = Math.min(.1, (now - last) / 1000); t += dt; tick?.(dt, t); } last = now; bar.style.transform = `scaleX(${Math.max(0, 1 - t / sec)})`; t >= sec ? ok(t) : requestAnimationFrame(f); }; requestAnimationFrame(f); }); },
@@ -63,7 +65,49 @@ export async function play(host, game, face) {
 const flash = (el, ok) => { el.classList.remove('yes', 'no'); void el.offsetWidth; el.classList.add(ok ? 'yes' : 'no'); };
 const race = (g, sec, body, late) => new Promise((ok) => { g.clock(sec).then(() => ok(late())); body(ok); });
 
+const UNITS = [['Infantry', '<path d="M3 5h26v18H3zM3 5l26 18M29 5L3 23"/>'], ['Armour', '<path d="M3 5h26v18H3z"/><rect x="8" y="9" width="16" height="10" rx="5"/>'], ['Air', '<path d="M3 5h26v18H3zM16 14q-9-8-9 0t9 0q9-8 9 0t-9 0"/>']];
+const icon = (k) => `<svg viewBox="0 0 32 28" aria-hidden="true">${UNITS[k][1]}</svg>`;
+const BEATS = [2, 0, 1]; // infantry beats air, armour beats infantry, air beats armour
 const GAMES = {
+  /** Three lanes. Answer each unit with the one that beats it before it reaches your line. */
+  battle(g) {
+    const N = 14, secs = g.o.secs || 5, gap = g.o.gap || 1.8, st = g.stage; let pick1 = 0, sent = 0, won = 0, slips = 0, gone = 0, next = .3; const foes = [];
+    st.innerHTML = `<div class="count"></div><div class="lanes3">${[0, 1, 2].map((l) => `<button class="lane" data-l="${l}" aria-label="Lane ${l + 1}"></button>`).join('')}</div><div class="units">${UNITS.map(([n], k) => `<button data-u="${k}" aria-pressed="${k === 0}">${icon(k)}<b>${n}</b><small>beats ${UNITS[BEATS[k]][0].toLowerCase()}</small></button>`).join('')}</div>`;
+    const lanes = [...st.querySelectorAll('.lane')], units = [...st.querySelectorAll('[data-u]')], say = () => { $(st, '.count').textContent = `${won} beaten, ${gone} through, ${N - won - gone} to come`; };
+    const first = (l) => foes.filter((f) => f.l === l).sort((a, b) => b.y - a.y)[0], need = (f) => BEATS.indexOf(f.k), drop = (f) => { foes.splice(foes.indexOf(f), 1); };
+    const puff = (l, y, k, ok) => { const e = document.createElement('i'); e.className = 'unit ours ' + (ok ? 'hit' : 'miss'); e.innerHTML = icon(k); e.style.top = y * 86 + '%'; lanes[l].append(e); setTimeout(() => e.remove(), 450); };
+    return new Promise((done) => {
+      const end = () => done(Math.max(0, won - slips * .3) / N), check = () => { say(); if (won + gone >= N) end(); };
+      st.onpointerdown = (e) => {
+        const u = e.target.closest('[data-u]'), l = e.target.closest('[data-l]'); if (u) { pick1 = +u.dataset.u; units.forEach((b, i) => b.setAttribute('aria-pressed', i === pick1)); return; } if (!l) return;
+        const f = first(+l.dataset.l); if (!f) return; const ok = need(f) === pick1; puff(f.l, f.y, pick1, ok); g.react(ok); if (ok) { won++; f.el.classList.add('down'); setTimeout(() => f.el.remove(), 300); drop(f); check(); } else { slips++; flash(f.el, false); }
+      };
+      st.onclick = (e) => { if (!e.detail) st.onpointerdown(e); }; // keyboards and tests click without a pointer
+      peek.step = () => { const f = [...foes].sort((a, b) => b.y - a.y)[0]; return !f ? null : need(f) === pick1 ? lanes[f.l] : units[need(f)]; };
+      say(); g.clock(N * gap + secs + 2, (dt, t) => {
+        if (sent < N && t >= next) { next += gap; sent++; const l = Math.floor(R() * 3), k = Math.floor(R() * 3), el = document.createElement('i'); el.className = 'unit'; el.innerHTML = `${icon(k)}<b>${UNITS[k][0]}</b>`; lanes[l].append(el); foes.push({ l, k, y: 0, el }); }
+        for (const f of [...foes]) { f.y += dt / secs; f.el.style.top = f.y * 86 + '%'; if (f.y >= 1) { gone++; f.el.remove(); drop(f); g.react(false); flash(lanes[f.l], false); check(); } }
+      }).then(end);
+    });
+  },
+  /** A raid: people come from both sides, and a tap turns them back. Guards turn some back on their own. */
+  defend(g) {
+    const N = 18, secs = g.o.secs || 4, auto = g.o.auto || 0, st = g.stage, gap = .95; let sent = 0, back = 0, inn = 0, next = .4, help = auto; const foes = [];
+    st.innerHTML = `<div class="count"></div><div class="yard"><div class="keep">${g.o.art || ''}</div></div>`;
+    const yard = $(st, '.yard'), say = () => { $(st, '.count').textContent = `${back} turned back, ${inn} inside`; };
+    return new Promise((done) => {
+      const end = () => done(back / N), check = () => { say(); if (back + inn >= N) end(); };
+      const flee = (f) => { if (!foes.includes(f)) return; foes.splice(foes.indexOf(f), 1); back++; f.el.classList.add('flee'); f.el.style.left = (f.side ? 108 : -8) + '%'; f.el.disabled = true; setTimeout(() => f.el.remove(), 700); check(); };
+      st.onpointerdown = (e) => { const f = foes.find((x) => x.el === e.target.closest('.foe')); if (f) { flee(f); g.react(true); } };
+      st.onclick = (e) => { if (!e.detail) st.onpointerdown(e); };
+      peek.step = () => [...foes].sort((a, b) => b.x - a.x)[0]?.el;
+      say(); g.clock(N * gap + secs + 2, (dt, t) => {
+        if (sent < N && t >= next) { next += gap * (.7 + R() * .6); sent++; const side = R() < .5, el = document.createElement('button'); el.className = 'foe' + (side ? ' right' : ''); el.setAttribute('aria-label', 'Intruder'); el.innerHTML = figure({ ...who(sent + 4), top: '#23282c' }, { mood: 5 }); el.style.bottom = 3 + R() * 16 + '%'; yard.append(el); foes.push({ side, el, x: 0, v: .85 + R() * .3 }); }
+        if (auto && t >= help) { help += auto; const f = [...foes].sort((a, b) => b.x - a.x)[0]; if (f && f.x > .25) flee(f); }
+        for (const f of [...foes]) { f.x += dt / secs * f.v; const x = f.x * 37; f.el.style.left = (f.side ? 100 - x : x) + '%'; if (f.x >= 1) { inn++; foes.splice(foes.indexOf(f), 1); f.el.remove(); g.react(false); flash($(st, '.keep'), false); check(); } }
+      }).then(end);
+    });
+  },
   sort(g) {
     const d = SORT[g.theme], N = 10; let i = 0, right = 0, cur, deck = d.list ? P.shuffle(R, d.list) : null;
     return race(g, 26, (done) => {

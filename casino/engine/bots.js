@@ -10,6 +10,7 @@ import * as Q from './politics.js';
 import * as W from './world.js';
 import * as B from './trade.js';
 import * as Er from './era.js';
+import * as Tf from './turf.js';
 
 /** Bets every dirty dollar once on baccarat banker, in equal hands within the house limit. */
 export function launder(s) {
@@ -20,7 +21,7 @@ export function launder(s) {
 }
 const spare = (s) => s.clean - L.billsTotal(s) - 150;
 /** Which upgrades the bots buy, in order: [upgrade, up to step, once the product pays this much a day]. */
-export const PLAN = [['size', 1, 120], ['run', 1, 220], ['size', 2, 400], ['grade', 1, 400], ['auto', 1, 680], ['size', 3, 1000]];
+export const PLAN = [['size', 1, 120], ['run', 1, 220], ['size', 2, 400], ['grade', 1, 400], ['auto', 1, 680], ['guard', 1, 680], ['size', 3, 1000]];
 const crime = (s) => {
   if (L.weekday(s) === 6) launder(s);
   const best = Object.keys(C.OPS).filter((k) => C.OPS[k].slot === 'drug' && C.OPS[k].cost <= spare(s)).at(-1), have = s.ops.drug ? C.OPS[s.ops.drug.tier].cost : 0;
@@ -42,12 +43,12 @@ const politician = (s) => {
 const president = (s) => {
   if (Er.canChoose(s)) return Er.newOrder(s);
   if (Er.ordered(s)) { for (const id in s.era.out) if (!s.era.did[id] && spare(s) > Er.fundCost(s, id) * 1.5) Er.fund(s, id); return; }
-  if (!s.office || s.era) return; const w = s.world, all = Object.keys(C.LANDS);
+  if (!s.office || s.era) return; const w = s.world, all = Object.keys(C.LANDS); if (W.canFight(s)) W.battle(s, .75);
   for (let i = 0; w.orders > 0 && s.office && i < 12; i++) {
     const might = W.might(s), open = all.filter((id) => !W.mine(s, id) && !W.used(s, id) && w.war?.id !== id).sort((a, b) => w.lands[a].str - w.lands[b].str), can = (c) => spare(s) > c;
     const easy = open.find((id) => w.lands[id].tie === 'free' && W.reach(s, id) && w.lands[id].str < might * .75), sale = open.find((id) => !W.noSale(s, id) && can(W.buyCost(s, id)));
     if (w.approval < 50 && !W.used(s, 'speak')) W.speak(s); else if (w.approval < 40 && !W.used(s, 'works') && can(W.cost(s, C.WORLD.works.cost))) W.works(s);
-    else if (w.war && w.war.front < 70 && !W.used(s, 'war')) W.advance(s); else if (sale && w.alarm < 50) W.buy(s, sale);
+    else if (sale && w.alarm < 50) W.buy(s, sale);
     else if (!w.war && easy && w.alarm < 45 && w.approval > 45) W.invade(s, easy); else if (!W.used(s, 'build') && can(W.cost(s, C.WORLD.build.cost))) W.build(s);
     else if (open.length && can(W.cost(s, C.WORLD.court.cost))) { const id = open.filter((x) => w.lands[x].tie === 'free').sort((a, b) => w.lands[b].rel - w.lands[a].rel)[0]; if (!id) break; w.lands[id].rel >= C.WORLD.ally.rel ? W.ally(s, id) : W.court(s, id); } else break;
   }
@@ -73,6 +74,7 @@ export const BOTS = {
 /** One day for a bot: work, live, act, settle up, sleep. Returns false once the life is over. */
 export function botDay(s, bot, skill) {
   if (s.sharkOffer) D.answerShark(s, true); if (s.over) return false;
+  while (s.jailed.length) B.answerRunner(s, spare(s) > s.jailed[0].cost); if (s.raid) Tf.settleRaid(s);
   if (s.shark && spare(s) > s.shark.owe) D.payShark(s, s.shark.owe);
   if (s.offer) E.answerDeal(s, true); if (s.matter) { const q = Q.matterText(s); Q.answerMatter(s, !q.a[1] || spare(s) > q.a[1]); }
   const step = F.wantsAsking(s); if (step === 'marry') F.marry(s, true); else if (step) F.haveKid(s, 'Micah');

@@ -11,7 +11,8 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 | `engine/config.js`, `jobs.js` | Every number: jobs, pay, tax, bills, crimes, property, stocks, evenings, life events |
 | `engine/life.js`, `casino.js`, `puzzles.js` | The rules, casino games and puzzle makers. No DOM, seeded randomness |
 | `engine/family.js`, `fate.js` | Partners, marriage, a child; stress, forced sales, the loan shark, heirs |
-| `engine/trade.js`, `ui/trade.js` | Drug business upgrades and the room that shows them |
+| `engine/trade.js`, `ui/trade.js` | Drug business upgrades, the room that shows them, arrested runners |
+| `engine/turf.js`, `ui/turf.js` | Rival crews, districts, raids, the compound |
 | `engine/page.js` | Posts, followers, sponsors |
 | `engine/politics.js` | Influence, laws, gifts, the criminal record, the election |
 | `engine/world.js` | The presidency: orders, allies, clients, wars, revolts |
@@ -71,8 +72,15 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 - Four upgrades, bought under Side jobs. They carry over between products and survive a bust.
 - Quantity: 1.75 to 18 times the product, and 1 point more bust chance and a bigger fine per step. Quality: 1.3 to 2.5 times the price.
 - Automation does the making and packing. Runners do every drop, guns included, for 15% down to 10% of the take. With both, a drug business needs no shifts at all.
-- With runners a bust costs the week's cash and nothing else: no fine, stress or record. Better networks halve, then quarter, the chance. A viral risky post is the exception, since that is you on camera.
+- With runners a bust costs the week's cash and puts one of them in a cell. Pay the lawyer (a full day's take, at least $1,500) and they stay quiet. If not, they talk 30%, 20% or 12% of the time, by how good your runners are, and it is a normal bust: record, fine and stress. Better networks halve, then quarter, the chance. A viral risky post is the exception, since that is you on camera.
 - Scripted players quit around week 32 with no upgrades, 23 buying size alone (usually with a record), and 25 with runners early (36 in 60 with a clean record).
+
+### Rivals and the compound
+
+- Walls, guards and lookouts defend the business. Walls fight only at home, guards also take districts, and lookouts cut the chance of busts and raids by up to half.
+- Five districts belong to five crews. Taking one is one move a week, paid up front, at odds set by your guards against their strength. Each adds 15% to drug takings, and any move makes a raid likely.
+- Raids start once Quantity reaches the lock-up: about 7% a week, plus 1.5% a district. Defend it yourself in a short game (turn back 60% to win) or leave it to the guards' odds. Losing costs the drug cash and a district, or a step of Quantity if you hold none. A defence three times stronger than the raid settles it without asking.
+- Taking office closes all of it for good. Dirty cash already made can still be washed.
 
 ## Power
 
@@ -80,13 +88,13 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 - Influence runs to 100: a campaign gift and a gala each week (+2 each), 100,000 followers (+1 a week), and 5 for each law passed. Now and then a gift arrives: a status item, a company or cash.
 - Eight laws, one bill at a time, voted on after three weeks. Odds are 45% plus 0.4% a point of influence, plus 15% for leaning on the undecided. They change company profits, tax, ownership limits, interest, table limits, estate tax and accusers.
 - With three laws and 100 influence you can run. The four-week race costs 3% of your worth from 72% in the polls with no record, 8% from 40% if it was expunged, and 18% from 28% with it open. Every bust counts towards the record. Expunging costs 6% to 12% of your worth. After any bust, accusers come about one week in six: pay, or deny and risk 10 points.
-- In office the state pays your bills and the war room replaces the street as the main screen. Three orders a week, up to five as you grow, one per country. Win countries over, ally, buy, undermine or invade them. Countries are invented.
-- Grabbing land raises world alarm, and at 55 others attack. An even war is won about half the time if you keep sending reserves, and mostly stalls if you do not. Held countries can revolt, mostly under 50% approval. At 0% approval you are removed, half your holdings leave, and you can run again.
+- In office the state pays your bills and the street becomes a road of government buildings, with the casino still on it. Three orders a week, up to five as you grow, one per country. Win countries over, ally, buy, undermine or invade them. Countries are invented.
+- Grabbing land raises world alarm, and at 55 others attack. Once a week you can lead a battle, a short game that moves the front from -10% to +16%. Then the armies move it again on Monday. Held countries can revolt, mostly under 50% approval. At 0% approval you are removed, half your holdings leave, and you can run again.
 - Holding all thirteen makes you ruler of the world, and you choose what follows. You can put it off, but a revolt takes the choice away until you hold them all again.
   - Chains: ten times the tribute, then a revolt in 3 to 5 weeks kills you. The heir is banished, so the line ends.
   - A new order: companies, stocks, rentals and all but $100M are given away, you leave office, and 0.5% of what every country earns (about $10B a week to start) is yours for good. Paying for projects makes countries earn more. Old age comes some time after week 110 of it, and the heir takes over the lot untaxed.
 - If you die in office, an heir keeps the chair with 20 less approval.
-- The scripted player enters politics around week 121, takes office around 144 and rules everything around 205. A trillion arrives around week 172, inside that.
+- The scripted player enters politics around week 127, takes office around 150 and rules everything around 193. A trillion arrives around week 178, inside that.
 
 ## Failing
 
