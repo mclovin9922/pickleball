@@ -42,7 +42,7 @@ const SPOT = { cars: ['Spot the problem', 'One car is missing a wheel. Tap it.']
 const SIMON = { spin: ['Learn the routine', 'Watch the moves, then repeat them.', ['Left', 'Up', 'Down', 'Right']], cockpit: ['Pre-flight checks', 'Watch the switches, then repeat them.', ['Fuel', 'Flaps', 'Gear', 'Radio']] };
 const CHANGE = { till: ['Work the till', 'Give exact change.'], chips: ['Pay the table', 'Blackjack pays 3 to 2. Pay the exact winnings.'] };
 const BATTLE = { field: ['Lead the battle', 'Pick the unit that beats theirs, then tap the lane.'] }, DEFEND = { raid: ['Hold the gate', 'Tap them before they reach the wall.'], door: ['Hold the door', 'Tap them before they reach your door.'] };
-const SPAR = { mitts: ['Work the mitts', 'Hit each pad as the ring closes on it. Dead centre counts for more.'], bag: ['Heavy bag', 'The bag swings. Hit the mark as the ring closes on it.'], slip: ['Slip line', 'Gloves come from both sides. Meet each one as the ring closes.'] }, FIGHT = { ring: ['Fight night', 'Hit the gold marks. Tap the red glove to slip the punch.'] };
+const SPAR = { mitts: ['Work the mitts', 'Eight pads in three seconds. Hit the bright one, dead centre.'], bag: ['Heavy bag', 'Eight shots to the bag in three seconds. Hit the bright mark.'], slip: ['Slip line', 'Left, right, left. Meet eight gloves in three seconds.'] }, FIGHT = { ring: ['Fight night', 'Hit the gold marks. Tap the red glove to slip the punch.'] };
 const TITLES = { spar: SPAR, fight: FIGHT, battle: BATTLE, defend: DEFEND, sort: SORT, order: LAYERS, timing: TIMING, hold: HOLD, route: ROUTE, weigh: WEIGH, spot: SPOT, simon: SIMON, change: CHANGE };
 export function about([kind, theme]) {
   if (kind === 'scrub') return { title: SCRUB[theme], how: 'Rub every bit of grime away before time runs out.' };
@@ -109,24 +109,24 @@ const GAMES = {
       }).then(end);
     });
   },
-  /** Pads flash up with a closing ring: hit the middle of the pad just as the ring lands on it. */
-  spar(g) {
-    const N = 16, T = (g.theme === 'slip' ? .85 : g.theme === 'bag' ? 1.15 : 1) * (g.o.slow || 1), st = g.stage; let n = 0, sum = 0, cur = null, next = .6, t = 0;
-    st.innerHTML = `<div class="count">Hit it as the ring closes</div><div class="gymbox ${g.theme}">${g.theme === 'bag' ? '<i class="sack"></i>' : g.o.art || ''}</div>`;
-    const box = $(st, '.gymbox'), say = (m) => { $(st, '.count').textContent = `${m}. ${n} of ${N}`; };
-    return new Promise((done) => {
-      const end = () => done(sum / N), close = (q, m) => { const e = cur.el; cur = null; n++; sum += q; e.classList.add(q > .6 ? 'yes' : 'no'); e.disabled = true; setTimeout(() => e.remove(), 220); g.react(q > .6); say(m); next = t + .28; if (n >= N) end(); };
-      st.onpointerdown = (e) => { const b = e.target.closest('.pad'); if (!b || b !== cur?.el) return;
-        const off = t - cur.at - T, r = b.getBoundingClientRect(), d = e.clientX || e.clientY ? Math.min(1, Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / (r.width / 2)) : 0, a = Math.abs(off), q = (a < .11 ? 1 : a < .4 ? 1 - (a - .11) * 2 : .3) * (1 - .4 * Math.max(0, d - .25));
-        close(q, q > .85 ? 'Perfect' : a < .11 ? 'Off centre' : off < 0 ? 'Early' : 'Late'); };
-      st.onclick = (e) => { if (!e.detail) st.onpointerdown(e); };
-      peek.step = () => (cur && Math.abs(t - cur.at - T) < .07 ? cur.el : null);
-      g.clock(N * (T + .75) + 2, (dt, now) => { t = now;
-        if (!cur && n < N && t >= next) { const el = document.createElement('button'), side = R() < .5; el.className = 'pad'; el.setAttribute('aria-label', 'Target'); el.innerHTML = '<i></i>';
-          const x = g.theme === 'slip' ? (side ? 22 : 78) : g.theme === 'bag' ? 40 + R() * 20 : (side ? 18 : 60) + R() * 22, y = g.theme === 'bag' ? 28 + R() * 50 : 20 + R() * 58; cur = { el, at: t, x, y, v: g.theme === 'bag' ? (side ? 9 : -9) : 0 }; el.style.left = x + '%'; el.style.top = y + '%'; box.append(el); }
-        if (cur) { const k = (t - cur.at) / T; cur.el.firstChild.style.transform = `scale(${Math.max(.9, 2.3 - 1.3 * k)})`; if (cur.v) cur.el.style.left = cur.x + cur.v * Math.sin(k * 3) + '%'; if (k > 1.4) close(0, 'Missed'); }
-      }).then(end);
+  /** Eight pads, three seconds. The next one shows faintly; the middle counts for most, and a tap on thin air costs you. */
+  async spar(g) {
+    const N = 8, SECS = 3, st = g.stage; let n = 0, sum = 0, slips = 0, on = false, t = 0, cur = null, next = null, last = null;
+    st.innerHTML = `<div class="count">Ready</div><div class="gymbox ${g.theme}">${g.theme === 'bag' ? '<i class="sack"></i>' : g.o.art || ''}</div>`;
+    const box = $(st, '.gymbox'), say = (m) => { $(st, '.count').textContent = m; };
+    const spot = (i) => { for (;;) { const x = g.theme === 'slip' ? (i % 2 ? 72 : 28) + R() * 8 - 4 : g.theme === 'bag' ? 41 + R() * 18 : 18 + R() * 64, y = 20 + R() * 60; if (!last || Math.hypot(x - last[0], y - last[1]) > 26) return last = [x, y]; } };
+    const pad = (i) => { if (i >= N) return null; const el = document.createElement('button'), [x, y] = spot(i); el.className = 'pad next'; el.setAttribute('aria-label', 'Target'); el.style.left = x + '%'; el.style.top = y + '%'; box.append(el); return el; };
+    const up = () => { cur = next; next = pad(n + 1); cur?.classList.remove('next'); };
+    next = pad(0); up(); await g.wait(1000); on = true; say('Go');
+    await new Promise((ok) => {
+      const hit = (e) => { if (!on) return; const b = e.target.closest?.('.pad');
+        if (b && b === cur) { const r = b.getBoundingClientRect(), d = e.clientX || e.clientY ? Math.min(1, Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / (r.width / 2)) : 0; sum += d < .5 ? 1 : 1 - (d - .5) * .8; b.classList.add('yes'); b.disabled = true; setTimeout(() => b.remove(), 120); n++; g.react(true); say(`${n} of ${N}`); up(); if (n >= N) ok(); }
+        else if (e.target.closest?.('.gymbox')) { slips++; flash(box, false); g.react(false); say(`Missed. ${n} of ${N}`); } };
+      st.onpointerdown = hit; st.onclick = (e) => { if (!e.detail) hit(e); }; peek.step = () => (on ? cur : null);
+      g.clock(SECS, (dt, now) => { t = now; }).then(ok);
     });
+    on = false; peek.step = null; cur?.classList.add('next'); say(n >= N ? `All ${N} in ${t.toFixed(1)} seconds` : `Time. ${n} of ${N}`); await g.wait(800);
+    return (sum - slips * .25) / N;
   },
   /** Three rounds. Gold marks are openings, red gloves are punches to slip. Returns under .1 knocked out, .5 and up a win, .9 and up a knockout. */
   async fight(g) {

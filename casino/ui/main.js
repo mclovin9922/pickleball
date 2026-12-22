@@ -368,7 +368,7 @@ async function hunt() {
 async function drill(k) {
   if (!X.canDrill(s)) return; panel = null; if (!$('#world')) draw(); await walk(PLACE.box);
   const d = C.BOX.drills[k], a = about(d.play); if (await ask(`<div class="stand">${bust(s.who, look({ box: '#8c2a22' }))}</div><h2>${a.title}</h2><p>${a.how}</p>`, [['y', 'Start'], ['n', 'Not yet', 'pale']], 'start') !== 'y') { panel = 'box'; return; }
-  const score = await play(app, d.play, (m) => portrait(s.who, look({ mood: m, box: '#8c2a22' })), { slow: 1 - s.box[k] / 300, art: foeArt({ face: 41, str: 60 }) }), g = X.drill(s, k, score); save(); panel = 'box'; draw(); toast(`${score >= .8 ? 'Sharp' : score >= .5 ? 'Solid' : 'Rough'}. +${g} ${d.stat}.`);
+  const score = await play(app, d.play, (m) => portrait(s.who, look({ mood: m, box: '#8c2a22' })), { art: foeArt({ face: 41, str: 60 }) }), g = X.drill(s, k, score); save(); panel = 'box'; draw(); toast(`${score >= .8 ? 'Sharp' : score >= .5 ? 'Solid' : 'Rough'}. +${g} ${d.stat}.`);
 }
 /** One battle a week while a war runs. */
 async function fight() {
