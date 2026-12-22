@@ -70,23 +70,23 @@ const swords = [0, 1].map((i) => {
 
 // ---------- game ----------
 const S = { mode: 'menu', level: 0.3, bout: null, bot: null, seen: null, msgT: 0, parryFlash: 0 };
-const inp = { fwd: 0, side: 0, sx: 0, sy: 0, slip: false };
-const ui = { slip: false }, keys = { w: false, s: false, a: false, d: false, i: false, k: false, j: false, l: false, slip: false };
+const inp = { fwd: 0, side: 0, sx: 0, sy: 0, slx: 0, sly: 0, off: false };
+const ui = { off: false }, keys = { w: false, s: false, a: false, d: false, i: false, k: false, j: false, l: false, zl: false, zr: false, zb: false, zf: false };
 let tNow = 0, excite = 0, last = null, acc = 0;
 const camGoal = new THREE.Vector3(), lookGoal = new THREE.Vector3(), look = new THREE.Vector3();
 
 function begin() {
   const seed = (Math.random() * 1e6) | 0;
   S.bout = new Bout(seed); S.bot = new FenceBot(S.bout, 1, S.level, seed);
-  S.mode = 'bout'; S.seen = null; stick.reset(); sword.reset();
+  S.mode = 'bout'; S.seen = null; ui.off = false; stick.reset(); sword.reset(); slipS.reset();
   $('menu').classList.add('hide');
-  for (const id of ['stL', 'stR', 'bSlip']) $(id).classList.remove('hide');
+  for (const id of ['stL', 'stR', 'stS', 'bStance']) $(id).classList.remove('hide');
   $('sY').textContent = $('sC').textContent = '0';
   snapCamera();
 }
 function over() {
   S.mode = 'menu';
-  for (const id of ['stL', 'stR', 'bSlip']) $(id).classList.add('hide');
+  for (const id of ['stL', 'stR', 'stS', 'bStance']) $(id).classList.add('hide');
   const w = S.bout.winner, b = S.bout;
   $('menu').classList.remove('hide');
   $('menu').querySelector('h1').textContent = w === 0 ? 'You win!' : 'CPU wins';
@@ -111,7 +111,7 @@ class Stick {
   reset() { this.x = this.y = 0; this.on = false; this.id = null; this.draw(); }
   draw() { this.knob.style.transform = `translate(${(this.x * (this.el.clientWidth / 2 - 8)).toFixed(0)}px, ${(-this.y * (this.el.clientHeight / 2 - 8)).toFixed(0)}px)`; }
 }
-const stick = new Stick($('stL')), sword = new Stick($('stR'));
+const stick = new Stick($('stL')), sword = new Stick($('stR')), slipS = new Stick($('stS'));
 
 function readInput(dt) {
   // left stick: up steps toward them, down backs off, sideways circles them. Right stick: the sword.
@@ -119,10 +119,11 @@ function readInput(dt) {
   inp.fwd = clamp(stick.y + kf, -1, 1); inp.side = clamp(stick.x + ks, -1, 1);
   const kx = (keys.l ? 1 : 0) - (keys.j ? 1 : 0), ky = (keys.i ? 1 : 0) - (keys.k ? 1 : 0);
   inp.sx = clamp(sword.x + kx, -1, 1); inp.sy = clamp(sword.y + ky, -1, 1);
-  inp.slip = keys.slip || ui.slip;
+  inp.slx = clamp(slipS.x + (keys.zr ? 1 : 0) - (keys.zl ? 1 : 0), -1, 1); inp.sly = clamp(slipS.y + (keys.zf ? 1 : 0) - (keys.zb ? 1 : 0), -1, 1);
+  inp.off = ui.off;
   const me = S.bout.f[0];
-  $('bSlip').classList.toggle('cool', me.stam < 4);
-  $('bSlip').classList.toggle('on', me.slipOn);
+  $('bStance').textContent = me.stanceT > 0 ? '…' : me.stance === 'off' ? 'OFF' : 'DEF';
+  $('bStance').classList.toggle('off', ui.off); $('bStance').classList.toggle('sw', me.stanceT > 0);
 }
 
 function messages() {
@@ -154,11 +155,19 @@ function pose() {
     A.pos.x = f.pos.x; A.pos.z = f.pos.z; A.vel.x = f.vel.x; A.vel.z = f.vel.z;
     A.acc.x = f.st === 'active' ? -d.x * 40 : 0; A.acc.z = f.st === 'active' ? -d.z * 40 : 0;
     A.speed = () => Math.hypot(f.vel.x, f.vel.z);
-    A.leanVec = A.lv.set(r.x * f.slipDir * f.slip * 0.55, 0, r.z * f.slipDir * f.slip * 0.55);  // upper body slips out of the way
+    // upper body slips out of the way: sideways, back, or forward into a crouch
+    A.leanVec = A.lv.set(r.x * f.slipV.x * 0.55 + d.x * f.slipV.y * (f.slipV.y < 0 ? 0.5 : 0.3), 0, r.z * f.slipV.x * 0.55 + d.z * f.slipV.y * (f.slipV.y < 0 ? 0.5 : 0.3));
+    A.duck = Math.max(0, f.slipV.y);
     // where the blade is: the stick while guarding, drawn back to the side it will strike from, then swept across
     let vx = f.s.x, vy = f.s.y, fw = 0.7;
     const hx = f.hold.x, hy = f.hold.y;
-    if (f.st === 'windup') { const u = Math.min(1, f.t / f.windT); vx = hx; vy = hy; fw = 0.35 - 0.1 * u; }
+    if (f.kind === 'thrust' && (f.st === 'windup' || f.st === 'active' || f.st === 'recover')) {
+      const zx = Math.cos(f.sz * Math.PI / 4) * 0.85, zy = Math.sin(f.sz * Math.PI / 4) * 0.85;
+      if (f.st === 'windup') { const u = Math.min(1, f.t / f.windT); vx = zx * 0.5; vy = zy * 0.5; fw = 0.45 - 0.3 * u; }       // draw the point back
+      else if (f.st === 'active') { vx = zx; vy = zy; fw = 1.35; }                                                          // and drive it straight out
+      else { vx = zx * 0.5; vy = zy * 0.5; fw = 0.7; }
+    }
+    else if (f.st === 'windup') { const u = Math.min(1, f.t / f.windT); vx = hx; vy = hy; fw = 0.35 - 0.1 * u; }
     else if (f.st === 'active') { const u = Math.min(1, f.t / FENCE.ACTIVE); vx = lerp(hx, -hx, u); vy = lerp(hy, -hy, u); fw = 0.95; }
     else if (f.st === 'recover') { vx = -hx; vy = -hy; fw = 0.6; }
     // the visible blade eases to where the stick is so it never snaps
@@ -217,9 +226,9 @@ function hold(id, key) {
   const off = (e) => { e.preventDefault(); ui[key] = false; };
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
 }
-hold('bSlip', 'slip');
-const MAP = { ArrowLeft: 'a', a: 'a', ArrowRight: 'd', d: 'd', ArrowUp: 'w', w: 'w', ArrowDown: 's', s: 's', ' ': 'slip', i: 'i', k: 'k', j: 'j', l: 'l' };
-addEventListener('keydown', (e) => { const k = MAP[e.key]; if (k) { keys[k] = true; e.preventDefault(); } });
+$('bStance').addEventListener('pointerdown', (e) => { e.preventDefault(); ui.off = !ui.off; });
+const MAP = { ArrowLeft: 'a', a: 'a', ArrowRight: 'd', d: 'd', ArrowUp: 'w', w: 'w', ArrowDown: 's', s: 's', ' ': 'zf', z: 'zl', c: 'zr', x: 'zb', i: 'i', k: 'k', j: 'j', l: 'l' };
+addEventListener('keydown', (e) => { if (e.key === 'e') { ui.off = !ui.off; return; } const k = MAP[e.key]; if (k) { keys[k] = true; e.preventDefault(); } });
 addEventListener('keyup', (e) => { const k = MAP[e.key]; if (k) keys[k] = false; });
 $('mStart').onclick = begin;
 for (const x of document.querySelectorAll('[data-lvl]')) x.onclick = () => { S.level = +x.dataset.lvl; document.querySelectorAll('[data-lvl]').forEach((y) => y.classList.toggle('on', y === x)); };
@@ -231,5 +240,5 @@ for (const x of document.querySelectorAll('[data-lvl]')) x.onclick = () => { S.l
   if (lv) { S.level = +lv; document.querySelectorAll('[data-lvl]').forEach((x) => x.classList.toggle('on', x.dataset.lvl === lv)); }
   if (!manual && (q.has('auto'))) setTimeout(() => begin(), 0);
 }
-window.__fence = { S, inp, ui, keys, begin, tick, bodies, camera, renderer, stick, sword };
+window.__fence = { S, inp, ui, keys, begin, tick, bodies, camera, renderer, stick, sword, slipS };
 if (!manual) requestAnimationFrame(frame);

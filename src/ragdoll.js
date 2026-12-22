@@ -272,7 +272,7 @@ export class Ragdoll {
     const padP = v3(pad.p.x, pad.p.y, pad.p.z), n = v3(pad.n.x, pad.n.y, pad.n.z);
     if (!this.init) this.reset(root, f, r);
     const P = this.p, A = this.anchor;
-    const crouch = 0.06 + clamp((0.8 - pad.p.y) * 0.45, 0, 0.32) + Math.min(a.speed() / 6.4, 1) * 0.05;
+    const crouch = 0.06 + clamp((0.8 - pad.p.y) * 0.45, 0, 0.32) + Math.min(a.speed() / 6.4, 1) * 0.05 + (a.duck || 0) * 0.28;
     // anchors: where a balanced athlete would hold each joint
     const lean = v3(-a.acc.x, 0, -a.acc.z).multiplyScalar(0.006).clampLength(0, 0.18);
     if (a.leanVec) lean.add(a.leanVec); // field events: body lean in world space, metres at the chest

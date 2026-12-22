@@ -33,7 +33,7 @@
   #hgt { position:fixed; right:calc(196px + 14px); bottom:calc(22px + env(safe-area-inset-bottom)); width:10px; height:96px; background:rgba(13,27,42,.6); border-radius:6px; }
   #hgt i { position:absolute; left:-4px; width:18px; height:6px; border-radius:3px; background:var(--b); bottom:50%; }
   .st { height:6px; background:rgba(255,255,255,.2); border-radius:3px; margin-top:4px; overflow:hidden; } .st i { display:block; height:100%; width:100%; background:var(--a); }
-  #bSlip.cool { opacity:.45; } #bSlip.on { filter:brightness(1.4); }
+  #bStance.off { background:#e0524d; color:#fff; } #bStance.sw { opacity:.55; }
   .stick b { position:absolute; left:0; right:0; top:-22px; text-align:center; font-size:12px; letter-spacing:.08em; text-transform:uppercase; opacity:.85; }
   .vs { text-align:center; } .vs b { font-size:28px; }
   .go:active, .go.on { background:#ffd166; }
@@ -56,13 +56,14 @@
 <div id="msg"></div>
 <div class="stick hide" id="stL" style="left:12px"><i></i></div>
 <div class="stick hide" id="stR" style="right:12px"><i></i><b>Sword</b></div>
-<button class="go hide" id="bSlip" style="position:fixed;left:50%;margin-left:-29px;bottom:calc(46px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:29px;font-size:12px;letter-spacing:.05em">SLIP</button>
+<div class="stick hide" id="stS" style="left:50%;margin-left:-40px;width:80px;height:80px;border-radius:40px;bottom:calc(16px + env(safe-area-inset-bottom))"><i style="width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:19px;background:#ffd34d"></i><b style="top:-16px;font-size:10px">Slip</b></div>
+<button class="go hide" id="bStance" style="position:fixed;left:50%;margin-left:-27px;bottom:calc(122px + env(safe-area-inset-bottom));width:54px;height:54px;border-radius:27px;font-size:11px;letter-spacing:.05em">DEF</button>
 <div id="menu">
   <h1>Fencing</h1>
   <p>First to five touches in a round arena. Duel with a sword you steer yourself.</p>
   <button id="mStart">Start bout</button>
   <div class="row"><button data-lvl="0.3" class="on">Easy</button><button data-lvl="0.6">Medium</button><button data-lvl="0.9">Pro</button></div>
-  <p>Left stick walks and circles. Right stick is your sword: hold it where you want to guard, and raise it just as their blade arrives to parry. To strike, swipe it across the middle. Hold SLIP, the small button in the middle, to lean your upper body out of the way of their blade: lean the way it is travelling and it misses, then you strike back. It drains stamina while held.</p>
+  <p>Left stick walks and circles. Right stick is your sword: hold it where you want to guard, and raise it just as their blade arrives to parry. To strike, swipe it across the middle. The small middle stick is SLIP: push it sideways to lean out of a slash, back to lean away from low and middle attacks, or forward to crouch under high ones. Lean the right way and the blade misses, then you strike back. The button above it switches stance: DEF is the guard you know; OFF gives up the guard so you can stab, by flicking the sword stick out toward where you want to hit.</p>
   <a href="./hub.html" style="color:#fff;opacity:.7">All sports</a>
 </div>
 <script type="module" src="./src/fencing/fencing.js"></script>
