@@ -51,10 +51,10 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 ## At the tables
 
 - Tap a chip, tap the felt, press the big button. The button then repeats the same bet. The gold chip reads DIRTY while you hold less dirty cash than the limit, and bets all of it; otherwise it reads MAX and bets as much as the limit or your money allows.
-- Every game leans to the player by about half a percent (roulette, slots, baccarat, blackjack played well; war about 1%). On zero, other roulette bets come back plus 20%, and zero itself pays 36 to 1. Blackjacks pay 7 to 4. Baccarat pays 1.04 on player, 0.98 on banker, 9.5 on a tie (about even). Winning a war pays both bets.
+- Every game leans to the player by 2.5 to 3%: roulette, slots, baccarat, blackjack played well, and the side bets. War stays at about 1%. On zero every other roulette bet pays double, and zero itself pays 37 to 1. Blackjacks pay 9 to 4. Baccarat pays 1.09 on player, 1.03 on banker, 9.8 on a tie. Winning a war pays both bets.
 - Rakeback: 20% of a losing week at the tables is paid in clean cash on Monday. Wins and losses in the week are netted first.
 - Roulette spins full screen; the ball lands in the number the engine drew.
-- Blackjack side bets have their own limit, half the table limit each, outside the round's limit, and need a main bet. Pairs, on your first two cards: 25 to 1 for the same rank and suit, 13 for the same colour, 7 for the rest (about even). A flat 25 on any pair would pay the player 92% a hand. Straight, on your two and the dealer's first: 29 to 1 (about even).
+- Blackjack side bets have their own limit, half the table limit each, outside the round's limit, and need a main bet. Pairs, on your first two cards: 27 to 1 for the same rank and suit, 13 for the same colour, 7 for the rest. A flat 25 on any pair would pay the player 92% a hand. Straight, on your two and the dealer's first: 30 to 1.
 
 ## Your page
 

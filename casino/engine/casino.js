@@ -62,7 +62,7 @@ export function covers(key, n) {
   }
   return key[0] === 'd' ? Math.ceil(n / 12) === +key[1] : (n - 1) % 3 + 1 === +key[1];
 }
-export const oddsOf = (key) => (key === 'n0' ? 36 : /^n\d/.test(key) ? 35 : /^[dc]\d/.test(key) ? 2 : 1);
+export const oddsOf = (key) => (key === 'n0' ? 37 : /^n\d/.test(key) ? 35 : /^[dc]\d/.test(key) ? 2 : 1);
 /** Total returned per $1 on `key` when the ball lands on n. */
 export const returns = (key, n) => (covers(key, n) ? oddsOf(key) + 1 : n === 0 ? ODDS.zero : 0);
 export function roulette(s, bets) {
@@ -74,7 +74,7 @@ export function roulette(s, bets) {
   return { n, total, back };
 }
 
-// ---- blackjack: 6 decks shuffled every hand, dealer stands on soft 17 and peeks, a natural pays 7:4,
+// ---- blackjack: 6 decks shuffled every hand, dealer stands on soft 17 and peeks, a natural pays 9:4,
 // double any two cards, split to four hands, double after split, split aces take one card
 export function handValue(cards) {
   let t = 0, aces = 0;
@@ -86,15 +86,15 @@ const natural = (cards) => cards.length === 2 && handValue(cards).total === 21;
 /** The most you may put on each side bet. Side bets sit outside the round's limit. */
 export const sideMax = (s) => Math.floor(maxBet(s) / 2);
 export const SIDES = { pair: 'Pairs', straight: 'Straight' };
-/** Your first two cards: a perfect pair (rank and suit) 25, same colour 13, mixed 7. */
+/** Your first two cards: a perfect pair (rank and suit) 27, same colour 13, mixed 7. */
 export function pairPays([a, b]) {
   if (rankOf(a) !== rankOf(b)) return [0, 'No pair']; const x = Math.floor(a / 13), y = Math.floor(b / 13);
-  return x === y ? [25, 'Perfect pair'] : x % 2 === y % 2 ? [13, 'Coloured pair'] : [7, 'Mixed pair'];
+  return x === y ? [27, 'Perfect pair'] : x % 2 === y % 2 ? [13, 'Coloured pair'] : [7, 'Mixed pair'];
 }
-/** Your first two cards and the dealer's face-up card in a row, ace high or low, pays 25. */
+/** Your first two cards and the dealer's face-up card in a row, ace high or low, pays 30. */
 export function straightPays(cards) {
   const run = (v) => { v.sort((a, b) => a - b); return v[1] === v[0] + 1 && v[2] === v[1] + 1; }, r = cards.map(rankOf);
-  return run([...r]) || run(r.map((x) => x || 13)) ? [29, 'Straight'] : [0, 'No straight'];
+  return run([...r]) || run(r.map((x) => x || 13)) ? [30, 'Straight'] : [0, 'No straight'];
 }
 export function bjDeal(s, bet, sides = {}) {
   if (s.casino.bj && !s.casino.bj.over) fail('Hand in progress.');
@@ -152,7 +152,7 @@ function settle(s, g) {
   pay(s, g.back);
 }
 
-// ---- baccarat: 8 decks, player pays 1.04:1, banker 0.98:1, tie 9.5:1 and pushes the other two
+// ---- baccarat: 8 decks, player pays 1.09:1, banker 1.03:1, tie 9.8:1 and pushes the other two
 const pts = (cards) => cards.reduce((t, c) => t + (rankOf(c) < 9 ? rankOf(c) + 1 : 0), 0) % 10;
 export function baccarat(s, bets) { // { player, banker, tie }
   const { player = 0, banker = 0, tie = 0 } = bets, total = r2(player + banker + tie);

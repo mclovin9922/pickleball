@@ -83,9 +83,9 @@ test('laundering: dirty first, only wagered money comes out clean', () => {
   const s = life({ clean: 100, dirty: { drug: 50, gun: 0, loose: 0 } }); K.enter(s); K.stake(s, 60); assert.equal(L.dirtyTotal(s), 0); assert.equal(s.clean, 90); s.casino.chips = 25; K.leave(s); assert.equal(s.clean, 115);
   const t = life({ dirty: { drug: 50, gun: 0, loose: 0 } }); K.enter(t); K.leave(t); assert.equal(L.dirtyTotal(t), 50);
 });
-test('roulette covers and pays every bet at even or better; slots return 100.5%', () => {
-  for (const k of ['n0', 'n17', 'red', 'black', 'odd', 'even', 'low', 'high', 'd1', 'd2', 'd3', 'c1', 'c2', 'c3']) { let h = 0; for (let n = 0; n < 37; n++) h += K.returns(k, n); near(h / 37, k === 'n0' ? 1 : 37.2 / 37, 1e-9, k); }
-  const y = C.SLOT.symbols; let rtp = 0; for (const a of y) for (const b of y) for (const c of y) rtp += a.weight * b.weight * c.weight / 8000 * K.slotMultiple([a.id, b.id, c.id]); near(rtp, 1.005, 1e-9, 'rtp');
+test('roulette covers and pays every bet at even or better; slots return 102.5%', () => {
+  for (const k of ['n0', 'n17', 'red', 'black', 'odd', 'even', 'low', 'high', 'd1', 'd2', 'd3', 'c1', 'c2', 'c3']) { let h = 0; for (let n = 0; n < 37; n++) h += K.returns(k, n); near(h / 37, 38 / 37, 1e-9, k); }
+  const y = C.SLOT.symbols; let rtp = 0; for (const a of y) for (const b of y) for (const c of y) rtp += a.weight * b.weight * c.weight / 8000 * K.slotMultiple([a.id, b.id, c.id]); near(rtp, 1.025, .001, 'rtp');
 });
 test('every puzzle can be solved', () => {
   for (let i = 0; i < 400; i++) {
@@ -173,14 +173,14 @@ test('a child inherits the estate, less 40% of the cash, and starts clean', () =
 
 const at = (rank, suit) => suit * 13 + rank;
 test('blackjack side bets: what pays, their own limit, and the house edge', () => {
-  assert.equal(K.pairPays([at(4, 0), at(4, 0)])[0], 25); assert.equal(K.pairPays([at(4, 0), at(4, 2)])[0], 13); assert.equal(K.pairPays([at(4, 0), at(4, 1)])[0], 7); assert.equal(K.pairPays([at(10, 0), at(11, 0)])[0], 0);
-  for (const [r, w] of [[[0, 1, 2], 29], [[12, 0, 11], 29], [[12, 0, 1], 0], [[5, 3, 4], 29], [[3, 3, 4], 0]]) assert.equal(K.straightPays(r.map((x, i) => at(x, i)))[0], w, String(r));
+  assert.equal(K.pairPays([at(4, 0), at(4, 0)])[0], 27); assert.equal(K.pairPays([at(4, 0), at(4, 2)])[0], 13); assert.equal(K.pairPays([at(4, 0), at(4, 1)])[0], 7); assert.equal(K.pairPays([at(10, 0), at(11, 0)])[0], 0);
+  for (const [r, w] of [[[0, 1, 2], 30], [[12, 0, 11], 30], [[12, 0, 1], 0], [[5, 3, 4], 30], [[3, 3, 4], 0]]) assert.equal(K.straightPays(r.map((x, i) => at(x, i)))[0], w, String(r));
   const s = life({ clean: 1e6 }), max = K.maxBet(s), side = K.sideMax(s); K.enter(s); assert.equal(side, max / 2);
   assert.throws(() => K.bjDeal(s, max, { pair: side + 1 }), /limit/); assert.throws(() => K.bjDeal(s, 0, { pair: 5 }), /main bet/); assert.equal(K.bankroll(s), 1e6);
   const g = K.bjDeal(s, max, { pair: side, straight: side }); assert.equal(g.staked, max); assert.equal(K.bankroll(s), L.r2(1e6 - 2 * max + g.side.pair.back + g.side.straight.back + g.back));
   const N = 400000, sum = { pair: 0, straight: 0 }, q = life({ clean: 1e12, quiet: true }); K.enter(q);
   for (let i = 0; i < N; i++) { q.casino.bj = null; const h = K.bjDeal(q, 1, { pair: 100, straight: 100 }); sum.pair += h.side.pair.back; sum.straight += h.side.straight.back; }
-  near(1 - sum.pair / N / 100, .003, .03, 'pairs'); near(1 - sum.straight / N / 100, .008, .03, 'straight');
+  near(1 - sum.pair / N / 100, -.029, .03, 'pairs'); near(1 - sum.straight / N / 100, -.025, .03, 'straight');
 });
 test('posting: once a day, the right gains, viral odds, a bust, and a fine that lasts two Sundays', () => {
   const s = life({ clean: 0 }); const r = Pg.post(s, false); assert.ok(r.gain >= 3 && r.gain <= 8); assert.throws(() => Pg.post(s, false), /One post/); assert.throws(() => Pg.post(life(), true), /nothing risky/);

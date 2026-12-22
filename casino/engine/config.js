@@ -242,12 +242,12 @@ export const BOX = {
   names: ['Dutch Varga', 'Silas Orne', 'Bishop Kade', 'Manny Roque', 'Tull Brannigan', 'Ezra Pike', 'Iron Lou Castell', 'Teo Marchetti', 'Gus Halloran', 'Niko Brandt', 'Quill Osei', 'Rafe Dumont', 'Sonny Achterberg', 'Cass Obuya', 'Milo Trask', 'Big Wen Sorrel'],
 };
 
-// The tables lean about half a percent to the player. `zero`: when roulette lands on 0, every other bet comes back times this.
+// The tables lean 2.5 to 3% to the player (war about 1%). `zero`: when roulette lands on 0, every other bet comes back times this.
 // `natural`, `player`, `banker`, `tie`: total returned per $1. `rakeback`: share of a losing week paid back on Monday.
-export const ODDS = { zero: 1.2, natural: 2.75, player: 2.04, banker: 1.98, tie: 10.5, rakeback: .2 };
-export const SLOT = { // weights per 20-stop reel; pay is the total returned per $1. Returns 100.5%.
+export const ODDS = { zero: 2, natural: 3.25, player: 2.09, banker: 2.03, tie: 10.8, rakeback: .2 };
+export const SLOT = { // weights per 20-stop reel; pay is the total returned per $1. Returns 102.5%.
   symbols: [
-    { id: 'seven', weight: 1, pay: 420 }, { id: 'bar', weight: 2, pay: 100 }, { id: 'bell', weight: 3, pay: 34 },
+    { id: 'seven', weight: 1, pay: 420 }, { id: 'bar', weight: 2, pay: 110 }, { id: 'bell', weight: 3, pay: 37 },
     { id: 'plum', weight: 4, pay: 18 }, { id: 'lemon', weight: 5, pay: 12 }, { id: 'cherry', weight: 5, pay: 8 },
   ],
   twoCherries: 2,
