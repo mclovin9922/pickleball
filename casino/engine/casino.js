@@ -74,12 +74,29 @@ export function handValue(cards) {
   return { total: t, soft: aces > 0 };
 }
 const natural = (cards) => cards.length === 2 && handValue(cards).total === 21;
-export function bjDeal(s, bet) {
+/** The most you may put on each side bet. Side bets sit outside the round's limit. */
+export const sideMax = (s) => Math.floor(maxBet(s) / 2);
+export const SIDES = { pair: 'Pairs', straight: 'Straight' };
+/** Your first two cards: a perfect pair (rank and suit) 25, same colour 12, mixed 6. */
+export function pairPays([a, b]) {
+  if (rankOf(a) !== rankOf(b)) return [0, 'No pair']; const x = Math.floor(a / 13), y = Math.floor(b / 13);
+  return x === y ? [25, 'Perfect pair'] : x % 2 === y % 2 ? [12, 'Coloured pair'] : [6, 'Mixed pair'];
+}
+/** Your first two cards and the dealer's face-up card in a row, ace high or low, pays 25. */
+export function straightPays(cards) {
+  const run = (v) => { v.sort((a, b) => a - b); return v[1] === v[0] + 1 && v[2] === v[1] + 1; }, r = cards.map(rankOf);
+  return run([...r]) || run(r.map((x) => x || 13)) ? [25, 'Straight'] : [0, 'No straight'];
+}
+export function bjDeal(s, bet, sides = {}) {
   if (s.casino.bj && !s.casino.bj.over) fail('Hand in progress.');
-  bet = r2(bet); limit(s, bet); stake(s, bet);
+  bet = r2(bet); limit(s, bet); const extra = Object.keys(SIDES).map((k) => [k, r2(sides[k] || 0)]).filter(([, x]) => x > 0);
+  for (const [k, x] of extra) if (x > sideMax(s)) fail(`The limit on ${SIDES[k].toLowerCase()} is ${usd(sideMax(s))}.`);
+  if (!(bet > 0)) fail('Place your main bet first.');
+  stake(s, r2(bet + extra.reduce((t, [, x]) => t + x, 0)));
   const used = [], c = () => draw(s, used, 6);
   const p1 = c(), d1 = c(), p2 = c(), d2 = c();
-  const g = s.casino.bj = { used, dealer: [d1, d2], hands: [{ cards: [p1, p2], bet, done: false }], at: 0, over: false, staked: bet, back: 0 };
+  const g = s.casino.bj = { used, dealer: [d1, d2], hands: [{ cards: [p1, p2], bet, done: false }], at: 0, over: false, staked: bet, main: bet, back: 0, side: {} };
+  for (const [k, x] of extra) { const [odds, name] = k === 'pair' ? pairPays([p1, p2]) : straightPays([p1, p2, d1]); g.side[k] = { bet: x, back: odds ? r2(x * (odds + 1)) : 0, name }; pay(s, g.side[k].back); }
   if (natural(g.dealer) || natural(g.hands[0].cards)) settle(s, g);
   return g;
 }

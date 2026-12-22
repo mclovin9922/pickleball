@@ -2,6 +2,7 @@ import * as C from '../engine/config.js';
 import * as L from '../engine/life.js';
 import * as F from '../engine/family.js';
 import * as D from '../engine/fate.js';
+import * as G from '../engine/page.js';
 import * as K from '../engine/casino.js';
 import * as E from '../engine/empire.js';
 import { wheel } from './art.js';
@@ -91,6 +92,7 @@ async function strollOn() {
 const letGo = () => { clearTimeout(hold?.t); hold = null; };
 
 // ---- screens
+const count = (n) => `${n.toLocaleString('en-US')} follower${n === 1 ? '' : 's'}`, handle = () => s.who.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '') || 'nobody';
 function hud() {
   const j = L.job(s), due = L.billsTotal(s), d = 6 - L.weekday(s);
   return `<header class="hud"><button class="who" data-act="go" data-v="home" aria-label="Home">${portrait(s.who, look({ job: j }))}</button>
@@ -156,7 +158,7 @@ const P = {
     const p = s.partner, why = D.strains(s).map((x) => x[0]), fig = (w, o, k = 100) => `<span style="height:${k}%">${figure(w, o)}</span>`, show = ([, e]) => (!e.pet || s.pet) && (!e.partner || p) && (!e.stress || s.stress >= 20);
     return ['Home', `<div class="pic room d${s.home}"><i class="win ${sky()}"></i>${s.kid ? fig(s.kid.look, { mood: 70, child: true }, 56) : ''}${p ? fig(p.look, { mood: 40 + p.bond / 2 }) : ''}${fig(s.who, look())}${s.pet ? `<svg class="pet" viewBox="-36 -46 70 50">${pet(s.pet)}</svg>` : ''}</div>
       <div class="meters"><div><b>${mood()}</b><div class="mood"><i style="width:${s.mood}%" class="${s.mood < C.STRESS.below ? 'low' : ''}"></i></div></div><div><b>Stress ${Math.round(s.stress)}%</b><div class="mood strain"><i style="width:${s.stress}%"></i></div></div></div>
-      ${p || s.kid ? `<button class="kin" data-act="go" data-v="family">${p ? `<span class="face-sm">${portrait(p.look, { mood: 40 + p.bond / 2 })}</span><span><b>${p.name}, ${p.married ? `your ${F.spouse(s)}` : 'seeing you'}</b><span class="mood"><i style="width:${p.bond}%" class="${p.bond < C.FAMILY.warn ? 'low' : ''}"></i></span></span>` : `<span><b>Family</b></span>`}</button>` : ''}
+      <div class="kins">${p || s.kid ? `<button class="kin" data-act="go" data-v="family">${p ? `<span class="face-sm">${portrait(p.look, { mood: 40 + p.bond / 2 })}</span><span><b>${p.name}, ${p.married ? `your ${F.spouse(s)}` : 'seeing you'}</b><span class="mood"><i style="width:${p.bond}%" class="${p.bond < C.FAMILY.warn ? 'low' : ''}"></i></span></span>` : `<span><b>Family</b></span>`}</button>` : ''}<button class="kin" data-act="go" data-v="page"><span class="face-sm">${portrait(s.who, look())}</span><span><b>${G.posted(s) ? 'Your page' : 'Post today'}</b><small>${count(s.page.followers)}</small></span></button></div>
       <p>${why.length ? `<b class="red-t">Wearing you down: ${why.join(', ').toLowerCase()}.</b>` : s.mood < C.STRESS.below ? '<b class="red-t">Mood this low builds stress, and stress kills.</b>' : `<b>${t ? 'Finish work first.' : s.evening ? 'That was your evening.' : 'How do you spend the evening?'}</b>`}</p>
       <div class="acts eve">${Object.entries(C.EVENINGS).filter(show).map(([k, e]) => { const c = L.eveningCost(s, e); return btn('evening', k, `${e.pet ? `Play with the ${s.pet}` : e.name}<br><small>${c ? usd(c) : 'Free'}, ${e.stress ? `-${e.stress} stress` : `+${e.mood} mood`}</small>`, t || s.evening || s.clean < c || (e.weekly && s.called === L.week(s))); }).join('')}${btn('seen', '', `Be seen<br><small>${usd(E.seenCost(s))}, +Motion</small>`, t || s.evening || s.clean < E.seenCost(s))}</div>`, `${btn('go', 'move', 'Move house', false, 'main')}${btn('restyle', '', 'New look', false, 'pale')}${btn('asknew', '', 'New life', false, 'pale')}`];
   },
@@ -187,12 +189,21 @@ const P = {
       <p>${p.married ? `Marriage halves your tax and adds 10% to your weekly income. ${k ? '' : `${next ? `Reach ${next}` : 'Four more weeks'} together and there may be a child.`} If it dies, ${p.name} leaves with half of what you own.` : step ? 'You could ask.' : `${next ? `Reach ${next}` : 'Give it four weeks'} together and you could marry.`}</p>` : ''}
       ${k ? `<p><b>${esc(k.name)}</b>, your child. Another 10% off your tax, and the one who carries on if you die.</p>` : ''}</div>`, p ? `${step === 'marry' ? btn('propose', '', 'Propose', false, 'main') : ''}${btn('leave1', '', p.married ? 'Divorce' : 'Break it off', false, 'pale')}` : ''];
   },
+  page() {
+    const g = s.page, d = G.nextDeal(s), now = G.sponsor(s), ops = G.running(s).map((k) => C.OPS[s.ops[k].tier]), P = C.PAGE, prev = now?.at || 0, off = G.posted(s), fine = Math.max(0, ...ops.map((o) => o.fine));
+    return ['Your page', `<div class="prof"><div class="face-lg">${portrait(s.who, look())}</div><div><h3>@${esc(handle())}</h3><p><b>${count(g.followers)}</b></p><div class="mood"><i style="width:${d ? Math.min(100, (g.followers - prev) / (d.at - prev) * 100) : 100}%"></i></div>
+      <p>${d ? `At ${d.at.toLocaleString('en-US')}: ${usd(d.bonus)}, then ${usd(d.weekly)} a week, from ${d.brand}.` : 'Every sponsor there is has signed you.'}</p>${now ? `<p class="good-t"><b>${now.brand} pays you ${usd(now.weekly)} a week.</b></p>` : ''}</div></div>
+      <div class="posts">${off ? '<p><b>Posted today. Come back tomorrow.</b></p>' : ''}<button data-act="post" data-v="safe" ${off ? 'disabled' : ''}><b>Safe post</b><span>${P.safe[0]} to ${P.safe[1]} new followers. No risk.</span></button>
+      <button class="red" data-act="post" data-v="risky" ${off || !ops.length ? 'disabled' : ''}><b>Risky post</b><span>${ops.length ? `Show off the ${ops.map((o) => o.name.toLowerCase()).join(' and ')} money. ${P.risky[0]} to ${P.risky[1]} followers, and a 10% chance to go viral.` : 'Needs a crime running.'}</span></button>
+      ${ops.length ? `<p>If it goes viral, it is a coin flip: 500 to 1,000 followers, or a bust. A bust shuts ${ops.length > 1 ? 'one operation' : 'the operation'} down until you pay to set it up again, takes its cash, and adds a fine of up to ${usd(fine)} to your bills two weeks running.</p>` : ''}</div>
+      <div class="wall">${g.posts.length ? g.posts.map((x) => `<article><span class="face-sm">${portrait(s.who, look())}</span><div><p>${esc(x.text)}</p><small>${s.day - x.day ? `${s.day - x.day}d ago` : 'Today'}, ${x.likes.toLocaleString('en-US')} likes${x.busted ? ', <b class="red-t">busted</b>' : `, +${x.gain}${x.viral ? ', <b class="good-t">viral</b>' : ''}`}</small></div></article>`).join('') : '<p class="soft">Nothing posted yet.</p>'}</div>`];
+  },
   bills() {
     const due = L.billsTotal(s), night = L.billsNight(s), list = L.bills(s);
     const k = s.shark, owe = k ? `<div class="own"><p><b class="red-t">You owe a loan shark ${usd(k.owe)}, due in ${k.due - s.day} days.</b> If it is not there that Monday, he comes for you.</p></div>` : '', payK = k ? btn('shark', '', s.clean < k.owe ? `Pay him ${usd(Math.floor(s.clean))}` : `Pay him off, ${usd(k.owe)}`, s.clean < 1, 'red') : '';
     if (!due) return ['Bills', `<div class="detail"><h3>All paid this week</h3><p>The next lot is due on Sunday.</p></div>${owe}`, payK];
     return ['Bills', `<div class="list">${list.map((b) => `<div><span>${b.name}</span><b>${usd(b.amount)}</b></div>`).join('')}<div class="sum"><span>Due Sunday night</span><b>${usd(due)}</b></div></div>
-      <p class="after">${s.clean >= due ? `You would keep ${usd(r2(s.clean - due))}.` : `You are ${usd(r2(due - s.clean))} short${s.earned ? `, with ${usd(s.earned)} before tax coming on Friday` : ''}.`} Costs creep up every week. ${s.strikes ? `<b class="red-t">You have ${s.strikes} notice${s.strikes > 1 ? 's' : ''}. Three in a row and everything you own is sold.</b>` : ''}</p>${owe}`,
+      <p class="after">${s.clean >= due ? `You would keep ${usd(r2(s.clean - due))}.` : `You are ${usd(r2(due - s.clean))} short${s.earned ? `, with ${usd(s.earned)} before tax coming on Friday` : ''}.`} ${s.strikes ? `<b class="red-t">You have ${s.strikes} notice${s.strikes > 1 ? 's' : ''}. Three in a row and everything you own is sold.</b>` : ''}</p>${owe}`,
       `${payK}${btn('pay', '', `Pay ${usd(due)}`, s.clean < due, 'main')}${night && s.clean < due ? btn('part', '', s.strikes >= 2 ? 'Let them sell it all' : `Pay ${usd(s.clean)} and take a notice`, false, 'red') : ''}`];
   },
 };
@@ -254,8 +265,10 @@ async function shark() {
 }
 async function alertBox() {
   const a = s.alert; s.alert = null;
-  const X = { stress: [a.at > 60 ? 'Chest pains' : 'Something is wrong', a.at > 60 ? 'You woke up on the bathroom floor. If your stress reaches 100% it kills you.' : 'You cannot sleep and your hands shake. Low mood is turning into stress.', 'Get your mood up: go out, see people, pay down debt. A doctor helps too.'], cold: [`${a.name} is pulling away`, 'You are hardly ever there, and it shows.', 'Spend evenings together, or this ends.'], breakup: [`${a.name} is gone`, 'A short message, and the spare key on the table.', ''], divorce: [`${a.name} divorced you`, `Half your clean money went: ${usd(a.cash || 0)}.`, a.lost?.length ? `Also gone: ${a.lost.slice(0, 6).join(', ').toLowerCase()}${a.lost.length > 6 ? ` and ${a.lost.length - 6} more` : ''}. They never found the dirty money.` : 'They never found the dirty money.'] }[a.kind];
-  await ask(`<div class="stand">${bust(s.who, look({ mood: 10 }))}</div><h2>${X[0]}</h2><p>${X[1]}</p>${X[2] ? `<p>${X[2]}</p>` : ''}`, [['ok', 'Alright']], 'start');
+  const X = { stress: [a.at > 60 ? 'Chest pains' : 'Something is wrong', a.at > 60 ? 'You woke up on the bathroom floor. If your stress reaches 100% it kills you.' : 'You cannot sleep and your hands shake. Low mood is turning into stress.', 'Get your mood up: go out, see people, pay down debt. A doctor helps too.'], cold: [`${a.name} is pulling away`, 'You are hardly ever there, and it shows.', 'Spend evenings together, or this ends.'], breakup: [`${a.name} is gone`, 'A short message, and the spare key on the table.', ''], divorce: [`${a.name} divorced you`, `Half your clean money went: ${usd(a.cash || 0)}.`, a.lost?.length ? `Also gone: ${a.lost.slice(0, 6).join(', ').toLowerCase()}${a.lost.length > 6 ? ` and ${a.lost.length - 6} more` : ''}. They never found the dirty money.` : 'They never found the dirty money.'],
+    raid: ['Viral, and raided', `Everyone saw your post, including the police. The ${a.op?.toLowerCase()} operation is shut down${a.lost ? ` and ${usd(a.lost)} of its cash is gone` : ''}.`, `A ${usd(a.fine || 0)} fine joins your bills for the next two Sundays. To run it again you have to set it up from scratch.`],
+    page: [a.gain ? 'You went viral' : `${a.brand} wants you`, a.gain ? `${a.gain.toLocaleString('en-US')} new followers in a night, and nobody came knocking.` : `You passed ${G.sponsor(s)?.at.toLocaleString('en-US')} followers.`, a.brand ? `${a.brand} signed you: ${usd(a.bonus)} now, and ${usd(a.weekly)} a week.` : ''] }[a.kind];
+  await ask(`<div class="stand">${bust(s.who, look({ mood: a.kind === 'page' ? 90 : 10 }))}</div><h2>${X[0]}</h2><p>${X[1]}</p>${X[2] ? `<p>${X[2]}</p>` : ''}`, [['ok', 'Alright']], 'start');
 }
 async function meeting() {
   if (!s.into) F.hopeFor(s, await ask('<h2>Someone catches your eye</h2><p>Who were you hoping it would be?</p>', [['f', 'A woman'], ['m', 'A man'], ['any', 'Either']], 'start'));
@@ -312,8 +325,8 @@ const ACT = {
   shark: () => D.payShark(s, Math.floor(s.clean) >= s.shark.owe ? s.shark.owe : Math.floor(s.clean)), propose: async () => { await familyStep(); }, leave1: async () => { const p = s.partner; if (await sure(p.married ? 'Divorce?' : 'Break it off?', p.married ? `${p.name} takes half your clean money and half of everything you own.` : `You and ${p.name} go your own ways.`, p.married ? 'Divorce' : 'End it')) { const x = F.part(s); if (x) s.alert = { kind: 'divorce', ...x }; panel = null; } },
   thing: (v) => { const a = E.level(s); E.buyThing(s, v); toast(E.level(s) > a ? `Your Motion rose: ${C.MOTION[E.level(s)].name}.` : `+${C.THINGS[v].motion} Motion.`); }, asksellthing: async (v) => { if (await sure(`Sell the ${C.THINGS[v].name.toLowerCase()}?`, `You get ${usd(C.THINGS[v].cost * C.RESALE.thing)}, and your Motion drops by ${C.THINGS[v].motion}.`, 'Sell')) E.sellThing(s, v); }, page: (v) => { sel.page += +v; sel.thing = Object.keys(C.THINGS)[sel.page * 6]; },
   nth: () => { sel.nth = (sel.nth + 1) % s.props.filter((p) => p.type === sel.prop).length; },
-  go: async (v) => { panel = null; if (!$('#world')) draw(); const cur = v === 'crime' ? s.ops.drug?.tier || s.ops.gun?.tier : null; if (cur) sel.op = cur; if (v === 'move') sel.home = Math.min(4, s.home + 1); if (v === 'motion') { const ids = Object.keys(C.THINGS), k = Math.max(0, ids.findIndex((x) => !s.things.includes(x))); sel.page = Math.floor(k / 6); sel.thing = ids[k]; } await walk(PLACE[{ stocks: 'bank', bills: 'home', move: 'home', family: 'home', motion: 'home', firms: 'work' }[v] || v]); if (v === 'casino') K.enter(s); else panel = v; },
-  start: shift, sleep: night,
+  go: async (v) => { panel = null; if (!$('#world')) draw(); const cur = v === 'crime' ? s.ops.drug?.tier || s.ops.gun?.tier : null; if (cur) sel.op = cur; if (v === 'move') sel.home = Math.min(4, s.home + 1); if (v === 'motion') { const ids = Object.keys(C.THINGS), k = Math.max(0, ids.findIndex((x) => !s.things.includes(x))); sel.page = Math.floor(k / 6); sel.thing = ids[k]; } await walk(PLACE[{ stocks: 'bank', bills: 'home', move: 'home', family: 'home', page: 'home', motion: 'home', firms: 'work' }[v] || v]); if (v === 'casino') K.enter(s); else panel = v; },
+  start: shift, sleep: night, post: (v) => { const x = G.post(s, v === 'risky'); if (!s.alert) toast(`${x.gain} new followers.`); },
   op: async (v) => { const c = s.ops[C.OPS[v].slot]; if (c && !await sure(`Switch to ${C.OPS[v].name}?`, `You walk away from ${C.OPS[c.tier].name} with nothing back and pay ${usd(C.OPS[v].cost)}.`, 'Switch')) return; L.startOp(s, v); },
   abandon: async (v) => { if (await sure('Walk away?', 'No refund. Its cash stays with you, and a bust can no longer reach it.', 'Walk away')) L.abandonOp(s, v); },
   buy: (v) => { L.buyProp(s, v); toast('It’s yours. Go and look at it.'); }, repair: (v) => L.repair(s, +v), borrow: (v) => { const p = s.props.find((q) => q.id === +v); L.borrow(s, +v, L.maxLoan(p) - p.loan); }, repay: (v) => L.repay(s, +v, Math.floor(s.clean)),
@@ -341,7 +354,7 @@ addEventListener('keydown', (e) => { const dir = { ArrowLeft: -1, ArrowRight: 1 
 addEventListener('keyup', (e) => { if (/^Arrow(Left|Right)$/.test(e.key)) letGo(); });
 app.addEventListener('click', (e) => { if (swallow) { swallow = false; if (e.target.closest('.scene')) return; }  const el = e.target.closest('[data-act]'); if (el) press(el); });
 app.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('a[data-act]')) { e.preventDefault(); press(e.target); } });
-app.addEventListener('input', (e) => { if (e.target.id === 'bet') T.onInput(e.target); });
+
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (s) paint(); }, 120); });
 
 async function start(data) {

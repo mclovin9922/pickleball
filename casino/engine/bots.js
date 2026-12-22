@@ -1,6 +1,7 @@
 // Scripted players for economy testing. They finish every shift at a fixed skill, then act by strategy.
 import * as C from './config.js';
 import * as L from './life.js';
+import * as P from './page.js';
 import * as F from './family.js';
 import * as D from './fate.js';
 import * as E from './empire.js';
@@ -48,6 +49,7 @@ export function botDay(s, bot, skill) {
   if (s.event) L.answer(s, s.clean > 400 - C.EVENTS[s.event].a[1] || C.EVENTS[s.event].a[1] >= 0 ? /* can afford it */ 'a' : 'b');
   const task = () => { for (const t of L.tasks(s)) t === 'job' ? L.work(s, skill) : L.runOp(s, t, skill); };
   task(); BOTS[bot].day(s); task();
+  P.post(s, false);
   const p = s.partner, idle = s.day - s.social;
   if (!s.evening) L.evening(s, s.stress > 45 && s.clean > 300 ? 'doctor' : p && p.bond < 85 && L.eveningCost(s, C.EVENINGS.date) < spare(s) ? 'date' : p ? 'stay' : s.called !== L.week(s) ? 'call' : (s.mood < 55 || idle > 4) && spare(s) > 100 ? (E.level(s) ? 'out' : 'gym') : s.pet ? 'pet' : 'rest');
   if (s.meet) F.answerMeet(s, true);

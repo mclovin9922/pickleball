@@ -1,6 +1,7 @@
 // The life sim: a plain JSON state plus functions that change it. No DOM, no Math.random.
 import * as C from './config.js';
 import { taxShare, incomeBoost, familyNight, mingle, dateCost } from './family.js';
+import { pageMonday, fineWeek } from './page.js';
 import { stressNight, sharkMonday, liquidate, ruin } from './fate.js';
 import { firmValue, dealValue, empireMonday, upkeep, level, perks } from './empire.js';
 
@@ -25,7 +26,7 @@ export function newLife(seed, who = {}) {
     mood: C.MOOD.start, pet: null, evening: false, called: 0, event: null, seen: [],
     done: {}, dirty: { drug: 0, gun: 0, loose: 0 }, ops: { drug: null, gun: null }, heat: { drug: 0, gun: 0 }, court: 0,
     home: 0, paidWeek: 0, owed: 0, strikes: 0, over: false,
-    things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, props: [], nextId: 1, market: null, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: 1, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], casino: { inside: false, chips: 0, bj: null, war: null },
+    things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, props: [], nextId: 1, market: null, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: 1, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), fines: null, casino: { inside: false, chips: 0, bj: null, war: null },
     stats: { shifts: 0, perfect: 0, best: 0 }, log: [], quiet: false,
   };
   s.roll = Math.floor(rand(s) * 37);
@@ -38,6 +39,8 @@ export function note(s, text, amount = 0, kind = '') {
   s.log.push({ day: s.day, text: typeof text === 'function' ? text() : text, amount: r2(amount), kind });
   if (s.log.length > 400) s.log.splice(0, s.log.length - 400);
 }
+
+const newPage = () => ({ followers: 0, last: 0, deal: 0, posts: [] });
 
 // ---- reading the state
 export const weekday = (s) => (s.day - 1) % 7; // day 1 is a Monday
@@ -67,16 +70,17 @@ export function tasks(s) {
 export const gameFor = (s, task) => { const list = task === 'job' ? job(s).play : C.OPS[s.ops[task].tier].play; return list[(s.day - 1) % list.length]; };
 
 /** This week's bills, itemised. Tax is taken from wages on payday, not here. */
-export function bills(s, w = week(s)) {
+export function bills(s) {
   const roll = s.quit || !s.roll ? 1 : s.roll, gross = C.JOBS[roll - 1].gross; // out of work, you live as cheaply as the lowest job
-  const base = gross * (1 - taxRate(gross)) - C.BILLS.left(roll), up = 1 + Math.min(C.BILLS.creepCap, C.BILLS.creep * (w - 1));
+  const base = gross * (1 - taxRate(gross)) - C.BILLS.left(roll);
   const home = C.HOMES[s.home], degree = roll === 23 || (roll >= 26 && roll !== 29);
   const parts = [[s.home ? 'Mortgage and upkeep' : roll < 10 ? 'Rent, shared flat' : 'Rent', .46], ['Groceries', .16], [roll < 10 ? 'Bus pass' : 'Car and fuel', .14], ['Power and water', .08], ['Phone and internet', .05], [degree ? 'Student loan' : 'Health insurance', .11]];
-  const out = parts.map(([name, share]) => ({ name, amount: Math.round(base * share * up) }));
-  out[0].amount += Math.round(home.extra * up);
+  const out = parts.map(([name, share]) => ({ name, amount: Math.round(base * share) }));
+  out[0].amount += home.extra;
   if (s.things.length) out.push({ name: 'Garage, insurance, staff', amount: upkeep(s) });
   if (s.pet) out.push({ name: s.pet === 'cat' ? 'Cat food' : 'Dog food', amount: C.PET_COST });
   if (s.court) out.push({ name: 'Court fine', amount: s.court });
+  if (s.fines) out.push({ name: `Viral post fine, ${s.fines.weeks} ${s.fines.weeks > 1 ? 'weeks' : 'week'} left`, amount: s.fines.amount });
   if (s.owed) out.push({ name: 'Past due, with late fee', amount: s.owed });
   return out;
 }
@@ -182,7 +186,7 @@ export function answer(s, side) {
 export function payBills(s) {
   away(s);
   const due = billsTotal(s) || fail('Nothing is due.'); need(s, due);
-  s.clean = r2(s.clean - due); s.paidWeek = week(s); s.owed = 0; s.court = 0; s.strikes = 0;
+  s.clean = r2(s.clean - due); s.paidWeek = week(s); s.owed = 0; s.court = 0; s.strikes = 0; fineWeek(s);
   note(s, `Bills paid for week ${week(s)}.`, -due, 'bill');
 }
 export function payPart(s) {
@@ -190,7 +194,7 @@ export function payPart(s) {
   const due = billsTotal(s) || fail('Nothing is due.');
   if (s.clean >= due) return payBills(s);
   const paid = s.clean, rest = r2((due - paid) * (1 + C.BILLS.lateFee));
-  s.clean = 0; s.paidWeek = week(s); s.owed = rest; s.court = 0; s.strikes++; feel(s, -15);
+  s.clean = 0; s.paidWeek = week(s); s.owed = rest; s.court = 0; s.strikes++; fineWeek(s); feel(s, -15);
   if (s.strikes >= C.BILLS.strikes) { // third week: everything goes, then the shark
     note(s, 'Third week behind on the bills. Whatever you own is being sold.', -paid, 'bad'); liquidate(s, s.owed);
     const pay = Math.min(s.clean, s.owed), left = r2(s.owed - pay); s.clean = r2(s.clean - pay); s.owed = 0; s.strikes = 0; if (left) ruin(s, left);
@@ -270,9 +274,9 @@ export function sleep(s) {
 /** The next net worth milestone reached, if any, as its name. Call after money moves; each is reported once. */
 export function milestone(s) { let hit = null; const n = netWorth(s); while (C.MARKS[s.mark] && n >= C.MARKS[s.mark][0]) hit = C.MARKS[s.mark++]; if (hit) note(s, `Worth ${usd(hit[0])}. ${hit[1]}.`, 0, 'good'); return hit; }
 /** Brings a saved life from an older version up to date. */
-export function upgrade(s) { for (const [k, v] of Object.entries({ home: 0, things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [] })) s[k] ??= v; return s; }
+export function upgrade(s) { for (const [k, v] of Object.entries({ home: 0, things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), fines: null })) s[k] ??= v; return s; }
 function monday(s) {
-  empireMonday(s); sharkMonday(s); if (s.over) return;
+  pageMonday(s); empireMonday(s); sharkMonday(s); if (s.over) return;
   for (const slot of ['drug', 'gun']) {
     const op = s.ops[slot]; if (!op) continue;
     const o = C.OPS[op.tier], chance = bustChance(s, slot);

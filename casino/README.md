@@ -11,6 +11,7 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 | `engine/config.js`, `jobs.js` | Every number: jobs, pay, tax, bills, crimes, property, stocks, evenings, life events |
 | `engine/life.js`, `casino.js`, `puzzles.js` | The rules, casino games and puzzle makers. No DOM, seeded randomness |
 | `engine/family.js`, `fate.js` | Partners, marriage, a child; stress, forced sales, the loan shark, heirs |
+| `engine/page.js` | Posts, followers, sponsors |
 | `engine/empire.js` | Motion, status buys, companies, credit, deals |
 | `ui/main.js`, `street.js`, `avatar.js`, `art.js` | Screens, the five districts, the character, casino art |
 | `ui/games.js` | Eleven shift games, themed per job. `peek.step()` lets a test play them |
@@ -18,7 +19,7 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 ## Working for it
 
 - Monday to Friday is a shift a day, and every running crime needs its run every day. Pay is 60% of the rate for turning up, the rest for how well it went, and 10% on top for a perfect shift.
-- Wages arrive Friday, after tax. Bills are due Sunday night. Solid work leaves $150 to $400 a week, and bills creep up 1.5% a week.
+- Wages arrive Friday, after tax. Bills are due Sunday night. Solid work leaves $150 to $400 a week. Bills stay level; only your home, things, pets and fines change them.
 - Short on Sunday: gamble, sell or borrow that night, or take a notice. On the third in a row, whatever you own is sold, cheapest first, until the bills are covered.
 - Monday rolls busts, loan interest, rent, breakages, companies, deals and the market.
 
@@ -38,6 +39,18 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 - Credit runs up to 40% of what your companies cost. Miss the interest and it grows; past 70% the bank seizes the smallest.
 - Milestones from $100,000 to $1T.
 
+## At the tables
+
+- Tap a chip, tap the felt, press the big button. The button then repeats the same bet. The gold chip reads DIRTY while you hold less dirty cash than the limit, and bets all of it; otherwise it reads MAX and bets as much as the limit or your money allows.
+- Roulette spins full screen; the ball lands in the number the engine drew.
+- Blackjack side bets have their own limit, half the table limit each, outside the round's limit, and need a main bet. Pairs, on your first two cards: 25 to 1 for the same rank and suit, 12 for the same colour, 6 for the rest (6.1% edge). A flat 25 on any pair would pay the player 92% a hand. Straight, on your two and the dealer's first: 25 to 1 (14% edge).
+
+## Your page
+
+- One post a day, from home. Safe: 3 to 8 followers. Risky needs a crime running: 15 to 25, with a 10% chance of going viral. Viral is even odds of 500 to 1,000 followers or a bust, which closes one operation, takes its cash, and puts its fine on the next two Sundays' bills.
+- Sponsors sign at 100, 1,000, 2,500, 5,000 and 10,000 followers: a bonus of $1,000, $5,000, then $10,000 each, and $100 to $500 a week. The weekly fee replaces the last one.
+- A post a day reaches 1,000 followers in about 26 weeks playing safe, or under 3 taking risks; 10,000 in about 26 weeks of risky posts and nine busts.
+
 ## People
 
 - Hold either side of the character (or an arrow key) to walk; a tap on a building goes straight there.
@@ -54,6 +67,6 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 
 Company profits are taxed at 20%, so marriage still matters after quitting.
 
-A scripted player in `engine/bots.js` (`mogul`) is free around week 35 and a trillionaire about 200 weeks after that. It takes every deal, and never uses credit or gambles beyond washing cash.
+A scripted player in `engine/bots.js` (`mogul`) is free around week 31 and a trillionaire about 200 weeks after that. It takes every deal, and never uses credit or gambles beyond washing cash.
 
 This replaces the V1 spec's economy.

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as C from '../engine/config.js';
 import * as L from '../engine/life.js';
 import * as E from '../engine/empire.js';
+import * as Pg from '../engine/page.js';
 import * as F from '../engine/family.js';
 import * as D from '../engine/fate.js';
 import * as K from '../engine/casino.js';
@@ -39,12 +40,12 @@ test('setup delay, sloppy heat, and a bust that hits one operation and the bills
   s.paidWeek = 1; s.dirty.loose = 9; for (let i = 0; ; i++) if (L.rand({ rng: i }) < .06) { s.rng = i; break; }
   L.sleep(s); assert.equal(s.dirty.drug, 0); assert.equal(s.dirty.loose, 9); assert.ok(s.ops.drug); assert.ok(L.bills(s).some((b) => b.name === 'Court fine' && b.amount === 250));
 });
-test('bills: Sunday gate, late fee, eviction on the third notice, creep', () => {
+test('bills: Sunday gate, late fee, forced sale on the third notice, and no creep', () => {
   const s = life({ day: 7, clean: 100 }), due = L.billsTotal(s); assert.throws(() => L.sleep(s)); assert.throws(() => L.payBills(s));
   L.payPart(s); assert.equal(s.clean, 0); near(s.owed, (due - 100) * 1.1, .02, 'owed'); L.sleep(s);
   s.day = 14; s.clean = 9999; L.payBills(s); assert.equal(s.strikes, 0); assert.equal(s.owed, 0);
   const t = life(); for (const d of [7, 14, 21]) { t.day = d; assert.ok(!t.over); L.payPart(t); } assert.ok(t.sharkOffer > 0 && !t.over);
-  const w = life(); assert.ok(L.bills(w, 20)[0].amount > L.bills(w, 1)[0].amount);
+  const w = life(), first = L.bills(w); w.day = 7 * 60; assert.deepEqual(L.bills(w), first);
 });
 test('property: rent, breakage until repaired, loan interest and seizure', () => {
   const s = life({ clean: 15000 }); L.buyProp(s, 'studio'); assert.throws(() => L.borrow(s, 1, 9001)); L.borrow(s, 1, 9000);
@@ -161,4 +162,36 @@ test('a child inherits the estate, less 40% of the cash, and starts clean', () =
   const s = life({ clean: 1000, home: 2, quit: true, things: known, firms: { truck: 2 }, dirty: { drug: 9, gun: 0, loose: 0 }, kid: { name: 'Iris', born: 1, look: someone().look }, over: 'stress', shark: { owe: 5, due: 9 }, mark: 1 }); const n = D.inherit(s, 5);
   assert.equal(n.who.name, 'Iris'); assert.equal(n.gen, 2); assert.equal(n.home, 2); assert.ok(n.quit && !n.over && !n.shark && !n.kid); assert.equal(L.dirtyTotal(n), 0); assert.equal(n.clean, 600 + (n.roll ? C.START.employed : C.START.unemployed)); assert.equal(n.line[0].cause, 'stress'); L.sleep(n);
   assert.throws(() => D.inherit(life({ over: 'stress' }), 1));
+});
+
+const at = (rank, suit) => suit * 13 + rank;
+test('blackjack side bets: what pays, their own limit, and the house edge', () => {
+  assert.equal(K.pairPays([at(4, 0), at(4, 0)])[0], 25); assert.equal(K.pairPays([at(4, 0), at(4, 2)])[0], 12); assert.equal(K.pairPays([at(4, 0), at(4, 1)])[0], 6); assert.equal(K.pairPays([at(10, 0), at(11, 0)])[0], 0);
+  for (const [r, w] of [[[0, 1, 2], 25], [[12, 0, 11], 25], [[12, 0, 1], 0], [[5, 3, 4], 25], [[3, 3, 4], 0]]) assert.equal(K.straightPays(r.map((x, i) => at(x, i)))[0], w, String(r));
+  const s = life({ clean: 1e6 }), max = K.maxBet(s), side = K.sideMax(s); K.enter(s); assert.equal(side, max / 2);
+  assert.throws(() => K.bjDeal(s, max, { pair: side + 1 }), /limit/); assert.throws(() => K.bjDeal(s, 0, { pair: 5 }), /main bet/); assert.equal(K.bankroll(s), 1e6);
+  const g = K.bjDeal(s, max, { pair: side, straight: side }); assert.equal(g.staked, max); assert.equal(K.bankroll(s), L.r2(1e6 - 2 * max + g.side.pair.back + g.side.straight.back + g.back));
+  const N = 400000, sum = { pair: 0, straight: 0 }, q = life({ clean: 1e12, quiet: true }); K.enter(q);
+  for (let i = 0; i < N; i++) { q.casino.bj = null; const h = K.bjDeal(q, 1, { pair: 100, straight: 100 }); sum.pair += h.side.pair.back; sum.straight += h.side.straight.back; }
+  near(1 - sum.pair / N / 100, .061, .03, 'pairs'); near(1 - sum.straight / N / 100, .140, .03, 'straight');
+});
+test('posting: once a day, the right gains, viral odds, a bust, and a fine that lasts two Sundays', () => {
+  const s = life({ clean: 0 }); const r = Pg.post(s, false); assert.ok(r.gain >= 3 && r.gain <= 8); assert.throws(() => Pg.post(s, false), /One post/); assert.throws(() => Pg.post(life(), true), /nothing risky/);
+  let viral = 0, bust = 0; const N = 20000;
+  for (let i = 0; i < N; i++) {
+    const q = life({ rng: i * 977, quiet: true, clean: 0, ops: { drug: { tier: 'weed', start: 1 }, gun: null }, dirty: { drug: 40, gun: 0, loose: 9 } }), x = Pg.post(q, true);
+    if (x.busted) { bust++; assert.equal(q.ops.drug, null); assert.equal(L.dirtyTotal(q), 9); assert.equal(q.page.followers, 0); assert.equal(q.alert.kind, 'raid'); }
+    else { assert.ok(q.ops.drug); assert.ok(x.viral ? x.gain >= 500 && x.gain <= 1000 : x.gain >= 15 && x.gain <= 25); } if (x.viral) viral++;
+  }
+  near(viral / N, .1, .01, 'viral'); near(bust / viral, .5, .04, 'caught');
+  const f = life({ clean: 1e5, day: 7, fines: { amount: 150, weeks: 2 } }), base = L.billsTotal({ ...f, fines: null }); assert.equal(L.billsTotal(f), base + 150);
+  L.payBills(f); assert.equal(f.fines.weeks, 1); f.day = 14; L.payBills(f); assert.equal(f.fines, null);
+});
+test('sponsors sign at each milestone, pay a bonus once, and the weekly fee steps up', () => {
+  for (const [from, bonus, weekly] of [[99, 1000, 100], [999, 5000, 200], [2499, 10000, 300], [4999, 10000, 400], [9999, 10000, 500]]) {
+    const deal = C.PAGE.deals.findIndex((d) => d.at === from + 1), s = life({ clean: 0, page: { followers: from, last: 0, deal, posts: [] } }); Pg.post(s, false);
+    assert.equal(s.clean, bonus); assert.equal(s.alert.weekly, weekly); Pg.pageMonday(s); assert.equal(s.clean, bonus + weekly); s.day++; Pg.post(s, false); assert.equal(s.clean, bonus + weekly);
+  }
+  const s = life({ clean: 0, page: { followers: 2499, last: 0, deal: 0, posts: [] } }); Pg.post(s, false); assert.equal(s.clean, 16000); assert.equal(s.page.deal, 3);
+  const old = life(); delete old.page; delete old.fines; L.upgrade(old); Pg.post(old, false);
 });
