@@ -59,20 +59,19 @@ function ray(g, cx, cz, ang, len, w = 0.12) {
 
 const hammerField = new THREE.Group(), javField = new THREE.Group();
 scene.add(hammerField, javField);
+const strip = (g, x0, x1, z, w = 0.15) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, w), white); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.02, z); g.add(m); };
 {
-  const pad = new THREE.Mesh(new THREE.CircleGeometry(HAMMER.CIRCLE_R, 40), new THREE.MeshStandardMaterial({ color: 0xb8b8b8, roughness: 0.9 }));
+  // hammer: one circle, then only distance markers across the field
+  const pad = new THREE.Mesh(new THREE.CircleGeometry(HAMMER.CIRCLE_R, 48), new THREE.MeshStandardMaterial({ color: 0xb8b8b8, roughness: 0.9 }));
   pad.rotation.x = -Math.PI / 2; pad.position.y = 0.015; pad.receiveShadow = true; hammerField.add(pad);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(HAMMER.CIRCLE_R, HAMMER.CIRCLE_R + 0.06, 48), white);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(HAMMER.CIRCLE_R, HAMMER.CIRCLE_R + 0.08, 64), white);
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; hammerField.add(ring);
-  for (const s of [-1, 1]) ray(hammerField, 0, 0, s * HAMMER.SECTOR, 100);
-  for (let d = 20; d <= 90; d += 10) arc(hammerField, 0, 0, d + HAMMER.CIRCLE_R, HAMMER.SECTOR, d % 20 ? 0.08 : 0.16);
-  // the runway and foul line
-  const track = new THREE.Mesh(new THREE.PlaneGeometry(JAV.LANE * 2, JAV.RUN + 12), new THREE.MeshStandardMaterial({ color: 0xc4573a, roughness: 1 }));
-  track.rotation.x = -Math.PI / 2; track.position.set(0, 0.012, (JAV.RUN + 12) / 2 - 8); track.receiveShadow = true; javField.add(track);
-  for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.08, JAV.RUN + 12), white); l.rotation.x = -Math.PI / 2; l.position.set(s * JAV.LANE, 0.02, (JAV.RUN + 12) / 2 - 8); javField.add(l); }
-  arc(javField, 0, JAV.ARC_R, JAV.ARC_R, JAV.SECTOR, 0.2);
-  for (const s of [-1, 1]) ray(javField, 0, JAV.ARC_R, s * JAV.SECTOR, 110);
-  for (let d = 20; d <= 100; d += 10) arc(javField, 0, JAV.ARC_R, JAV.ARC_R + d, JAV.SECTOR, d % 20 ? 0.08 : 0.16);
+  for (let d = 10; d <= 90; d += 10) strip(hammerField, -30, 30, -(d + HAMMER.CIRCLE_R), d % 50 ? 0.1 : 0.2);
+  // javelin: a run-up, the foul line, distance markers
+  const track = new THREE.Mesh(new THREE.PlaneGeometry(14, JAV.RUN + 14), new THREE.MeshStandardMaterial({ color: 0xc4573a, roughness: 1 }));
+  track.rotation.x = -Math.PI / 2; track.position.set(0, 0.012, (JAV.RUN + 14) / 2 - 8); track.receiveShadow = true; javField.add(track);
+  strip(javField, -JAV.HALF_W, JAV.HALF_W, 0, 0.3);
+  for (let d = 10; d <= 100; d += 10) strip(javField, -30, 30, -d, d % 50 ? 0.1 : 0.2);
 }
 
 // the stadium: stands down both sides and behind the thrower
@@ -121,51 +120,94 @@ const flag = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.4, 10), new THREE.Mes
 flag.position.y = 0.7; flag.visible = false; scene.add(flag);
 
 // ---------- game state ----------
-const S = { mode: 'menu', event: 'hammer', level: 0.3, turn: 0, ev: null, bot: null, who: 'you', timer: 0, scores: { you: [], cpu: [] }, held: false };
-const input = { spin: false, run: false, lean: 0, loft: 0.5 };
+const S = { mode: 'menu', event: 'hammer', level: 0.3, turn: 0, ev: null, bot: null, who: 'you', timer: 0, scores: { you: [], cpu: [] } };
+const hIn = { spin: false, release: false, aim: 0, loft: 0.5 };       // hammer: hold, swipe/let go, steer, lift
+const jIn = { mx: 0, my: 0, ax: 0, ay: 0 };                         // javelin: run stick, arm stick
 const keys = { go: false, l: false, r: false, u: false, d: false };
-const ui = { l: false, r: false, u: false, d: false, go: false };
+const ui = { go: false };
 const look = new THREE.Vector3(0, 1.5, -2);
 const camGoal = new THREE.Vector3(0, 3, 8), lookGoal = new THREE.Vector3(0, 1.5, -2);
 let excite = 0, last = null, tNow = 0;
 
 const NAMES = { hammer: 'Hammer throw', javelin: 'Javelin' };
-const HOW = {
-  hammer: 'Hold the button, circle the stick to spin up, release the button to throw.',
-  javelin: 'Run with the left stick. Flick the right stick up to throw, about 3 m before the line.',
+const HINT = {
+  hammer: 'Hold to spin. Watch the power bar and the hammer: swipe the stick (or let go) when the bar is high and the hammer is out in front.',
+  javelin: 'Left stick runs. Right stick is your throwing arm: pull it down to draw back, flick it up to throw. Stay behind the line.',
 };
 const fmt = (r) => (r.foul ? 'FOUL' : r.distance.toFixed(2) + ' m');
 
+class Stick {
+  constructor(el) {
+    this.el = el; this.knob = el.querySelector('i'); this.x = 0; this.y = 0; this.on = false; this.id = null; this.vx = 0; this.vy = 0;
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); this.id = e.pointerId; el.setPointerCapture?.(e.pointerId); this.on = true; this.move(e); });
+    el.addEventListener('pointermove', (e) => { if (e.pointerId === this.id) this.move(e); });
+    const up = (e) => { if (e.pointerId === this.id) this.reset(); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+  }
+  move(e) {
+    const r = this.el.getBoundingClientRect(), R = r.width / 2 - 8;
+    let x = (e.clientX - r.left - r.width / 2) / R, y = -(e.clientY - r.top - r.height / 2) / R;
+    const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+    this.x = x; this.y = y; this.draw();
+  }
+  reset() { this.x = this.y = 0; this.on = false; this.id = null; this.draw(); }
+  draw() { this.knob.style.transform = `translate(${(this.x * (this.el.clientWidth / 2 - 8)).toFixed(0)}px, ${(-this.y * (this.el.clientHeight / 2 - 8)).toFixed(0)}px)`; }
+}
+const stL = new Stick($('stL')), stR = new Stick($('stR'));
+const G = { px: 0, py: 0, kf: 0, loft: 0.5 };
+function resetGesture() { Object.assign(G, { px: 0, py: 0, kf: 0, loft: 0.5 }); }
+
+function readInput(dt) {
+  const kx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), ky = (keys.u ? 1 : 0) - (keys.d ? 1 : 0);
+  // how fast the right stick moved this frame (units per second)
+  const vx = (stR.x - G.px) / dt, vy = (stR.y - G.py) / dt; G.px = stR.x; G.py = stR.y;
+  const flick = Math.hypot(vx, vy) > 6 && Math.hypot(stR.x, stR.y) > 0.45;
+  if (S.event === 'hammer') {
+    const spin = keys.go || ui.go;
+    hIn.spin = spin;
+    hIn.release = !!(S.ev && S.ev.phase === 'spin' && (flick || (!keys.go && G.kHeld)));
+    G.kHeld = keys.go;
+    hIn.aim = clamp(stR.x + kx, -1, 1);
+    hIn.loft = stR.on ? clamp(0.5 + 0.5 * stR.y, 0, 1) : clamp(0.5 + 0.5 * ky, 0, 1);
+    $('bGo').classList.toggle('on', spin);
+    $('bGo').textContent = spin ? 'RELEASE' : 'HOLD';
+  } else {
+    jIn.mx = clamp(stL.x + kx, -1, 1); jIn.my = clamp(stL.y + ky, -1, 1);
+    // keyboard stand-in for the arm: hold space to draw back, let go to throw
+    if (!stR.on) {
+      if (keys.go) { jIn.ax = 0; jIn.ay = -1; G.kf = 0.35; }
+      else if (G.kf > 0) { G.kf -= dt; jIn.ax = 0; jIn.ay = 0.55; }
+      else { jIn.ax = 0; jIn.ay = 0; }
+    } else { jIn.ax = stR.x; jIn.ay = stR.y; }
+  }
+}
+
 function startTurn() {
-  const sequence = ['you', 'cpu'];
-  S.who = sequence[S.turn % 2];
+  S.who = S.turn % 2 === 0 ? 'you' : 'cpu';
   const n = Math.floor(S.turn / 2) + 1;
   const seed = (Math.random() * 1e6) | 0;
   S.ev = S.event === 'hammer' ? new HammerThrow(seed) : new JavelinThrow(seed);
   S.bot = S.who === 'cpu' ? new Bot(S.ev, S.level, seed) : null;
-  input.spin = input.run = false; input.lean = 0; input.loft = 0.5;
-  S.mode = 'turn'; S.timer = 0; S.held = false;
-  flag.visible = false; javMesh.visible = hammerMesh.visible = true;
+  S.mode = 'turn'; S.timer = 0;
+  flag.visible = false;
   hammerMesh.visible = S.event === 'hammer'; javMesh.visible = S.event === 'javelin';
   hammerField.visible = S.event === 'hammer'; javField.visible = S.event === 'javelin';
   for (const [k, b] of Object.entries(bodies)) b.setVisible(k === S.who);
   $('attempt').textContent = `Throw ${n} of ${ATTEMPTS}`;
   $('who').textContent = S.who === 'you' ? 'You' : 'CPU';
   $('evName').textContent = NAMES[S.event];
-  const you = S.who === 'you';
-  for (const id of ['meter', 'bal', 'hint']) $(id).classList.toggle('hide', !you);
-  const hm = S.event === 'hammer';
-  $('stL').classList.toggle('hide', !you);
-  $('stR').classList.toggle('hide', !you || hm);
+  const you = S.who === 'you', hm = S.event === 'hammer';
+  for (const id of ['meter', 'hint']) $(id).classList.toggle('hide', !you);
+  $('bal').classList.add('hide');
+  $('stL').classList.toggle('hide', !you || hm);
+  $('stR').classList.toggle('hide', !you);
   $('bGo').classList.toggle('hide', !you || !hm);
-  $('lbL').textContent = hm ? 'Circle to spin' : 'Push up to run';
-  $('lbR').textContent = 'Flick up to throw';
-  $('hint').textContent = hm ? 'Hold the button to start, circle the stick to spin, keep the circle centred to stay upright, release the button to throw.' : 'Push the left stick up to run. Flick the right stick up to throw. Sway the left stick to balance.';
+  $('lbL').textContent = 'Run'; $('lbR').textContent = hm ? 'Swipe to throw' : 'Throwing arm';
+  $('hint').textContent = HINT[S.event];
+  $('msg').innerHTML = you ? `<div class="big">Your throw</div><div class="sm">${HINT[S.event]}</div>` : `<div class="big">CPU's throw</div>`;
   stL.reset(); stR.reset(); resetGesture();
-  $('msg').innerHTML = you ? `<div class="big">Your throw</div><div class="sm">${HOW[S.event]}</div>` : `<div class="big">CPU's throw</div>`;
-  scoreboard();
-  bodyPose(0);
-  snapCamera();
+  Object.assign(hIn, { spin: false, release: false, aim: 0, loft: 0.5 }); Object.assign(jIn, { mx: 0, my: 0, ax: 0, ay: 0 });
+  scoreboard(); bodyPose(0); snapCamera();
 }
 
 function scoreboard() {
@@ -187,49 +229,33 @@ function finishTurn() {
   S.mode = 'result'; S.timer = 0;
 }
 
-function nextTurn() {
-  S.turn++;
-  if (S.turn >= ATTEMPTS * 2) return endMatch();
-  startTurn();
-}
-
+function nextTurn() { S.turn++; if (S.turn >= ATTEMPTS * 2) return endMatch(); startTurn(); }
 function best(list) { return Math.max(0, ...list.filter((r) => !r.foul).map((r) => r.distance)); }
 function endMatch() {
   const y = best(S.scores.you), c = best(S.scores.cpu);
   S.mode = 'menu';
   for (const id of ['stL', 'stR', 'bGo', 'meter', 'bal', 'hint']) $(id).classList.add('hide');
   $('menu').classList.remove('hide');
-  const head = y > c ? 'You win!' : y < c ? 'CPU wins' : 'A tie';
-  $('menu').querySelector('h1').textContent = head;
+  $('menu').querySelector('h1').textContent = y > c ? 'You win!' : y < c ? 'CPU wins' : 'A tie';
   $('menu').querySelector('p').textContent = `Your best ${y ? y.toFixed(2) + ' m' : 'no legal throw'}. CPU best ${c ? c.toFixed(2) + ' m' : 'no legal throw'}.`;
 }
-
-function begin(event) {
-  S.event = event; S.turn = 0; S.scores = { you: [], cpu: [] };
-  $('menu').classList.add('hide');
-  startTurn();
-}
+function begin(event) { S.event = event; S.turn = 0; S.scores = { you: [], cpu: [] }; $('menu').classList.add('hide'); startTurn(); }
 
 // ---------- posing ----------
-const A = { side: 1, yaw: 0, pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, acc: { x: 0, y: 0, z: 0 }, paddle: { p: { x: 0, y: 1.2, z: 0 }, n: { x: 0, y: 1, z: 0 } }, speed: () => 0, twoHand: false, leanVec: null };
-A.leanVec = new THREE.Vector3();
+const A = { side: 1, yaw: 0, pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, acc: { x: 0, y: 0, z: 0 }, paddle: { p: { x: 0, y: 1.2, z: 0 }, n: { x: 0, y: 1, z: 0 } }, speed: () => 0, twoHand: false, leanVec: new THREE.Vector3() };
 
 function bodyPose(dt) {
   const ev = S.ev, body = bodies[S.who];
   if (S.event === 'hammer') {
     const h = ev.head();
     const dx = h.x - ev.pos.x, dz = h.z - ev.pos.z, dl = Math.hypot(dx, dz) || 1;
-    const th = ev.theta, phi = ev.phi;
+    const th = ev.theta, phi = ev.phi, st = ev.stress;
     A.yaw = Math.atan2(-Math.sin(th), Math.cos(th) * Math.cos(phi));
-    A.pos.x = ev.pos.x; A.pos.z = ev.pos.z;
-    A.vel.x = A.vel.z = 0;
+    A.pos.x = ev.pos.x; A.pos.z = ev.pos.z; A.vel.x = A.vel.z = 0; A.speed = () => 0;
     A.paddle.p.x = ev.pos.x + (dx / dl) * 0.55; A.paddle.p.z = ev.pos.z + (dz / dl) * 0.55; A.paddle.p.y = HAMMER.HC;
     A.twoHand = true;
-    const lam = ev.bal.lam, st = ev.stress;
-    const rx = Math.cos(A.yaw), rz = Math.sin(A.yaw);
-    A.leanVec.set(rx * lam * 0.6 - (dx / dl) * 0.22 * st, 0, rz * lam * 0.6 - (dz / dl) * 0.22 * st).clampLength(0, 0.45);
+    A.leanVec.set(-(dx / dl) * 0.25 * st, 0, -(dz / dl) * 0.25 * st); // leaning back against the pull
     body.update(dt, A);
-    hammerMesh.position.set(0, 0, 0);
     const hp = ev.phase === 'flight' || ev.phase === 'done' ? ev.hammer.p : h;
     hHead.position.set(hp.x, hp.y, hp.z);
     const g0 = new THREE.Vector3(A.paddle.p.x, A.paddle.p.y, A.paddle.p.z);
@@ -241,31 +267,25 @@ function bodyPose(dt) {
     hGrip.lookAt(hp.x, hp.y, hp.z);
   } else {
     const hd = ev.heading, f = { x: Math.sin(hd), z: -Math.cos(hd) }, r = { x: Math.cos(hd), z: Math.sin(hd) };
-    A.yaw = hd;
-    A.pos.x = ev.pos.x; A.pos.z = ev.pos.z;
-    const sp = ev.phase === 'ready' ? 0 : ev.speed;
-    A.vel.x = f.x * sp; A.vel.z = f.z * sp;
+    A.yaw = hd; A.pos.x = ev.pos.x; A.pos.z = ev.pos.z;
+    const sp = ev.speed;
+    A.vel.x = f.x * sp; A.vel.z = f.z * sp; A.speed = () => sp;
     A.acc.x = -f.x * sp * 0.5; A.acc.z = -f.z * sp * 0.5; // a runner leans into it
-    const w = ev.phase === 'throw' ? clamp(ev.whip / JAV.WHIP_T, 0, 1) : ev.phase === 'flight' || ev.phase === 'done' ? 1 : 0;
-    const back = ev.cock;
-    const fwd = lerp(-0.1 - 0.5 * back, 0.6, w);
-    const up = 1.55 + 0.2 * back + 0.45 * Math.sin(w * Math.PI) * w + 0.1 * w;
-    A.paddle.p.x = ev.pos.x + f.x * fwd + r.x * 0.28; A.paddle.p.z = ev.pos.z + f.z * fwd + r.z * 0.28; A.paddle.p.y = up;
-    A.twoHand = false;
-    A.leanVec.set(r.x * ev.bal.lam * 0.6, 0, r.z * ev.bal.lam * 0.6);
+    // the right arm follows the right stick: down is drawn back, up is thrown forward
+    const ay = ev.arm.y, ax = ev.arm.x;
+    const fwd = lerp(-0.55, 0.65, (ay + 1) / 2);
+    A.paddle.p.x = ev.pos.x + f.x * fwd + r.x * (0.28 + 0.2 * ax); A.paddle.p.z = ev.pos.z + f.z * fwd + r.z * (0.28 + 0.2 * ax);
+    A.paddle.p.y = 1.5 + 0.35 * ay;
+    A.twoHand = false; A.leanVec.set(0, 0, 0);
     body.update(dt, A);
     if (ev.phase === 'flight' || ev.phase === 'done') {
       const j = ev.jav;
       javMesh.position.set(j.p.x, Math.max(0.05, j.p.y), j.p.z);
-      javMesh.rotation.set(0, 0, 0);
-      javMesh.rotateY(-(j.heading ?? 0));
-      javMesh.rotateX(j.pitch ?? 0);
+      javMesh.rotation.set(0, 0, 0); javMesh.rotateY(-(j.heading ?? 0)); javMesh.rotateX(j.pitch ?? 0);
     } else {
-      const pitch = lerp(0.2, 0.55, ev.loft) * (1 - 0.3 * w);
+      const pitch = lerp(0.15, 0.6, (ay + 1) / 2) + 0.2 * ev.cock;
       javMesh.position.set(A.paddle.p.x, A.paddle.p.y, A.paddle.p.z);
-      javMesh.rotation.set(0, 0, 0);
-      javMesh.rotateY(-hd);
-      javMesh.rotateX(pitch);
+      javMesh.rotation.set(0, 0, 0); javMesh.rotateY(-hd); javMesh.rotateX(pitch);
     }
   }
   sun.position.set(ev.pos.x - 8, 14, ev.pos.z + 6);
@@ -281,104 +301,27 @@ function aimCamera() {
       const p = ev.hammer.p;
       camGoal.set(p.x * 0.3, Math.max(4, p.y * 0.5 + 3.5), Math.min(10, p.z + 20));
       lookGoal.set(p.x, Math.max(1, p.y * 0.8), p.z);
-    } else { camGoal.set(0, 2.7, 7.5); lookGoal.set(0, 1.9, -3); }
+    } else { camGoal.set(0, 3.2, 8.5); lookGoal.set(0, 1.9, -3); }
+  } else if (ev.phase === 'flight' || ev.phase === 'done') {
+    const p = ev.jav.p;
+    camGoal.set(p.x + 11, Math.max(3.5, p.y + 1.5), p.z + 9);
+    lookGoal.set(p.x, Math.max(1, p.y), p.z - 4);
   } else {
-    if (ev.phase === 'flight' || ev.phase === 'done') {
-      const p = ev.jav.p;
-      camGoal.set(p.x + 11, Math.max(3.5, p.y + 1.5), p.z + 9);
-      lookGoal.set(p.x, Math.max(1, p.y), p.z - 4);
-    } else if (ev.phase === 'throw') {
-      camGoal.set(ev.pos.x + 7, 2.2, ev.pos.z + 1);
-      lookGoal.set(ev.pos.x - 1, 1.6, ev.pos.z - 4);
-    } else {
-      camGoal.set(ev.pos.x * 0.5 - 1.5, 2.6, ev.pos.z + 7.5);
-      lookGoal.set(ev.pos.x, 1.5, ev.pos.z - 6);
-    }
+    // behind the runner, turning with them
+    const hd = ev.heading;
+    camGoal.set(ev.pos.x - Math.sin(hd) * 7.5, 2.8, ev.pos.z + Math.cos(hd) * 7.5);
+    lookGoal.set(ev.pos.x + Math.sin(hd) * 6, 1.5, ev.pos.z - Math.cos(hd) * 6);
   }
 }
 function snapCamera() { aimCamera(); camera.position.copy(camGoal); look.copy(lookGoal); camera.lookAt(look); }
 function moveCamera(dt) {
   aimCamera();
-  const k = 1 - Math.exp(-dt * 3.5);
-  camera.position.lerp(camGoal, k);
+  camera.position.lerp(camGoal, 1 - Math.exp(-dt * 3.5));
   look.lerp(lookGoal, 1 - Math.exp(-dt * 5));
   camera.lookAt(look);
 }
 
 // ---------- the loop ----------
-// ---------- joysticks ----------
-class Stick {
-  constructor(el) {
-    this.el = el; this.knob = el.querySelector('i'); this.x = 0; this.y = 0; this.on = false; this.id = null;
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); this.id = e.pointerId; el.setPointerCapture?.(e.pointerId); this.on = true; this.move(e); });
-    el.addEventListener('pointermove', (e) => { if (e.pointerId === this.id) this.move(e); });
-    const up = (e) => { if (e.pointerId === this.id) this.reset(); };
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
-  }
-  move(e) {
-    const r = this.el.getBoundingClientRect(), R = r.width / 2 - 8;
-    let x = (e.clientX - r.left - r.width / 2) / R, y = -(e.clientY - r.top - r.height / 2) / R;
-    const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
-    this.x = x; this.y = y; this.draw();
-  }
-  reset() { this.x = this.y = 0; this.on = false; this.id = null; this.draw(); }
-  draw() { this.knob.style.transform = `translate(${(this.x * (this.el.clientWidth / 2 - 8)).toFixed(0)}px, ${(-this.y * (this.el.clientHeight / 2 - 8)).toFixed(0)}px)`; }
-}
-const stL = new Stick($('stL')), stR = new Stick($('stR'));
-
-// reading the sticks
-const G = { pts: [], lastA: null, prevA: null, power: 0, cx: 0, cy: 0, ys: [], latch: false, loft: 0.5 };
-function resetGesture() { Object.assign(G, { pts: [], lastA: null, prevA: null, power: 0, cx: 0, cy: 0, ys: [], latch: false, loft: 0.5 }); }
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-
-function readInput(dt) {
-  const kb = { go: keys.go, lean: (keys.r ? 1 : 0) - (keys.l ? 1 : 0), du: (keys.u ? 1 : 0) - (keys.d ? 1 : 0) };
-  if (S.event === 'hammer') {
-    const btn = kb.go || ui.go;
-    input.spin = btn;
-    // circling speed of the thumb is the spin power; where the circle sits is the lean and the angle
-    const r = Math.hypot(stL.x, stL.y);
-    let target = 0;
-    if (r > 0.35) {
-      const a = Math.atan2(stL.y, stL.x);
-      if (G.prevA !== null) target = clamp(Math.abs(wrap(a - G.prevA)) / dt / 7, 0, 1);
-      G.prevA = a;
-    } else G.prevA = null;
-    if (kb.go && !stL.on) target = 1;
-    G.power += (target - G.power) * Math.min(1, dt * 12);
-    // centre of the circle = average stick position over the last full turn (or just the stick when not circling)
-    if (stL.on && G.prevA !== null) { G.pts.push([stL.x, stL.y, Math.abs(wrap(Math.atan2(stL.y, stL.x) - (G.lastA ?? Math.atan2(stL.y, stL.x))))]); }
-    else G.pts.length = 0;
-    G.lastA = Math.atan2(stL.y, stL.x);
-    let sum = 0, n = 0; for (let i = G.pts.length - 1; i >= 0 && sum < 2 * Math.PI; i--) { sum += G.pts[i][2]; n++; }
-    G.pts.splice(0, G.pts.length - n);
-    let cx = 0, cy = 0;
-    if (stL.on) {
-      if (G.pts.length > 1 && sum > 3) { for (const q of G.pts) { cx += q[0]; cy += q[1]; } cx /= G.pts.length; cy /= G.pts.length; }
-      else { cx = stL.x; cy = stL.y; }
-    }
-    G.cx += (cx - G.cx) * Math.min(1, dt * 20); G.cy += (cy - G.cy) * Math.min(1, dt * 20);
-    input.spinPower = G.power;
-    input.lean = clamp(G.cx * 1.8 + kb.lean, -1, 1);
-    G.loft = clamp(G.loft + kb.du * 0.6 * dt, 0, 1);
-    input.loft = stL.on ? clamp(0.5 + G.cy * 0.9, 0, 1) : G.loft;
-    $('bGo').classList.toggle('on', btn);
-    $('bGo').textContent = btn ? 'RELEASE' : 'HOLD';
-  } else {
-    // left stick runs and balances, a quick flick up on the right stick throws
-    const running = stL.y > 0.3 || keys.go;
-    input.lean = clamp(stL.x * 1.4 + kb.lean, -1, 1);
-    G.ys.push([tNow, stR.y]); while (G.ys.length && G.ys[0][0] < tNow - 0.25) G.ys.shift();
-    const lo = Math.min(...G.ys.map((v) => v[1]));
-    if (!G.latch && stR.on && stR.y > 0.3 && stR.y - lo > 0.9) { G.latch = true; input.loft = clamp(0.5 + stR.x * 0.5, 0, 1); }
-    G.loft = clamp(G.loft + kb.du * 0.6 * dt, 0, 1);
-    if (!G.latch) input.loft = G.loft;
-    if (S.ev && S.ev.phase === 'run' && keys.u) G.latch = true; // keyboard: W throws
-    input.run = running && !G.latch;
-    $('hint').textContent = S.ev && S.ev.phase === 'run' ? 'Now flick the right stick up to throw!' : 'Push the left stick up to run. Flick the right stick up to throw. Sway the left stick to balance.';
-  }
-}
-
 let acc = 0;
 function tick(dt) {
   tNow += dt;
@@ -387,15 +330,12 @@ function tick(dt) {
     acc += dt;
     while (acc >= DT) {
       acc -= DT;
-      if (S.who === 'cpu') {
-        S.timer += DT;
-        if (S.timer > 1.2) S.bot.step(DT);
-      } else { S.ev.step(DT, input); }
+      if (S.who === 'cpu') { S.timer += DT; if (S.timer > 1.2) S.bot.step(DT); }
+      else S.ev.step(DT, S.event === 'hammer' ? hIn : jIn);
+      hIn.release = false; // a swipe counts once
       if (S.ev.phase === 'done') { finishTurn(); break; }
     }
-    if (S.who === 'you' && S.ev.phase === 'ready') {
-      // keep the message up until the athlete starts
-    } else if (S.ev.phase !== 'done' && S.mode === 'turn') $('msg').innerHTML = '';
+    if (S.mode === 'turn' && S.ev.phase !== 'ready' && !(S.who === 'you' && S.ev.phase === 'ready')) $('msg').innerHTML = '';
     hud();
   } else if (S.mode === 'result') {
     S.timer += dt;
@@ -412,32 +352,22 @@ function hud() {
   const ev = S.ev;
   if (S.event === 'hammer') {
     $('speed').textContent = (ev.omega * HAMMER.R).toFixed(1) + ' m/s';
-    $('meter').firstElementChild.style.width = (clamp(ev.omega / HAMMER.OMEGA_MAX, 0, 1) * 100).toFixed(0) + '%';
+    // the fluctuating power bar: time the release for when it is full
+    const v = ev.phase === 'spin' ? ev.bar : 0;
+    const m = $('meter').firstElementChild; m.style.width = (v * 100).toFixed(0) + '%';
   } else {
     $('speed').textContent = ev.speed.toFixed(1) + ' m/s';
     $('meter').firstElementChild.style.width = (clamp(ev.speed / JAV.V_MAX, 0, 1) * 100).toFixed(0) + '%';
   }
-  $('bal').firstElementChild.style.left = (50 + clamp(ev.bal.lam / ev.bal.fall, -1, 1) * 50).toFixed(1) + '%';
 }
 
-function frame(ts) {
-  const t = ts / 1000;
-  const dt = last === null ? 0 : Math.min(0.05, t - last);
-  last = t;
-  tick(dt);
-  requestAnimationFrame(frame);
-}
-
+function frame(ts) { const t = ts / 1000; const dt = last === null ? 0 : Math.min(0.05, t - last); last = t; tick(dt); requestAnimationFrame(frame); }
 function resize() {
   const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.fov = w / h < 1 ? 70 : 55;
-  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1 ? 70 : 55; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
 
-// ---------- controls ----------
 function hold(id, key) {
   const el = $(id);
   const on = (e) => { e.preventDefault(); ui[key] = true; el.setPointerCapture?.(e.pointerId); };
@@ -454,8 +384,8 @@ for (const b of document.querySelectorAll('[data-lvl]')) b.onclick = () => {
   S.level = +b.dataset.lvl;
   document.querySelectorAll('[data-lvl]').forEach((x) => x.classList.toggle('on', x === b));
 };
-$('how').textContent = 'Hammer: spin, balance, release. Javelin: run, balance, throw before the line.';
+$('how').textContent = 'Hammer: hold to spin, time the power bar, swipe to throw. Javelin: run, draw back, flick.';
 
 // test hooks: ?manual stops the clock so a script can step and take pictures
-window.__field = { S, input, ui, keys, begin, tick, bodies, camera, scene, renderer, stL, stR };
+window.__field = { S, hIn, jIn, ui, keys, begin, tick, bodies, camera, scene, renderer, stL, stR };
 if (!new URLSearchParams(location.search).has('manual')) requestAnimationFrame(frame);

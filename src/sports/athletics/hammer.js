@@ -1,118 +1,95 @@
-import { G, clamp, lerp, DEG, rng, Balance, result } from './common.js';
+import { G, clamp, lerp, DEG, rng, result } from './common.js';
 
-// Real hammer throw numbers: a 2.135 m circle and a 34.92 degree landing sector.
 export const HAMMER = {
   R: 1.9,              // athlete's centre to the hammer head while it spins
   HC: 1.25,            // height of the hands
-  CIRCLE_R: 1.0675,
-  SECTOR: 17.46 * DEG, // half the sector
+  CIRCLE_R: 2.4,       // the throwing circle: plenty of room to spin, and the only line there is
   OMEGA_MAX: 15.8,     // rad/s (about 2.5 turns a second)
   OMEGA_START: 2.5,
-  SPIN_UP: 9,          // how hard holding pushes the spin up (rad/s^2)
+  SPIN_UP: 5,          // spins up by itself while you hold (rad/s^2)
   DRAG: 0.0009,        // air drag, a = -DRAG |v| v
-  STEER: 0.4,          // how much of a late or early release turns into a sideways throw
+  STEER: 0.45,         // how much of an early or late release turns into a sideways throw
+  AIM: 0.35,           // radians of sideways steer from the swipe
   PHI_MIN: 22 * DEG,   // flattest and steepest the spinning hammer's plane gets
   PHI_MAX: 50 * DEG,
-  TIME_LIMIT: 20,
-  MIN_SPIN: 4,         // letting go slower than this just drops the hammer
+  MIN_SPIN: 6,         // letting go slower than this just drops the hammer
+  BAR_HZ: 1.1,         // the power bar swings this many times a second at full spin
+  POWER_MIN: 0.62,     // throwing speed at the bottom of the bar, as a share of the head's speed
+  TIME_LIMIT: 25,
 };
 
 /**
- * One hammer throw attempt. Hold to spin up, keep your balance with lean, pick the
- * steepness of the throw with loft, and let go when the hammer swings out in front
- * of you. Faster is farther, but the faster you spin the harder you are to hold up
- * and the shorter the moment to let go.
+ * One hammer throw attempt, no balance to manage. Press and hold: the athlete starts
+ * spinning and speeds up by itself. A power bar swings up and down, and the head
+ * comes round to the front once a turn. Swipe or let go when the bar is high and the
+ * head is out in front of you. The swipe's direction steers and lifts the throw.
  *
- * World: x to the right, y up, the throw goes toward -z. The athlete stands at the
- * circle's centre (0, 0).
+ * World: x to the right, y up, the throw goes toward -z. The athlete is at (0, 0).
  */
 export class HammerThrow {
   constructor(seed = 1) {
     this.rand = rng(seed);
-    this.bal = new Balance(this.rand, { unstable: 1.2, gain: 10, shove: 1.4 });
     this.phase = 'ready';   // ready, spin, flight, done
-    this.t = 0;
+    this.t = 0; this.spinT = 0;
     this.theta = -Math.PI / 2; // starts behind, swinging round
     this.omega = HAMMER.OMEGA_START;
     this.phi = 0.5;
     this.pos = { x: 0, z: 0 };
+    this.bar = 0.5; this.barPhase = this.rand() * Math.PI * 2;
     this.turns = 0;
     this.hammer = { p: { x: HAMMER.R, y: HAMMER.HC, z: 0 }, v: { x: 0, y: 0, z: 0 } };
-    this.res = null;
-    this.release = null;
+    this.res = null; this.release = null;
   }
 
   get stress() { return clamp((this.omega - 2) / (HAMMER.OMEGA_MAX - 2), 0, 1); }
 
-  /** Where the head is for the current orbit. */
   head(theta = this.theta, phi = this.phi) {
     const R = HAMMER.R, c = Math.cos(theta), s = Math.sin(theta);
-    return {
-      x: this.pos.x + R * c,
-      y: HAMMER.HC + R * s * Math.sin(phi),
-      z: this.pos.z - R * s * Math.cos(phi),
-    };
+    return { x: this.pos.x + R * c, y: HAMMER.HC + R * s * Math.sin(phi), z: this.pos.z - R * s * Math.cos(phi) };
   }
 
+  /** input: { spin: held, release: swipe or let go this frame, aim: -1..1, loft: 0..1 } */
   step(dt, input) {
     if (this.phase === 'done') return;
     this.t += dt;
-    if (this.phase === 'ready') {
-      if (input.spin) this.phase = 'spin';
-      else return;
-    }
-    if (this.phase === 'spin') return this.spin(dt, input);
-    if (this.phase === 'flight') this.fly(dt);
+    if (this.phase === 'ready') { if (input.spin) this.phase = 'spin'; else return; }
+    if (this.phase === 'spin') this.spin(dt, input);
+    else if (this.phase === 'flight') this.fly(dt);
   }
 
   spin(dt, input) {
-    const H = HAMMER, b = this.bal;
+    const H = HAMMER;
     if (this.t > H.TIME_LIMIT) return this.end(result({ foul: true, reason: 'Out of time' }));
-    const letting = this.held && !input.spin; // finger came up
-    this.held = !!input.spin;
-    b.step(dt, input.lean || 0, this.stress);
-    // holding spins it up; bad balance bleeds the speed away, letting go slows it
-    const sag = 1 - 0.55 * clamp(Math.abs(b.lam) / b.fall, 0, 1);
-    // spinPower (0..1) is how hard the thumb is circling; a plain held button counts as full power
-    const pw = clamp(input.spinPower ?? (input.spin ? 1 : 0), 0, 1);
-    this.omega += (H.SPIN_UP * pw * (1 - this.omega / H.OMEGA_MAX) * sag - 2.2 * (1 - pw)) * dt;
-    this.omega = clamp(this.omega, 0, H.OMEGA_MAX);
+    this.spinT += dt;
+    this.omega = clamp(this.omega + H.SPIN_UP * (1 - 0.55 * this.omega / H.OMEGA_MAX) * dt, 0, H.OMEGA_MAX);
     const target = lerp(H.PHI_MIN, H.PHI_MAX, clamp(input.loft ?? 0.5, 0, 1));
     this.phi += (target - this.phi) * Math.min(1, 6 * dt);
     this.phi = Math.min(this.phi, Math.asin((H.HC - 0.2) / H.R));
     const prev = this.theta;
     this.theta += this.omega * dt;
     if (Math.floor(this.theta / (2 * Math.PI)) > Math.floor(prev / (2 * Math.PI))) this.turns++;
-    // leaning pulls the feet along: that is how you walk out of the circle
-    this.pos.x += 1.3 * b.lam * (0.4 + 0.6 * this.omega / H.OMEGA_MAX) * dt;
-    const h = this.head();
-    this.hammer.p = h;
-    if (Math.abs(this.pos.x) > H.CIRCLE_R - 0.05) return this.end(result({ foul: true, reason: 'Stepped out of the circle' }));
-    if (b.fallen && Math.abs(b.lam) > b.fall + 0.35) return this.letGo('fell');
-    if (!input.spin && this.omega < H.MIN_SPIN) return this.letGo('dropped');
-    if (letting) this.letGo(b.fallen ? 'fell' : 'thrown');
+    // the power bar swings faster as the spin does
+    this.barPhase += 2 * Math.PI * H.BAR_HZ * (0.55 + 0.45 * this.stress) * dt;
+    this.bar = 0.5 + 0.5 * Math.sin(this.barPhase);
+    this.hammer.p = this.head();
+    if (input.release || !input.spin) this.letGo(input);
   }
 
-  /** Let go now: work out the launch from where the head is in its orbit. */
-  letGo(how) {
+  letGo(input = {}) {
     const H = HAMMER, th = this.theta, phi = this.phi, w = this.omega;
     const s = Math.sin(th), c = Math.cos(th);
-    const sp = w * H.R;
-    // velocity of the head: along the orbit
+    const sp = w * H.R * lerp(H.POWER_MIN, 1, this.bar);
     const vx = -s * sp, vf = c * Math.cos(phi) * sp, vy = c * Math.sin(phi) * sp;
     const raw = Math.atan2(vx, vf);
-    let heading = vf > 0 ? raw * H.STEER : raw; // out in front: only a fraction of a mistimed release steers; behind: all of it
-    heading += 0.25 * this.bal.lam;
+    let heading = (vf > 0 ? raw * H.STEER : raw) + H.AIM * clamp(input.aim ?? 0, -1, 1);
     const vh = Math.hypot(vx, vf);
-    let vyy = vy, vhh = vh;
-    if (how === 'fell') { heading += (this.rand() - 0.5) * 1.6; vhh *= 0.6; }
-    if (how === 'dropped') { vhh = 0.5; vyy = 0; }
-    this.release = { how, theta: th, phi, omega: w, heading, speed: Math.hypot(vhh, vyy), angle: Math.atan2(vyy, vhh), t: this.t };
+    let vyy = vy, vhh = vh, how = 'thrown';
+    if (w < H.MIN_SPIN) { how = 'dropped'; vhh = 0.5; vyy = 0; }
+    this.release = { how, theta: th, phi, omega: w, power: this.bar, heading, speed: Math.hypot(vhh, vyy), angle: Math.atan2(vyy, vhh), t: this.t };
     const p = this.head();
     this.hammer.p = { x: p.x, y: Math.max(0.3, p.y), z: p.z };
     this.hammer.v = { x: vhh * Math.sin(heading), y: vyy, z: -vhh * Math.cos(heading) };
-    this.phase = 'flight';
-    this.how = how;
+    this.phase = 'flight'; this.how = how;
   }
 
   fly(dt) {
@@ -125,19 +102,14 @@ export class HammerThrow {
 
   land() {
     const p = this.hammer.p;
-    const dx = p.x, dz = -p.z; // dz is how far out in front
-    const dist = Math.hypot(dx, dz) - HAMMER.CIRCLE_R;
-    const ang = Math.atan2(dx, dz);
+    const dz = -p.z;
+    const dist = Math.hypot(p.x, dz) - HAMMER.CIRCLE_R;
     p.y = 0.11;
     let foul = false, reason = '';
-    if (this.how === 'fell') { foul = true; reason = 'Lost your footing'; }
-    else if (this.how === 'dropped') { foul = true; reason = 'Dropped it'; }
-    else if (dz <= 0 || Math.abs(ang) > HAMMER.SECTOR) { foul = true; reason = 'Landed outside the sector'; }
-    this.end(result({ distance: Math.max(0, dist), foul, reason, landing: { x: p.x, z: p.z }, angle: ang }));
+    if (this.how === 'dropped') { foul = true; reason = 'Dropped it'; }
+    else if (dz <= 0) { foul = true; reason = 'Thrown backwards'; }
+    this.end(result({ distance: Math.max(0, dist), foul, reason, landing: { x: p.x, z: p.z } }));
   }
 
-  end(res) {
-    this.res = res;
-    this.phase = 'done';
-  }
+  end(res) { this.res = res; this.phase = 'done'; }
 }
