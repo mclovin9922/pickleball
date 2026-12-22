@@ -46,7 +46,7 @@ function roulette(s) {
   for (let n = 1; n <= 36; n++) h += cell('n' + n, 'n ' + (K.colour(n) === 'red' ? 'r' : 'k'), n, `--r:${Math.floor((n - 1) / 3)};--c:${(n - 1) % 3}`);
   for (let i = 0; i < 3; i++) h += cell('d' + (i + 1), 'd', label('d' + (i + 1)), `--i:${i}`) + cell('c' + (i + 1), 'c', '2:1', `--i:${i}`);
   h += [['low', '1-18'], ['even', 'Even'], ['red', '<i class="dia"></i>'], ['black', '<i class="dia k"></i>'], ['odd', 'Odd'], ['high', '19-36']].map(([k, l], i) => cell(k, 'e', l, `--i:${i}`)).join('');
-  return `<div class="hist" aria-label="Last numbers">${T.hist.length ? T.hist.map((n) => `<i class="${K.colour(n)}">${n}</i>`).join('') : '<span>Last numbers show here</span>'}</div><div class="board">${h}</div>${message(s, sum(b) ? 'Ready when you are.' : 'On zero, every other bet pays double.')}${rail(s)}`;
+  return `<div class="hist" aria-label="Last numbers">${T.hist.length ? T.hist.map((n) => `<i class="${K.colour(n)}">${n}</i>`).join('') : '<span>Last numbers show here</span>'}</div><div class="board">${h}</div>${message(s, sum(b) ? 'Ready when you are.' : 'Numbers pay 35.5 to 1. On zero, every other bet pays double.')}${rail(s)}`;
 }
 
 const say = (c) => { const v = K.handValue(c); return (v.soft && v.total < 21 ? 'soft ' : '') + v.total; };

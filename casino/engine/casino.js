@@ -62,7 +62,7 @@ export function covers(key, n) {
   }
   return key[0] === 'd' ? Math.ceil(n / 12) === +key[1] : (n - 1) % 3 + 1 === +key[1];
 }
-export const oddsOf = (key) => (key === 'n0' ? 37 : /^n\d/.test(key) ? 35 : /^[dc]\d/.test(key) ? 2 : 1);
+export const oddsOf = (key) => (key === 'n0' ? 37.5 : /^n\d/.test(key) ? 35.5 : /^[dc]\d/.test(key) ? 2 : 1);
 /** Total returned per $1 on `key` when the ball lands on n. */
 export const returns = (key, n) => (covers(key, n) ? oddsOf(key) + 1 : n === 0 ? ODDS.zero : 0);
 export function roulette(s, bets) {
