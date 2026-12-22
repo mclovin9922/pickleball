@@ -6,6 +6,8 @@ import * as F from './family.js';
 import * as D from './fate.js';
 import * as E from './empire.js';
 import * as K from './casino.js';
+import * as Q from './politics.js';
+import * as W from './world.js';
 
 /** Bets every dirty dollar once on baccarat banker, in equal hands within the house limit. */
 export function launder(s) {
@@ -22,6 +24,27 @@ const crime = (s) => {
   if (!s.ops.gun && spare(s) >= C.OPS.guns.cost) L.startOp(s, 'guns');
 };
 const property = (s) => { for (const p of s.props) if (p.broken && spare(s) >= C.PROPS[p.type].repair) L.repair(s, p.id); for (const t of ['building', 'duplex', 'house', 'studio']) while (spare(s) >= C.PROPS[t].down) L.buyProp(s, t); };
+/** Buys influence and laws, clears the record, then runs. */
+const politician = (s) => {
+  if (!s.pol || s.office) return; const ok = (c) => spare(s) > c * 1.5;
+  if (!Q.acted(s, 'donate') && ok(Q.donateCost(s))) Q.donate(s); if (!Q.acted(s, 'gala') && !s.hours && ok(Q.galaCost(s))) Q.gala(s);
+  const next = ['contracts', 'boom', 'trust', 'tax', 'credit', 'press', 'estate', 'gaming'].find((id) => !Q.law(s, id) && C.LAWS[id].need <= s.pol.influence);
+  if (!s.pol.bill && next && ok(Q.lawCost(s))) Q.lobby(s, next); if (s.pol.bill && !s.pol.bill.push && ok(Q.pushCost(s))) Q.push(s);
+  if (Q.canRun(s)) { if (s.record && ok(Q.expungeCost(s))) Q.expunge(s); if (!s.record && spare(s) > Q.raceCost(s)) Q.run(s); }
+  const r = s.pol.run; if (r) { if (r.rallies < C.RACE.rally.max && L.hoursLeft(s) >= 2) Q.rally(s); if (!r.ads && spare(s) > Q.adsCost(s)) Q.ads(s); }
+};
+/** Keeps approval up, then allies and buys where it can and invades where it is stronger. */
+const president = (s) => {
+  if (!s.office) return; const w = s.world, all = Object.keys(C.LANDS);
+  for (let i = 0; w.orders > 0 && s.office && i < 12; i++) {
+    const might = W.might(s), open = all.filter((id) => !W.mine(s, id) && !W.used(s, id) && w.war?.id !== id).sort((a, b) => w.lands[a].str - w.lands[b].str), can = (c) => spare(s) > c;
+    const easy = open.find((id) => w.lands[id].tie === 'free' && W.reach(s, id) && w.lands[id].str < might * .75), sale = open.find((id) => !W.noSale(s, id) && can(W.buyCost(s, id)));
+    if (w.approval < 50 && !W.used(s, 'speak')) W.speak(s); else if (w.approval < 40 && !W.used(s, 'works') && can(W.cost(s, C.WORLD.works.cost))) W.works(s);
+    else if (w.war && w.war.front < 70 && !W.used(s, 'war')) W.advance(s); else if (sale && w.alarm < 50) W.buy(s, sale);
+    else if (!w.war && easy && w.alarm < 45 && w.approval > 45) W.invade(s, easy); else if (!W.used(s, 'build') && can(W.cost(s, C.WORLD.build.cost))) W.build(s);
+    else if (open.length && can(W.cost(s, C.WORLD.court.cost))) { const id = open.filter((x) => w.lands[x].tie === 'free').sort((a, b) => w.lands[b].rel - w.lands[a].rel)[0]; if (!id) break; w.lands[id].rel >= C.WORLD.ally.rel ? W.ally(s, id) : W.court(s, id); } else break;
+  }
+};
 export const BOTS = {
   clock: { name: 'Job only', day() {} },
   crime: { name: 'Job plus crime', day: crime },
@@ -29,10 +52,10 @@ export const BOTS = {
   both: { name: 'Crime, then property', day(s) { crime(s); if (s.ops.drug?.tier === 'cocaine' || s.ops.drug?.tier === 'meth') property(s); } },
   mogul: { name: 'Crime, quits, then Motion and companies', day(s) {
     if (!s.quit) { crime(s); if (L.canQuit(s)) L.quitJob(s); return; }
-    if (L.weekday(s) === 6) launder(s);
+    if (L.weekday(s) === 6) launder(s); politician(s); president(s);
     if (L.weekday(s) !== 0) return;
-    const can = Object.entries(C.FIRMS).filter(([id, f]) => f.level <= E.level(s) && E.firmCount(s, id) < C.FIRM_MAX);
-    const things = Object.entries(C.THINGS).filter(([id]) => !s.things.includes(id)), cheap = things[0], grown = (id) => E.firmCount(s, id) >= C.FIRM_MAX;
+    const can = Object.entries(C.FIRMS).filter(([id, f]) => f.level <= E.level(s) && E.firmCount(s, id) < E.firmMax(s));
+    const things = Object.entries(C.THINGS).filter(([id]) => !s.things.includes(id)), cheap = things[0], grown = (id) => E.firmCount(s, id) >= E.firmMax(s);
     // status first when it is small change, or when there is no company left worth buying
     while (things.length && spare(s) > E.priceOf(s, things[0][1]) && (E.priceOf(s, things[0][1]) < L.netWorth(s) * .12 || can.every(([id]) => grown(id)))) E.buyThing(s, things.shift()[0]);
     for (const [id, f] of can.reverse()) while (!grown(id) && spare(s) >= E.priceOf(s, f)) E.buyFirm(s, id);
@@ -44,7 +67,7 @@ export const BOTS = {
 export function botDay(s, bot, skill) {
   if (s.sharkOffer) D.answerShark(s, true); if (s.over) return false;
   if (s.shark && spare(s) > s.shark.owe) D.payShark(s, s.shark.owe);
-  if (s.offer) E.answerDeal(s, true);
+  if (s.offer) E.answerDeal(s, true); if (s.matter) { const q = Q.matterText(s); Q.answerMatter(s, !q.a[1] || spare(s) > q.a[1]); }
   const step = F.wantsAsking(s); if (step === 'marry') F.marry(s, true); else if (step) F.haveKid(s, 'Micah');
   if (s.event) L.answer(s, s.clean > 400 - C.EVENTS[s.event].a[1] || C.EVENTS[s.event].a[1] >= 0 ? /* can afford it */ 'a' : 'b');
   const task = () => { for (const t of L.tasks(s)) t === 'job' ? L.work(s, skill) : L.runOp(s, t, skill); };

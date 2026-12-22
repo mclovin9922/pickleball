@@ -12,6 +12,9 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 | `engine/life.js`, `casino.js`, `puzzles.js` | The rules, casino games and puzzle makers. No DOM, seeded randomness |
 | `engine/family.js`, `fate.js` | Partners, marriage, a child; stress, forced sales, the loan shark, heirs |
 | `engine/page.js` | Posts, followers, sponsors |
+| `engine/politics.js` | Influence, laws, gifts, the criminal record, the election |
+| `engine/world.js` | The presidency: orders, allies, clients, wars, revolts |
+| `ui/world.js` | The capital, the war room and its map |
 | `engine/empire.js` | Motion, status buys, companies, credit, deals |
 | `ui/main.js`, `street.js`, `avatar.js`, `art.js` | Screens, the five districts, the character, casino art |
 | `ui/games.js` | Eleven shift games, themed per job. `peek.step()` lets a test play them |
@@ -61,6 +64,17 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 - At the next Motion level, with a bond of 50, you may marry: half the tax and 10% more weekly income. The level after that brings a child, for another 10% off.
 - Divorce takes half of clean money, stocks and credit, and every second company, possession and property, dearest first with you keeping the first. Dirty money is untouched.
 
+## Power
+
+- Politics opens at $1B and the Motion of a household name, and stays open. Its prices are a share of what you are worth, so they never stop mattering.
+- Influence runs to 100: a campaign gift and a gala each week (+2 each), 100,000 followers (+1 a week), and 5 for each law passed. Now and then a gift arrives: a status item, a company or cash.
+- Eight laws, one bill at a time, voted on after three weeks. Odds are 45% plus 0.4% a point of influence, plus 15% for leaning on the undecided. They change company profits, tax, ownership limits, interest, table limits, estate tax and accusers.
+- With three laws and 100 influence you can run. The four-week race costs 3% of your worth from 72% in the polls with no record, 8% from 40% if it was expunged, and 18% from 28% with it open. Every bust counts towards the record. Expunging costs 6% to 12% of your worth. After any bust, accusers come about one week in six: pay, or deny and risk 10 points.
+- In office the state pays your bills and the war room replaces the street as the main screen. Three orders a week, up to five as you grow, one per country. Win countries over, ally, buy, undermine or invade them. Countries are invented.
+- Grabbing land raises world alarm, and at 55 others attack. An even war is won about half the time if you keep sending reserves, and mostly stalls if you do not. Held countries can revolt, mostly under 50% approval. At 0% approval you are removed, half your holdings leave, and you can run again.
+- Holding all thirteen makes you ruler of the world. If you die in office, an heir keeps the chair with 20 less approval.
+- The scripted player enters politics around week 139, takes office around 163 and rules everything around 225. A trillion arrives around week 192, inside that.
+
 ## Failing
 
 - A clean crime run costs no mood or stress. Being caught costs 25 mood and adds 30 stress (never past 90 from a bust alone).
@@ -71,6 +85,6 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 
 Company profits are taxed at 20%, so marriage still matters after quitting.
 
-A scripted player in `engine/bots.js` (`mogul`) is free around week 31 and a trillionaire about 200 weeks after that. It takes every deal, and never uses credit or gambles beyond washing cash.
+A scripted player in `engine/bots.js` (`mogul`) is free around week 31 and a trillionaire about 160 weeks after that, helped by the laws it passes. It takes every deal, and never uses credit or gambles beyond washing cash.
 
 This replaces the V1 spec's economy.

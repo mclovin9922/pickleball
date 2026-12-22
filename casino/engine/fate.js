@@ -1,5 +1,7 @@
 // How a life goes wrong: stress, forced sales, the loan shark, and what an heir is left. No DOM.
 import * as C from './config.js';
+import { law } from './politics.js';
+import { scandal } from './world.js';
 import { r2, rand, note, away, need, fail, feel, usd, week, debt, netWorth, newLife, stockValue, weekday } from './life.js';
 
 const X = C.STRESS;
@@ -14,7 +16,7 @@ export function strains(s) {
 /** Queues something the player must see. Several in one night are shown in turn. */
 export function tell(s, a) { if (!s.alert) { s.alert = a; return; } let x = s.alert; while (x.then) x = x.then; x.then = a; }
 /** Being busted: a hard knock to mood, and stress that takes real rest to clear. */
-export function caught(s) { const c = X.caught; feel(s, -c.mood); s.stress = Math.max(s.stress, Math.min(c.cap, s.stress + c.stress)); }
+export function caught(s) { const c = X.caught; s.record++; if (s.office) scandal(s, 15); feel(s, -c.mood); s.stress = Math.max(s.stress, Math.min(c.cap, s.stress + c.stress)); }
 export function stressNight(s) {
   for (const [, d] of strains(s)) feel(s, d);
   const was = s.stress;
@@ -64,8 +66,9 @@ export function sharkMonday(s) {
 /** The child takes over: the estate passes on, less estate tax on the cash. Crime, dirty money and debts to sharks die with you. */
 export function inherit(s, seed, who = {}) {
   if (!s.over || !s.kid) fail('There is nobody to carry on.');
-  const n = newLife(seed, { name: s.kid.name, ...s.kid.look, ...who }), cash = r2(Math.max(0, s.clean) * (1 - C.FAMILY.estate));
-  Object.assign(n, { gen: s.gen + 1, line: [...s.line, { name: s.who.name, weeks: week(s), best: s.stats.best, cause: s.over }], into: null, home: s.home, things: s.things, firms: s.firms, credit: s.credit, props: s.props, nextId: s.nextId, market: s.market, deals: s.deals.map((d) => ({ ...d, due: Math.max(1, d.due - s.day) + 1 })), mark: s.mark, quit: s.quit, pet: s.pet, log: [] });
+  const n = newLife(seed, { name: s.kid.name, ...s.kid.look, ...who }), cash = r2(Math.max(0, s.clean) * (1 - (law(s, 'estate') ? 0 : C.FAMILY.estate)));
+  Object.assign(n, { gen: s.gen + 1, line: [...s.line, { name: s.who.name, weeks: week(s), best: s.stats.best, cause: s.over }], into: null, home: s.home, things: s.things, firms: s.firms, credit: s.credit, props: s.props, nextId: s.nextId, market: s.market, deals: s.deals.map((d) => ({ ...d, due: Math.max(1, d.due - s.day) + 1 })), mark: s.mark, quit: s.quit, pet: s.pet, log: [], pol: s.pol && { ...s.pol, influence: Math.round(s.pol.influence / 2), run: null, bill: null, acts: {}, gift: 0 }, world: s.world, office: s.office });
+  if (n.office) { n.world.approval = Math.max(15, n.world.approval - 20); n.world.war = null; }
   n.clean = r2(n.clean + cash); n.stats.best = netWorth(n);
   note(n, `${s.who.name} left you ${usd(cash)}${stockValue(n) || Object.keys(n.firms).length || n.props.length ? ' and everything they built' : ' and their name'}.`, cash, 'good');
   return n;

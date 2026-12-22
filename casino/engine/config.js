@@ -183,3 +183,66 @@ export const SLOT = { // weights per 20-stop reel; pay is the total returned per
   ],
   twoCherries: 2,
 };
+
+// ---- power. Politics opens at `worth` and Motion `level`, and stays open. Costs are a share of what you are worth, never under `floor`.
+export const POLITICS = {
+  worth: 1e9, level: 6, floor: 1e7, max: 100, fame: 100000, // followers that add a point a week
+  donate: { cost: .004, gain: 2 }, gala: { cost: .006, gain: 2, mood: 8 },
+  vote: { base: .45, per: .004, push: .15, pushCost: .01, cost: .03, weeks: 3, gain: 5, best: .95 },
+  ranks: [[0, 'Outsider'], [15, 'Donor'], [35, 'Insider'], [65, 'Power broker'], [100, 'Kingmaker']],
+  gift: { chance: .22, gap: 3, thing: .03, firm: .02, cash: .004, from: ['A grateful contractor', 'A shipping family', 'A minister’s brother', 'A bank you have never used', 'An old rival, now a friend'] },
+  expunge: { base: .05, per: .01, max: .12 },
+  accuse: { chance: .16, cost: .006, sticks: .5, lose: 10, lines: ['A former driver says he remembers what was in the boxes.', 'A retired detective is shopping a book with your name in it.', 'Someone has a photograph from the old days, and a price.', 'A cousin of a cousin wants to talk to the papers about your first hundred thousand.', 'A blogger has found the lock-up. The rent was in your name.'] },
+};
+/** `need` is the influence it takes to bring one. Three passed laws open the presidency. */
+export const LAWS = {
+  contracts: { name: 'State contracts', need: 0, does: 'Your companies never have a slow week or a strike again.' },
+  credit: { name: 'Cheap credit act', need: 0, does: 'Your loans and credit line cost half the interest.' },
+  gaming: { name: 'Gaming licence act', need: 0, does: 'Every casino takes five times the bet from you.' },
+  tax: { name: 'Company tax cut', need: 25, does: 'Tax on company profits drops from 20% to 10%.' },
+  estate: { name: 'Estate tax repeal', need: 25, does: 'An heir keeps all of your cash.' },
+  press: { name: 'Privacy act', need: 25, does: 'Accusers come half as often and settle for half as much.' },
+  boom: { name: 'Deregulation act', need: 45, does: 'Every company you own earns 40% more.' },
+  trust: { name: 'Antitrust repeal', need: 45, does: 'You can own ten of each company instead of five.' },
+};
+/** The race. `start` polls and `cost` depend on the record: clean, expunged, or still open. */
+export const RACE = {
+  laws: 3, weeks: 4, records: { clean: { cost: .03, polls: 72 }, expunged: { cost: .08, polls: 40 }, open: { cost: .18, polls: 28 } },
+  rally: { max: 3, gain: 1.5, hours: 2 }, ads: { cost: .008, gain: 3 }, drift: 3, // a rival gains 0 to `drift` points a week
+  lose: 25,
+  asks: [
+    { text: 'The moderator asks what you would cut first.', a: 'Name it, to their face', b: 'Promise a review' }, { text: 'A miner’s widow asks if you have ever been cold.', a: 'Tell her about the walk-up', b: 'Thank her for coming' },
+    { text: 'Your rival calls you a gambler, on air.', a: 'Offer them odds', b: 'Smile and move on' }, { text: 'A union wants a promise in writing by tonight.', a: 'Sign it', b: 'Send your deputy' }, { text: 'A paper asks to see where the money came from.', a: 'Invite them in', b: 'Point to the laws you passed' },
+  ],
+  bold: { p: .6, up: 6, down: -4 }, safe: 1,
+};
+// ---- the world. `str` is a country's strength and also its weight on the map. `by` lists who can reach whom.
+const land = (name, str, by) => ({ name, str, by });
+export const HOMELAND = 'Corvane';
+export const LANDS = {
+  bell: land('Bellmere', 16, ['home', 'eska']), eska: land('Eskarra', 24, ['home', 'bell', 'morv']), doru: land('Doruna', 32, ['home', 'morv', 'ilva', 'pent']), morv: land('Morvain', 44, ['eska', 'doru', 'home', 'khar']),
+  pent: land('Pentara', 36, ['doru', 'tama']), tama: land('Tamarra', 54, ['pent', 'orse', 'ilva']), orse: land('Orsend', 70, ['tama', 'vesh']),
+  ilva: land('Ilvany', 62, ['doru', 'khar', 'soll', 'vesh', 'tama']), khar: land('Kharos', 84, ['morv', 'aste', 'ilva', 'soll']), soll: land('Sollande', 100, ['aste', 'quil', 'vesh', 'ilva', 'khar']),
+  vesh: land('Veshti', 92, ['soll', 'quil', 'ilva', 'orse']), quil: land('Quillon', 135, ['aste', 'soll', 'vesh']), aste: land('Astermark', 170, ['khar', 'soll', 'quil']),
+};
+export const WORLD = {
+  army: 30, approval: 60, orders: 3, more: [.3, .6], // an extra order at each of these shares of world power
+  lend: { held: .22, client: .16, ally: .14 }, count: { held: 1, client: 1, ally: .4 },
+  court: { cost: .001, gain: [6, 12] }, ally: { rel: 70, alarm: -4 }, agents: { cost: .002, hit: .15, seen: .25, rel: -20, alarm: 6 },
+  buy: { cost: .0012, rel: 65, friend: .7, alarm: 13 }, invade: { approval: -6, alarm: 17, rel: -5 },
+  build: { cost: .004, gain: 4 }, speak: { gain: 8 }, works: { cost: .004, gain: 6 }, // approval
+  war: { swing: 65, luck: 42, wear: .04, theirs: .06, approval: -2, push: 9, pushArmy: .05, weeks: 10, win: 10, lose: -15, rout: .3, left: .6 },
+  calm: 1.5, tired: 1, grow: .005, coalition: { alarm: 55, p: .3, second: .4, vent: 30 }, revolt: { low: .02, high: .003, line: 50 },
+  tribute: .00002, titles: [[0, 'President'], [.15, 'Regional power'], [.4, 'Superpower'], [.7, 'Hegemon'], [1, 'Ruler of the world']],
+};
+// Choices that reach the desk. Effects: money (share of what you were worth on election day), approval, alarm, army, rel (with everyone).
+export const AFFAIRS = [
+  { text: 'A tanker has split open off the south coast. The fishing towns are watching you.', a: ['Pay for all of it', { money: -.002, approval: 8 }], b: ['Blame the owner', { approval: -6 }] },
+  { text: 'A general wants to hold exercises within sight of the border.', a: ['Let the tanks roll', { army: 6, alarm: 9 }], b: ['Keep them in barracks', { army: -2, rel: 3 }] },
+  { text: 'Three neighbours ask you to host a peace summit.', a: ['Host it, and pay', { money: -.002, rel: 8, alarm: -8 }], b: ['Send a deputy', { rel: -3 }] },
+  { text: 'A quarter of a million people are in the square, and they are not cheering.', a: ['Walk out and talk to them', { approval: 7, alarm: -2 }], b: ['Clear the square', { approval: -10, army: 3 }] },
+  { text: 'An arms maker offers you the first of something new.', a: ['Buy the lot', { money: -.003, army: 10, alarm: 6 }], b: ['Not on my watch', { approval: 3 }] },
+  { text: 'Your spies have recorded a rival leader saying what they think of you.', a: ['Play it on the news', { approval: 6, rel: -5, alarm: 4 }], b: ['Send them the tape', { rel: 5 }] },
+  { text: 'The harvest failed in two provinces.', a: ['Open the reserves', { money: -.003, approval: 7 }], b: ['Prices will settle', { approval: -9 }] },
+  { text: 'A border village has voted to join you. Nobody asked it to.', a: ['Welcome them', { approval: 5, alarm: 8 }], b: ['Hand it back', { approval: -4, rel: 6 }] },
+];

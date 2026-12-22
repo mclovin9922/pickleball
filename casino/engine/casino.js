@@ -1,5 +1,6 @@
 // Casino games and the laundering rule. Stakes leave the state when a bet is made; whatever a game
 // returns lands in `chips`, which turn into clean cash on the way out the door.
+import { law } from './politics.js';
 import { perks } from './empire.js';
 import { tableMood } from './fate.js';
 import { SLOT, HOMES } from './config.js';
@@ -19,7 +20,7 @@ export function leave(s) {
   return { out, diff };
 }
 /** The house limit: the most you may put on one round. Doubling and splitting may go past it. */
-export const maxBet = (s) => Math.round(HOMES[s.home].max * perks(s).limit);
+export const maxBet = (s) => Math.round(HOMES[s.home].max * perks(s).limit * (law(s, 'gaming') ? 5 : 1));
 const limit = (s, x) => { if (x > maxBet(s)) fail(`The limit at ${HOMES[s.home].casino} is ${usd(maxBet(s))} a round.`); };
 /** Dirty money goes first, then chips already won, then clean cash. */
 export function stake(s, amount) {

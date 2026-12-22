@@ -2,13 +2,14 @@
 import * as C from './config.js';
 import { taxShare, incomeBoost, mingle } from './family.js';
 import { liquidate, ruin } from './fate.js';
+import { law } from './politics.js';
 import { spend, r2, usd, rand, note, need, away, fail, feel, week } from './life.js';
 
 // ---- Motion: what your home and things say about you, plus buzz from being seen
 export const motionBase = (s) => C.HOMES[s.home].motion + s.things.reduce((t, id) => t + C.THINGS[id].motion, 0);
 export const motion = (s) => Math.floor(motionBase(s) * (1 + s.buzz) + 1e-9);
 export const level = (s) => { const m = motion(s); let i = 0; while (C.MOTION[i + 1] && m >= C.MOTION[i + 1].need) i++; return i; };
-export const perks = (s) => C.MOTION[level(s)];
+export const perks = (s) => { const p = C.MOTION[level(s)]; return law(s, 'credit') ? { ...p, loan: p.loan / 2 } : p; };
 export const priceOf = (s, x) => Math.round(x.cost * (1 - perks(s).discount));
 export function buyThing(s, id) {
   away(s);
@@ -36,13 +37,16 @@ export const upkeep = (s) => Math.round(s.things.reduce((t, id) => t + C.THINGS[
 export const firmCount = (s, id) => s.firms[id] || 0;
 export const firmValue = (s) => Object.entries(s.firms).reduce((t, [id, n]) => t + C.FIRMS[id].cost * n, 0);
 /** An average week from every company, after tax and any marriage boost. */
-export const firmNet = (s) => firmIncome(s) * incomeBoost(s) * (1 - C.FIRM_TAX * taxShare(s));
-export const firmIncome = (s) => Object.entries(s.firms).reduce((t, [id, n]) => t + C.FIRMS[id].weekly * n, 0);
+export const firmNet = (s) => firmIncome(s) * incomeBoost(s) * (1 - firmTax(s) * taxShare(s));
+export const firmIncome = (s) => Object.entries(s.firms).reduce((t, [id, n]) => t + C.FIRMS[id].weekly * n, 0) * boom(s);
+export const firmTax = (s) => (law(s, 'tax') ? C.FIRM_TAX / 2 : C.FIRM_TAX);
+export const firmMax = (s) => (law(s, 'trust') ? C.FIRM_MAX * 2 : C.FIRM_MAX);
+const boom = (s) => (law(s, 'boom') ? 1.4 : 1);
 export function buyFirm(s, id) {
   away(s);
   const f = C.FIRMS[id] || fail('No such company.'); if (!s.quit) fail('A company needs all of you. Quit first.');
   if (level(s) < f.level) fail(`Nobody will sell you one until your Motion says ${C.MOTION[f.level].name}.`);
-  if (firmCount(s, id) >= C.FIRM_MAX) fail(`You own all ${C.FIRM_MAX} there are.`);
+  if (firmCount(s, id) >= firmMax(s)) fail(`You own all ${firmMax(s)} there are.`);
   const cost = priceOf(s, f); need(s, cost); s.clean = r2(s.clean - cost); s.firms[id] = firmCount(s, id) + 1; note(s, `Bought a company: ${f.name.toLowerCase()}.`, -cost, 'asset');
 }
 export function sellFirm(s, id) {
@@ -72,9 +76,10 @@ export function empireMonday(s) {
   let sum = 0; const news = [];
   for (const [id, n] of Object.entries(s.firms)) {
     const x = rand(s); let acc = 0, week = C.FIRM_WEEKS.at(-1); for (const w of C.FIRM_WEEKS) { acc += w.p; if (x < acc) { week = w; break; } }
-    sum += C.FIRMS[id].weekly * n * week.x; if (week.say) news.push(`${C.FIRMS[id].name}: ${week.say}.`);
+    if (week.x < 1 && law(s, 'contracts')) week = { x: 1 };
+    sum += C.FIRMS[id].weekly * n * week.x * boom(s); if (week.say) news.push(`${C.FIRMS[id].name}: ${week.say}.`);
   }
-  if (sum > 0) { sum = r2(sum * incomeBoost(s)); const tax = r2(sum * C.FIRM_TAX * taxShare(s)); sum = r2(sum - tax); }
+  if (sum > 0) { sum = r2(sum * incomeBoost(s)); const tax = r2(sum * firmTax(s) * taxShare(s)); sum = r2(sum - tax); }
   if (sum) { s.clean = r2(s.clean + sum); if (s.clean < 0) { s.credit = r2(s.credit - s.clean); s.clean = 0; } note(s, `Company profits, after tax. ${news.slice(0, 3).join(' ')}`.trim(), sum, sum > 0 ? 'good' : 'bad'); }
   if (s.credit) {
     const due = r2(s.credit * perks(s).loan);

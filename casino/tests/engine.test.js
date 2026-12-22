@@ -8,6 +8,8 @@ import * as Pg from '../engine/page.js';
 import * as F from '../engine/family.js';
 import * as D from '../engine/fate.js';
 import * as K from '../engine/casino.js';
+import * as Q from '../engine/politics.js';
+import * as W from '../engine/world.js';
 import * as P from '../engine/puzzles.js';
 import { simulate, botDay } from '../engine/bots.js';
 
@@ -210,4 +212,51 @@ test('running crime costs no mood; getting caught costs a lot of mood and stress
   D.caught(s); assert.equal(s.mood, 35); assert.equal(s.stress, 30); D.caught(s); D.caught(s); D.caught(s); assert.equal(s.stress, 90); s.stress = 95; D.caught(s); assert.equal(s.stress, 95);
   let hit = 0; for (let i = 0; i < 400 && !hit; i++) { const q = life({ rng: i * 977, day: 7, paidWeek: 1, mood: 60, clean: 100, dirty: { drug: 0, gun: 500, loose: 0 }, ops: { drug: null, gun: { tier: 'guns', start: 1 } }, done: { gun: true } }); L.sleep(q); if (q.alert?.kind === 'caught') { hit = 1; assert.equal(q.alert.lost, 500); assert.ok(q.stress > 25); assert.equal(q.court, C.OPS.guns.fine); } } assert.ok(hit);
   const a = life(); D.tell(a, { kind: 'caught' }); D.tell(a, { kind: 'cold' }); D.tell(a, { kind: 'stress' }); assert.equal(a.alert.then.then.kind, 'stress');
+});
+
+const rich = (over = {}) => life({ quit: true, home: 4, clean: 1e11, mood: 90, day: 2, paidWeek: 99, pol: { influence: 100, laws: [], bill: null, acts: {}, gift: 0, run: null }, ...over });
+const elect = (over = {}) => { const s = rich(over); W.takeOffice(s); s.alert = null; return s; };
+test('politics opens at a billion with the right Motion, and never before', () => {
+  const things = ['suit', 'diver', 'coupe', 'chrono', 'saloon', 'canvas', 'super', 'skeleton', 'yacht', 'stable', 'heli', 'jet', 'master', 'club'];
+  for (const [o, open] of [[{ clean: 5e8, things: things.slice(0, 13) }, false], [{ clean: 9e9, things: [] }, false], [{ clean: 9e9, things }, true]]) { const s = rich({ pol: null, ...o }); Q.checkPolitics(s); assert.equal(!!s.pol, open); assert.equal(!!s.alert, open); }
+});
+test('influence: once a week each, and laws need enough of it', () => {
+  const s = rich(); s.pol.influence = 0; Q.donate(s); Q.gala(s); assert.equal(s.pol.influence, C.POLITICS.donate.gain + C.POLITICS.gala.gain); assert.ok(s.evening); assert.throws(() => Q.donate(s), /this week/); s.day += 7; Q.donate(s);
+  assert.throws(() => Q.lobby(s, 'boom'), /influence/); Q.lobby(s, 'credit'); assert.throws(() => Q.lobby(s, 'gaming'), /One bill/); const a = Q.voteOdds(s); Q.push(s); near(Q.voteOdds(s) - a, .15, 1e-9, 'push'); assert.throws(() => Q.push(s));
+  let yes = 0; const N = 2000; for (let i = 0; i < N; i++) { const q = rich({ rng: i * 7717, day: 22 }); q.pol.influence = 50; q.pol.bill = { id: 'tax', due: 22, push: false }; Q.politicsMonday(q); if (Q.law(q, 'tax')) yes++; assert.equal(q.pol.bill, null); } near(yes / N, .65, .035, 'vote');
+});
+test('every law does what it says', () => {
+  const s = rich({ firms: { truck: 5 } }), before = { inc: E.firmIncome(s), net: E.firmNet(s), max: E.firmMax(s), loan: L.loanRate(s), bet: K.maxBet(s) }; s.pol.laws = Object.keys(C.LAWS);
+  near(E.firmIncome(s), before.inc * 1.4, .01, 'boom'); near(E.firmNet(s), before.net * 1.4 * .9 / .8, .01, 'tax'); assert.equal(E.firmMax(s), 10); near(L.loanRate(s), before.loan / 2, 1e-9, 'loan'); assert.equal(K.maxBet(s), before.bet * 5); E.buyFirm(s, 'truck');
+  for (let i = 0; i < 300; i++) { const q = rich({ rng: i, firms: { space: 1 }, clean: 0 }); q.pol.laws = ['contracts']; E.empireMonday(q); assert.ok(q.clean >= 28e9 * .8 * .99); }
+  const h = rich({ kid: { name: 'Micah', look: {} }, over: 'stress' }); h.pol.laws = ['estate']; const n = D.inherit(h, 1); assert.ok(n.clean >= 1e11); assert.equal(n.pol.influence, 50);
+});
+test('the record: busts count, expunging clears it, and the race gets dearer and harder', () => {
+  const s = rich(); s.pol.laws = ['tax', 'boom', 'trust']; const cost = {}, polls = {}, go = (q, k) => { cost[k] = Q.raceCost(q); const c = structuredClone(q); Q.run(c); polls[k] = c.pol.run.polls; };
+  go(s, 'clean'); D.caught(s); assert.equal(s.record, 1); assert.equal(Q.standing(s), 'open'); go(s, 'open'); Q.expunge(s); assert.equal(Q.standing(s), 'expunged'); s.clean = 1e11; go(s, 'expunged'); assert.throws(() => Q.expunge(s));
+  assert.ok(cost.clean * 2 < cost.expunged && cost.expunged * 2 < cost.open); assert.ok(polls.clean > polls.expunged && polls.expunged > polls.open);
+  const few = rich(); few.pol.laws = ['tax', 'boom']; assert.throws(() => Q.run(few), /3 laws/); few.pol.laws.push('trust'); few.pol.influence = 99; assert.throws(() => Q.run(few), /influence/);
+  const win = (o, active) => { let w = 0; const N = 600; for (let i = 0; i < N; i++) { const q = rich({ rng: i * 977, ...o }); q.pol.laws = ['tax', 'boom', 'trust']; Q.run(q); for (let k = 0; k < 4; k++) { if (active) { for (let r = 0; r < 3; r++) { q.hours = 0; Q.rally(q); } Q.ads(q); } q.day += 7; Q.politicsMonday(q); if (q.matter) Q.answerMatter(q, q.matter.kind === 'accuse'); } if (q.office) w++; } return w / N; };
+  assert.ok(win({}, true) > .94); assert.ok(win({}, false) > .8); const ex = win({ past: true }, true), op = win({ record: 2 }, true); assert.ok(ex > .7 && ex < .95, String(ex)); assert.ok(op < .65, String(op)); assert.ok(win({ record: 2 }, false) < .1);
+  let acc = 0; for (let i = 0; i < 2000; i++) { const q = rich({ rng: i * 31 }); Q.politicsMonday(q); if (q.matter) acc++; } assert.equal(acc, 0); for (let i = 0; i < 2000; i++) { const q = rich({ rng: i * 31, past: true }); Q.politicsMonday(q); if (q.matter?.kind === 'accuse') acc++; } near(acc / 2000, .16, .03, 'accusers');
+});
+test('gifts arrive now and then, and are really yours', () => {
+  let n = 0; for (let i = 0; i < 1000; i++) { const s = rich({ rng: i * 7, day: 36 }), a = L.netWorth(s); Q.politicsMonday(s); if (s.alert) { n++; assert.ok(L.netWorth(s) > a); assert.equal(s.pol.gift, 6); } } near(n / 1000, .22, .04, 'gifts');
+});
+test('office: no bills, a few orders a week, each country once', () => {
+  const s = elect({ day: 7, court: 500, paidWeek: 0 }); assert.equal(L.billsTotal(s), 0); assert.equal(s.world.orders, 3); assert.equal(W.power(s), 0); assert.equal(W.titleOf(s), 'President');
+  W.build(s); assert.throws(() => W.build(s), /this week/); W.court(s, 'bell'); assert.throws(() => W.court(s, 'bell'), /this week/); W.speak(s); assert.throws(() => W.court(s, 'eska'), /No orders/); L.sleep(s); assert.equal(s.world.orders, 3); assert.equal(s.world.weeks, 1);
+  const q = elect(); assert.throws(() => W.invade(q, 'aste'), /reach/); assert.throws(() => W.ally(q, 'bell'), /like you/); assert.throws(() => W.buy(q, 'aste')); q.world.lands.aste.rel = 90; assert.throws(() => W.buy(q, 'aste'), /weaker/);
+  for (const [id, x] of Object.entries(C.LANDS)) for (const n of x.by) assert.ok(n === 'home' || C.LANDS[n], id);
+});
+test('war: strength decides it, winners hold the land, losers pay, and high alarm brings one to you', () => {
+  const fight = (army, id) => { let w = 0; for (let i = 0; i < 300; i++) { const s = elect({ rng: i * 131 }); s.world.army = army; s.world.lands[id].tie = 'free'; s.world.war = { id, front: 50, theirs: false, extra: 0, weeks: 0 }; for (let k = 0; k < 11 && s.world?.war && s.office; k++) { s.world.approval = 80; s.world.alarm = 0; W.worldMonday(s); s.matter = null; } if (s.world.lands[id].tie === 'held') w++; } return w / 300; };
+  const strong = fight(80, 'doru'), even = fight(32, 'doru'), weak = fight(14, 'doru'); assert.ok(strong > .95, String(strong)); assert.ok(even > .15 && even < .85, String(even)); assert.ok(weak < .16, String(weak));
+  let hit = 0; for (let i = 0; i < 400; i++) { const s = elect({ rng: i * 53 }); s.world.alarm = 90; W.worldMonday(s); if (s.world.war) { hit++; assert.ok(s.world.war.theirs); } } near(hit / 400, C.WORLD.coalition.p, .08, 'attacks');
+});
+test('taking every country makes you ruler; zero approval throws you out; an heir keeps the chair', () => {
+  const s = elect(); for (const id in C.LANDS) s.world.lands[id].tie = 'held'; s.world.lands.bell = { str: 16, rel: 90, tie: 'free' }; W.buy(s, 'bell'); assert.equal(W.power(s), 1); assert.ok(s.world.won); assert.equal(s.alert.title, 'Ruler of the world');
+  s.alert = null; const h = structuredClone(s); h.over = 'stress'; h.kid = { name: 'Micah', look: {} }; const n = D.inherit(h, 3); assert.ok(n.office); assert.equal(n.world.approval, 40); assert.equal(n.record, 0);
+  s.world.approval = .5; W.worldMonday(s); assert.equal(s.office, false); assert.equal(s.pol.influence, 40); assert.ok(W.power(s) > .3 && W.power(s) < .7); L.sleep(s);
+  const old = life(); for (const k of ['pol', 'world', 'office', 'matter', 'record', 'past']) delete old[k]; old.log = [{ day: 1, text: 'Busted. The weed money is gone', amount: 0 }]; L.upgrade(old); assert.equal(old.record, 1); L.work(old, 1); L.sleep(old);
 });
