@@ -70,8 +70,10 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 - After the first session a contract arrives every Saturday: fight it by hand, go on the odds, or turn it down. Half pay for a loss, 20% extra for a knockout. Being knocked out costs the next Saturday.
 - Six rungs of three wins, then the title. A loss sets you back a win. Purses run from $300 to $1M, and a following adds up to half again. As champion every Saturday is a defence: $500,000, 7% more each time, against better and better opponents. Losing the belt means winning it back.
 - From Club pro up, one contract in five comes with a fixer: three times the purse, in dirty cash, to lose. It counts as a loss (a champion loses the belt), and 12% of the time the commission notices: a fine of half the bribe, four weeks out, and a bust on your record.
+- Or take the bribe and win. You keep both, and within two to four days his people arrive: give it back, or hold the door in a short game (your rating and any compound guards help). If they get in they take one and a half times the bribe, dirty money first, and you miss three weeks. No fixer calls for 12 weeks after.
+- A professional trainer costs $15,000 once and works your weakest side every night, at a solid 75%, with no game and no hour spent. A session of your own that night replaces it.
 - The career adds Motion (1 up to 85, then 3 a defence to 160), followers with every fight, and 1 influence a week while you hold the belt.
-- After quitting, a camp trains you every day for $300. There is no boxing in office, and a career ends with its boxer.
+- There is no boxing in office, and a career ends with its boxer.
 - In simulation a dedicated boxer wins the title around week 37 to 48, and reaches politics around week 83 to 92 instead of 122.
 
 ## People

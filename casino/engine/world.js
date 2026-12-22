@@ -29,7 +29,7 @@ export function takeOffice(s) {
   const old = s.world, lands = old?.lands || Object.fromEntries(ALL.map((id) => [id, { str: C.LANDS[id].str, rel: Math.round(30 + rand(s) * 25), tie: 'free' }]));
   s.world = { lands, army: Math.max(W.army, old?.army || 0), approval: W.approval, alarm: 0, orders: 0, did: {}, war: null, scale: Math.max(C.POLITICS.worth, netWorth(s)), title: 0, weeks: old?.weeks || 0, won: old?.won || false };
   const had = s.ops.drug || s.ops.gun; shutDown(s); if (had) note(s, 'Your side business was packed up overnight. There was never anything there.', 0, 'crime');
-  s.box.card = null; s.box.camp = false; s.office = true; s.world.orders = ordersFor(s); s.world.title = W.titles.findLastIndex(([n]) => power(s) >= n); s.court = 0; s.fines = null; s.owed = 0; s.strikes = 0; feel(s, 40);
+  s.box.card = null; s.box.hunt = null; s.office = true; s.world.orders = ordersFor(s); s.world.title = W.titles.findLastIndex(([n]) => power(s) >= n); s.court = 0; s.fines = null; s.owed = 0; s.strikes = 0; feel(s, 40);
   note(s, `Sworn in as president of ${C.HOMELAND}.`, 0, 'good');
   tell(s, { kind: 'say', good: true, title: `President of ${C.HOMELAND}`, text: 'A hand on the book, a cold morning, a million people. The state pays your bills from now on.' + (had ? ' The drug business is gone: no compound, no crew, no trace.' : ''), more: 'Money stopped being the point some time ago. There are thirteen other countries on the map.' });
 }

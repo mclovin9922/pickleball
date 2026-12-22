@@ -381,7 +381,6 @@ test('the food truck is the one business you can run around a job, and only one 
 test('boxing: one drill a night, better work adds more, and it slows near the top', () => {
   const s = life(); assert.equal(E.motion(s), 0); const g = X.drill(s, 'speed', 1); assert.ok(g > 1 && s.box.joined && s.hours === 1); assert.equal(E.motion(s), 1); assert.throws(() => X.drill(s, 'power', 1), /night/); s.day++; assert.throws(() => X.drill(s, 'luck', 1));
   assert.ok(X.gain(s, 'speed', 0) > 0 && X.gain(s, 'speed', 0) < X.gain(s, 'speed', 1) / 2); s.box.speed = 99.9; assert.ok(X.gain(s, 'speed', 1) <= .1); s.hours = 3; assert.throws(() => X.drill(s, 'power', 1), /late/);
-  assert.throws(() => X.setCamp(s, true), /Quit/); const q = boxer({ quit: true, clean: 1000 }); X.setCamp(q, true); X.campNight(q); X.campNight(q); assert.equal(q.clean, 700); assert.ok(X.rating(q) > C.BOX.start);
 });
 test('boxing: a contract every Saturday once you train, never before, and it must be answered', () => {
   const s = life({ roll: 0, clean: 1e4, day: 5 }); L.sleep(s); assert.equal(s.box.card, null);
@@ -407,4 +406,21 @@ test('boxing: a fixer pays dirty cash to lose, and sometimes the commission noti
     s.day = 34; X.fightDay(s); assert.equal(!!s.box.card, !r.caught); s.day = 41; X.fightDay(s); assert.ok(s.box.card); seen += r.caught; }
   near(offers / N, .2, .03, 'offers'); near(seen / offers, .12, .05, 'caught');
   const s = boxer({ day: 6 }, { tier: 1 }); for (let i = 0; i < 100; i++) { X.fightDay(s); assert.ok(!s.box.card.fix); } s.box.card.fix = 5; X.refuseFix(s); assert.ok(s.box.card && !s.box.card.fix); assert.equal(L.dirtyTotal(s), 0);
+});
+const card = (o = {}) => ({ name: 'x', face: 1, str: 30, purse: 1000, last: false, ...o });
+test('boxing: a trainer costs $15,000 once and trains you every night', () => {
+  const s = life({ clean: 15000, roll: 0, evening: true, hours: 3 }); X.hireTrainer(s); assert.equal(s.clean, 0); assert.throws(() => X.hireTrainer(s), /already/); assert.throws(() => X.hireTrainer(life({ clean: 14999 })));
+  for (let d = 0; d < 3; d++) { const r = X.rating(s); L.sleep(s); s.event = null; assert.ok(X.rating(s) > r); } near(s.box.speed, s.box.guard, .001, 'evenly'); assert.equal(s.clean, 0);
+  X.drill(s, 'speed', 1); const r = X.rating(s); X.trainerNight(s); assert.equal(X.rating(s), r, 'once a night'); s.day++; s.office = true; X.trainerNight(s); assert.equal(X.rating(s), r);
+  const old = life(); old.box = { ...old.box, camp: true }; delete old.box.trainer; delete old.box.burnt; L.upgrade(old); assert.equal(old.box.trainer, true); assert.equal(old.box.burnt, 0); assert.ok(!('camp' in old.box));
+});
+test('boxing: take the bribe and win, and they come for it', () => {
+  const take = (o = {}, c = {}) => { const s = boxer({ day: 6, clean: 100, page: { followers: 0, last: 0, deal: 7, posts: [] }, ...o }, { tier: 3, card: card({ fix: 3000, ...c }) }); X.doubleCross(s); assert.equal(s.dirty.loose, 3000); assert.throws(() => X.decline(s), /took the money/); assert.throws(() => X.throwFight(s)); return s; };
+  const l = take(); X.settleFight(l, .3); assert.equal(l.box.hunt, null); assert.equal(l.dirty.loose, 3000); assert.equal(l.record, 0);
+  const s = take(); s.roll = 0; assert.equal(X.settleFight(s, .7).crossed, 3000); assert.equal(s.clean, 1100); assert.equal(X.hunted(s), false); s.day = s.box.hunt.day; assert.ok(X.hunted(s) && s.day >= 8 && s.day <= 10); s.paidWeek = 9; assert.throws(() => L.sleep(s), /door/);
+  const pay = structuredClone(s), win = structuredClone(s), lose = structuredClone(s), broke = Object.assign(structuredClone(s), { clean: 0, dirty: { drug: 0, gun: 0, loose: 5 } });
+  X.payHunt(pay); assert.equal(pay.dirty.loose, 0); assert.equal(pay.clean, 1100); assert.equal(pay.box.hunt, null);
+  assert.ok(X.settleHunt(win, .8).held); assert.equal(win.dirty.loose, 3000); assert.equal(X.settleHunt(lose, .2).lost, 4100); assert.equal(lose.clean, 0); assert.equal(L.dirtyTotal(lose), 0); assert.ok(lose.stress <= 90 && !lose.over);
+  assert.throws(() => X.payHunt(broke), /have/); assert.equal(X.settleHunt(broke, 0).lost, 5);
+  win.box.tier = 5; win.day = 13; for (let i = 0; i < 200; i++) { X.fightDay(win); assert.ok(!win.box.card.fix); } win.day = 97; let n = 0; for (let i = 0; i < 200; i++) { X.fightDay(win); n += !!win.box.card.fix; } assert.ok(n > 15);
 });

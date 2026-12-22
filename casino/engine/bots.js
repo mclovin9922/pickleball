@@ -83,7 +83,7 @@ export function botDay(s, bot, skill) {
   while (s.jailed.length) B.answerRunner(s, spare(s) > s.jailed[0].cost); if (s.raid) Tf.settleRaid(s);
   if (s.shark && spare(s) > s.shark.owe) D.payShark(s, s.shark.owe);
   if (s.offer) E.answerDeal(s, true); if (s.matter) { const q = Q.matterText(s); Q.answerMatter(s, !q.a[1] || spare(s) > q.a[1]); }
-  if (s.box.card) Bx.settleFight(s);
+  if (s.box.card) Bx.settleFight(s); if (Bx.hunted(s)) Bx.settleHunt(s, .8);
   const step = F.wantsAsking(s); if (step === 'marry') F.marry(s, true); else if (step) F.haveKid(s, 'Micah');
   if (s.event) L.answer(s, s.clean > 400 - C.EVENTS[s.event].a[1] || C.EVENTS[s.event].a[1] >= 0 ? /* can afford it */ 'a' : 'b');
   const task = () => { for (const t of L.tasks(s)) t === 'job' ? L.work(s, skill) : L.runOp(s, t, skill); };

@@ -232,11 +232,13 @@ export const PAGE = {
 // Boxing. `str` is an opponent's rating, against the average of your three (0 to 100). `fans` and `purse` are for a points win.
 const rung = (name, wins, str, purse, fans, motion) => ({ name, wins, str, purse, fans, motion });
 export const BOX = {
-  start: 8, gain: 1.15, hours: 1, camp: { cost: 300, score: .6 },
+  start: 8, gain: 1.15, hours: 1,
   drills: { speed: { name: 'Mitts', stat: 'Speed', play: ['spar', 'mitts'] }, power: { name: 'Heavy bag', stat: 'Power', play: ['spar', 'bag'] }, guard: { name: 'Slip line', stat: 'Guard', play: ['spar', 'slip'] } },
   tiers: [rung('Back rooms', 3, [6, 13], 300, 15, 1), rung('Amateur card', 3, [13, 23], 600, 50, 3), rung('Club pro', 3, [24, 34], 1800, 150, 6), rung('Regional', 3, [35, 45], 6000, 500, 12), rung('National', 3, [46, 56], 25000, 1500, 24), rung('World top ten', 3, [57, 67], 100000, 5000, 42), rung('Title shot', 1, [74, 74], 1e6, 25000, 60)],
   champ: { str: 74, rise: .5, purse: 5e5, grow: 1.07, fans: 10000, motion: 85, per: 3, max: 75 }, // each defence: a better opponent, a bigger purse
   fix: { tier: 2, chance: .2, pay: 3, caught: .12, fine: .5, ban: 4 }, // a fixer's offer to lose: `pay` times the purse in dirty cash; caught costs a share of it, a mark on the record and weeks out
+  trainer: { cost: 15000, score: .75 }, // one payment, for good: trains your weakest side every night you do not
+  cross: { days: [2, 4], str: [24, 8], base: 14, hold: .6, take: 1.5, hurt: 22, mood: 20, stress: 20, quiet: 12 }, // take the bribe and win: they come within days, and no fixer calls for `quiet` weeks
   names: ['Dutch Varga', 'Silas Orne', 'Bishop Kade', 'Manny Roque', 'Tull Brannigan', 'Ezra Pike', 'Iron Lou Castell', 'Teo Marchetti', 'Gus Halloran', 'Niko Brandt', 'Quill Osei', 'Rafe Dumont', 'Sonny Achterberg', 'Cass Obuya', 'Milo Trask', 'Big Wen Sorrel'],
 };
 

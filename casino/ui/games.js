@@ -41,7 +41,7 @@ const SCRUB = { plate: 'Scrub the plates', car: 'Wash the car', floor: 'Mop the 
 const SPOT = { cars: ['Spot the problem', 'One car is missing a wheel. Tap it.'], cams: ['Watch the cameras', 'One screen has an intruder. Tap it.'], cards: ['Catch the cheat', 'One card is marked. Tap it.'], plans: ['Check the plans', 'One room has no door. Tap it.'] };
 const SIMON = { spin: ['Learn the routine', 'Watch the moves, then repeat them.', ['Left', 'Up', 'Down', 'Right']], cockpit: ['Pre-flight checks', 'Watch the switches, then repeat them.', ['Fuel', 'Flaps', 'Gear', 'Radio']] };
 const CHANGE = { till: ['Work the till', 'Give exact change.'], chips: ['Pay the table', 'Blackjack pays 3 to 2. Pay the exact winnings.'] };
-const BATTLE = { field: ['Lead the battle', 'Pick the unit that beats theirs, then tap the lane.'] }, DEFEND = { raid: ['Hold the gate', 'Tap them before they reach the wall.'] };
+const BATTLE = { field: ['Lead the battle', 'Pick the unit that beats theirs, then tap the lane.'] }, DEFEND = { raid: ['Hold the gate', 'Tap them before they reach the wall.'], door: ['Hold the door', 'Tap them before they reach your door.'] };
 const SPAR = { mitts: ['Work the mitts', 'Hit each pad as the ring closes on it. Dead centre counts for more.'], bag: ['Heavy bag', 'The bag swings. Hit the mark as the ring closes on it.'], slip: ['Slip line', 'Gloves come from both sides. Meet each one as the ring closes.'] }, FIGHT = { ring: ['Fight night', 'Hit the gold marks. Tap the red glove to slip the punch.'] };
 const TITLES = { spar: SPAR, fight: FIGHT, battle: BATTLE, defend: DEFEND, sort: SORT, order: LAYERS, timing: TIMING, hold: HOLD, route: ROUTE, weigh: WEIGH, spot: SPOT, simon: SIMON, change: CHANGE };
 export function about([kind, theme]) {
