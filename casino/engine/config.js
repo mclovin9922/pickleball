@@ -74,6 +74,14 @@ export const OPS = { // delay: days until the first run. fine: added to Sunday's
   meth:    { name: 'Meth',    slot: 'drug', cost: 20000, daily: 1040, bust: 0.09, delay: 5, fine: 1200, play: [['hold', 'heat'], ['route', 'drop']] },
   guns:    { name: 'Guns',    slot: 'gun',  cost: 35000, daily: 800, bust: 0.12, delay: 7, fine: 1750, play: [['order', 'crate'], ['route', 'drop']] },
 };
+/** Upgrades to the drug business. `x` multiplies the take, `does` is how well hired hands work, `cut` is the runners' share, `risk` multiplies the bust chance. */
+export const TRADE = {
+  heat: .01, // bust chance added per step of size
+  size: { name: 'Quantity', steps: [{ name: 'Kitchen table', x: 1 }, { name: 'Back room', x: 1.75, cost: 3000 }, { name: 'Lock-up', x: 3, cost: 12000 }, { name: 'Warehouse', x: 5, cost: 50000 }, { name: 'Two warehouses', x: 9, cost: 300000 }, { name: 'The whole dock', x: 18, cost: 1200000 }] },
+  grade: { name: 'Quality', steps: [{ name: 'Street', x: 1 }, { name: 'Clean', x: 1.3, cost: 5000 }, { name: 'Strong', x: 1.6, cost: 20000 }, { name: 'Pure', x: 2, cost: 120000 }, { name: 'Asked for by name', x: 2.5, cost: 800000 }] },
+  auto: { name: 'Automation', steps: [{ name: 'By hand', does: 0 }, { name: 'Hired help', does: .5, cost: 4000 }, { name: 'Packing line', does: .75, cost: 25000 }, { name: 'Full plant', does: 1, cost: 250000 }] },
+  run: { name: 'Runners', steps: [{ name: 'Just you', does: 0, cut: 0, risk: 1 }, { name: 'Two runners', does: .6, cut: .15, risk: 1, cost: 6000 }, { name: 'A network', does: .8, cut: .12, risk: .5, cost: 40000 }, { name: 'Cut-outs', does: 1, cut: .1, risk: .25, cost: 300000 }] },
+};
 export const SLOPPY = { below: 0.4, heat: 0.02 }; // each run scored under this raises Monday's bust chance
 
 // `down` is what you put in and get back on sale; rent is what reaches you after the mortgage.

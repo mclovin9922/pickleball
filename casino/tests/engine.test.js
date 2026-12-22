@@ -10,6 +10,7 @@ import * as D from '../engine/fate.js';
 import * as K from '../engine/casino.js';
 import * as Q from '../engine/politics.js';
 import * as W from '../engine/world.js';
+import * as B from '../engine/trade.js';
 import * as P from '../engine/puzzles.js';
 import { simulate, botDay } from '../engine/bots.js';
 
@@ -259,4 +260,25 @@ test('taking every country makes you ruler; zero approval throws you out; an hei
   s.alert = null; const h = structuredClone(s); h.over = 'stress'; h.kid = { name: 'Micah', look: {} }; const n = D.inherit(h, 3); assert.ok(n.office); assert.equal(n.world.approval, 40); assert.equal(n.record, 0);
   s.world.approval = .5; W.worldMonday(s); assert.equal(s.office, false); assert.equal(s.pol.influence, 40); assert.ok(W.power(s) > .3 && W.power(s) < .7); L.sleep(s);
   const old = life(); for (const k of ['pol', 'world', 'office', 'matter', 'record', 'past']) delete old[k]; old.log = [{ day: 1, text: 'Busted. The weed money is gone', amount: 0 }]; L.upgrade(old); assert.equal(old.record, 1); L.work(old, 1); L.sleep(old);
+});
+
+const dealer = (trade = {}, over = {}) => life({ clean: 2e6, mood: 60, ops: { drug: { tier: 'weed', start: 1 }, gun: null }, trade: { size: 0, grade: 0, auto: 0, run: 0, ...trade }, ...over });
+test('trade: size and quality multiply the take, runners take a cut, guns only pay the cut', () => {
+  const take = (t, slot = 'drug') => { const s = dealer(t, { day: 1, done: { job: true }, ops: { drug: { tier: 'weed', start: 1 }, gun: { tier: 'guns', start: -9 } } }); return L.runOp(s, slot, 1); };
+  assert.equal(take({}), 120); assert.equal(take({ size: 2, grade: 1 }), 120 * 3 * 1.3); assert.equal(take({ run: 1 }), 102); assert.equal(take({ size: 5, grade: 4 }, 'gun'), 800);
+  const s = dealer(); for (const k of ['size', 'grade', 'auto', 'run']) { const had = s.clean, c = B.nextStep(s, k).cost; B.improve(s, k); assert.equal(s.clean, had - c); } while (B.nextStep(s, 'grade')) B.improve(s, 'grade'); assert.throws(() => B.improve(s, 'grade'), /better/); assert.throws(() => B.improve(life({ clean: 1e6 }), 'size'), /side job/);
+  for (const v of Object.values(C.TRADE)) v.steps?.slice(2).forEach((x, i) => assert.ok(x.cost > v.steps[i + 1].cost));
+});
+test('trade: machines pack, runners deliver, and together the business runs itself', () => {
+  const todo = (t, day) => L.tasks(dealer(t, { day, done: { job: true } })).includes('drug'); // weed packs on odd days and delivers on even ones
+  assert.deepEqual([todo({}, 1), todo({}, 2)], [true, true]); assert.deepEqual([todo({ auto: 1 }, 1), todo({ auto: 1 }, 2)], [false, true]); assert.deepEqual([todo({ run: 1 }, 1), todo({ run: 1 }, 2)], [true, false]); assert.deepEqual([todo({ auto: 1, run: 1 }, 1), todo({ auto: 1, run: 1 }, 2)], [false, false]);
+  const s = dealer({ auto: 3, run: 3 }, { done: { job: true } }); L.sleep(s); assert.equal(s.dirty.drug, 108); // full skill, less 10%
+  const d = dealer({ auto: 0 }, { day: 1, done: { job: true } }); L.runOp(d, 'drug', 1); B.improve(d, 'auto'); L.sleep(d); assert.equal(d.dirty.drug, 120); // never paid twice in a day
+  const old = life(); delete old.trade; L.upgrade(old); assert.equal(old.trade.size, 0);
+});
+test('trade: size draws the police, runners keep every bust off you', () => {
+  near(L.bustChance(dealer({ size: 5 }), 'drug'), .08, 1e-9, 'heat'); near(L.bustChance(dealer({ size: 5, run: 3 }), 'drug'), .02, 1e-9, 'cover');
+  const go = (t) => { let n = 0; for (let i = 0; i < 1500; i++) { const s = dealer(t, { rng: i * 977, day: 7, paidWeek: 1, clean: 1000, dirty: { drug: 5000, gun: 0, loose: 0 }, done: { drug: true }, ops: { drug: { tier: 'meth', start: -9 }, gun: null } }); L.sleep(s); if (s.dirty.drug) continue; n++;
+    if (t.run) { assert.equal(s.record, 0); assert.equal(s.court, 0); assert.equal(s.stress, 0); assert.equal(s.alert.kind, 'fall'); } else { assert.equal(s.record, 1); assert.equal(s.court, 1200 * (1 + (t.size || 0))); assert.ok(s.stress > 20); } } return n / 1500; };
+  near(go({}), .09, .025, 'alone'); near(go({ size: 2 }), .11, .025, 'bigger'); near(go({ run: 1 }), .09, .025, 'runner'); near(go({ run: 2 }), .045, .02, 'network');
 });

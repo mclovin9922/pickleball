@@ -8,6 +8,7 @@ import * as E from './empire.js';
 import * as K from './casino.js';
 import * as Q from './politics.js';
 import * as W from './world.js';
+import * as B from './trade.js';
 
 /** Bets every dirty dollar once on baccarat banker, in equal hands within the house limit. */
 export function launder(s) {
@@ -17,10 +18,13 @@ export function launder(s) {
   K.leave(s);
 }
 const spare = (s) => s.clean - L.billsTotal(s) - 150;
+/** Which upgrades the bots buy, in order: [upgrade, up to step, once the product pays this much a day]. */
+export const PLAN = [['size', 1, 120], ['run', 1, 220], ['size', 2, 400], ['grade', 1, 400], ['auto', 1, 680], ['size', 3, 1000]];
 const crime = (s) => {
   if (L.weekday(s) === 6) launder(s);
   const best = Object.keys(C.OPS).filter((k) => C.OPS[k].slot === 'drug' && C.OPS[k].cost <= spare(s)).at(-1), have = s.ops.drug ? C.OPS[s.ops.drug.tier].cost : 0;
   if (best && C.OPS[best].cost > have) L.startOp(s, best);
+  if (s.ops.drug) for (const [k, to, from] of PLAN) { const n = B.nextStep(s, k), daily = C.OPS[s.ops.drug.tier].daily; if (n && s.trade[k] < to && daily >= from && spare(s) > n.cost) B.improve(s, k); }
   if (!s.ops.gun && spare(s) >= C.OPS.guns.cost) L.startOp(s, 'guns');
 };
 const property = (s) => { for (const p of s.props) if (p.broken && spare(s) >= C.PROPS[p.type].repair) L.repair(s, p.id); for (const t of ['building', 'duplex', 'house', 'studio']) while (spare(s) >= C.PROPS[t].down) L.buyProp(s, t); };

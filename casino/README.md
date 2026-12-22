@@ -11,6 +11,7 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 | `engine/config.js`, `jobs.js` | Every number: jobs, pay, tax, bills, crimes, property, stocks, evenings, life events |
 | `engine/life.js`, `casino.js`, `puzzles.js` | The rules, casino games and puzzle makers. No DOM, seeded randomness |
 | `engine/family.js`, `fate.js` | Partners, marriage, a child; stress, forced sales, the loan shark, heirs |
+| `engine/trade.js`, `ui/trade.js` | Drug business upgrades and the room that shows them |
 | `engine/page.js` | Posts, followers, sponsors |
 | `engine/politics.js` | Influence, laws, gifts, the criminal record, the election |
 | `engine/world.js` | The presidency: orders, allies, clients, wars, revolts |
@@ -64,6 +65,14 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 - At the next Motion level, with a bond of 50, you may marry: half the tax and 10% more weekly income. The level after that brings a child, for another 10% off.
 - Divorce takes half of clean money, stocks and credit, and every second company, possession and property, dearest first with you keeping the first. Dirty money is untouched.
 
+## The operation
+
+- Four upgrades, bought under Side jobs. They carry over between products and survive a bust.
+- Quantity: 1.75 to 18 times the product, and 1 point more bust chance and a bigger fine per step. Quality: 1.3 to 2.5 times the price.
+- Automation does the making and packing. Runners do every drop, guns included, for 15% down to 10% of the take. With both, a drug business needs no shifts at all.
+- With runners a bust costs the week's cash and nothing else: no fine, stress or record. Better networks halve, then quarter, the chance. A viral risky post is the exception, since that is you on camera.
+- Scripted players quit around week 32 with no upgrades, 23 buying size alone (usually with a record), and 25 with runners early (36 in 60 with a clean record).
+
 ## Power
 
 - Politics opens at $1B and the Motion of a household name, and stays open. Its prices are a share of what you are worth, so they never stop mattering.
@@ -73,7 +82,7 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 - In office the state pays your bills and the war room replaces the street as the main screen. Three orders a week, up to five as you grow, one per country. Win countries over, ally, buy, undermine or invade them. Countries are invented.
 - Grabbing land raises world alarm, and at 55 others attack. An even war is won about half the time if you keep sending reserves, and mostly stalls if you do not. Held countries can revolt, mostly under 50% approval. At 0% approval you are removed, half your holdings leave, and you can run again.
 - Holding all thirteen makes you ruler of the world. If you die in office, an heir keeps the chair with 20 less approval.
-- The scripted player enters politics around week 139, takes office around 163 and rules everything around 225. A trillion arrives around week 192, inside that.
+- The scripted player enters politics around week 121, takes office around 144 and rules everything around 205. A trillion arrives around week 172, inside that.
 
 ## Failing
 
@@ -85,6 +94,6 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 
 Company profits are taxed at 20%, so marriage still matters after quitting.
 
-A scripted player in `engine/bots.js` (`mogul`) is free around week 31 and a trillionaire about 160 weeks after that, helped by the laws it passes. It takes every deal, and never uses credit or gambles beyond washing cash.
+A scripted player in `engine/bots.js` (`mogul`) is free around week 26 and a trillionaire about 145 weeks after that, helped by the laws it passes. It takes every deal, and never uses credit or gambles beyond washing cash.
 
 This replaces the V1 spec's economy.
