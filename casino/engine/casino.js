@@ -3,7 +3,7 @@
 import { law } from './politics.js';
 import { perks } from './empire.js';
 import { tableMood } from './fate.js';
-import { SLOT, HOMES, ODDS, NUMBER } from './config.js';
+import { SLOT, HOMES, ODDS, NUMBER, WAR } from './config.js';
 import { r2, rand, dirtyTotal, note, usd } from './life.js';
 
 const fail = (m) => { throw new Error(m); };
@@ -191,10 +191,13 @@ export function slots(s, bet) {
 
 // ---- casino war: 6 decks, ace high. On a tie, surrender half or match the bet and go to war.
 const high = (c) => (rankOf(c) + 12) % 13;
+const TIE = 23 / 311; // two cards of one rank from six decks
+/** Two cards, the higher one to the player `p` of the time. */
+function flip(s, used, p) { const a = draw(s, used, 6), b = draw(s, used, 6), mine = rand(s) < p; return (high(a) > high(b)) === mine ? [a, b] : [b, a]; }
 export function war(s, bet) {
   if (s.casino.war) fail('Settle the tie first.');
   bet = r2(bet); limit(s, bet); stake(s, bet);
-  const used = [], p = draw(s, used, 6), d = draw(s, used, 6);
+  const used = [], [p, d] = flip(s, used, WAR);
   if (high(p) === high(d)) { s.casino.war = { used, p, d, bet }; return { p, d, tie: true, total: bet, back: 0 }; }
   const back = high(p) > high(d) ? bet * 2 : 0; pay(s, back);
   return { p, d, total: bet, back };
@@ -203,7 +206,7 @@ export function warTie(s, fight) {
   const w = s.casino.war || fail('No tie to settle.');
   if (!fight) { const back = r2(w.bet / 2); pay(s, back); s.casino.war = null; return { p: w.p, d: w.d, total: w.bet, back, gaveUp: true }; }
   stake(s, w.bet);
-  const p = draw(s, w.used, 6), d = draw(s, w.used, 6);
+  const [p, d] = flip(s, w.used, (WAR - TIE) / (1 - TIE)); // a second tie wins too, and counts in the 75%
   const back = high(p) >= high(d) ? r2(w.bet * 4) : 0; // both bets pay 1:1
   pay(s, back); s.casino.war = null;
   return { p, d, total: r2(w.bet * 2), back };

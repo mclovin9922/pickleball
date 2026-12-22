@@ -79,7 +79,7 @@ function slotsView(s) {
 function warView(s) {
   const w = s.casino.war, r = T.res, c = w || (r?.p !== undefined && !sum(bets()) ? r : null), side = (k, name, x, d) => `<div class="seat"><h3>${name}</h3>${c ? hand(k, [x], false, () => d) : '<div class="cards empty"><div class="card slot"></div></div>'}</div>`;
   return `<div class="war"><div class="hands two">${side('you', 'You', c?.p, 0)}<span class="vs">vs</span>${side('dealer', 'Dealer', c?.d, 420)}</div><div class="spots one">${spot('main', '1 to 1', w ? w.bet : T.busy ? sum(T.last.war) : bets().main, w || T.busy)}</div></div>
-   ${w && !T.busy ? `<p class="msg" aria-live="polite"><b>Tie</b><span>Match your bet and draw again, or give up half.</span></p><div class="moves two"><button class="play" data-act="fight" ${K.bankroll(s) < w.bet ? 'disabled' : ''}>Go to war, ${usd(w.bet)}</button><button data-act="yield">Give up half</button></div>` : message(s, sum(bets()) ? 'Ready to flip.' : 'High card wins. Tap chips to bet.') + rail(s)}`;
+   ${w && !T.busy ? `<p class="msg" aria-live="polite"><b>Tie</b><span>Match your bet and draw again, or give up half.</span></p><div class="moves two"><button class="play" data-act="fight" ${K.bankroll(s) < w.bet ? 'disabled' : ''}>Go to war, ${usd(w.bet)}</button><button data-act="yield">Give up half</button></div>` : message(s, sum(bets()) ? 'Ready to flip.' : 'High card wins, and you win 3 in 4. Tap chips to bet.') + rail(s)}`;
 }
 const VIEW = { roulette, blackjack, baccarat, slots: slotsView, war: warView };
 const purse = (s) => ({ d: dirtyTotal(s), chips: s.casino.chips, clean: s.clean });
