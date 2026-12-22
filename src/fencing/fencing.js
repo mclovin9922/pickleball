@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Ragdoll } from '../ragdoll.js';
 import { makeCrowd, stands, updateCrowd } from '../gfx.js';
-import { Bout, FENCE, dirOf, rightOf } from '../sports/fencing/bout.js';
+import { Bout, FENCE, dirOf, rightOf, zoneOf } from '../sports/fencing/bout.js';
 import { FenceBot } from '../sports/fencing/bot.js';
 
 const $ = (id) => document.getElementById(id);
@@ -70,23 +70,23 @@ const swords = [0, 1].map((i) => {
 
 // ---------- game ----------
 const S = { mode: 'menu', level: 0.3, bout: null, bot: null, seen: null, msgT: 0, parryFlash: 0 };
-const inp = { fwd: 0, side: 0, lunge: false, parry: false, height: 0.5 };
-const ui = { u: false, d: false, p: false, go: false }, keys = { w: false, s: false, a: false, d: false, u: false, dn: false, p: false, go: false };
+const inp = { fwd: 0, side: 0, sx: 0, sy: 0, dodge: false };
+const ui = { dodge: false }, keys = { w: false, s: false, a: false, d: false, i: false, k: false, j: false, l: false, dodge: false };
 let tNow = 0, excite = 0, last = null, acc = 0;
 const camGoal = new THREE.Vector3(), lookGoal = new THREE.Vector3(), look = new THREE.Vector3();
 
 function begin() {
   const seed = (Math.random() * 1e6) | 0;
   S.bout = new Bout(seed); S.bot = new FenceBot(S.bout, 1, S.level, seed);
-  S.mode = 'bout'; S.seen = null; inp.height = 0.5;
+  S.mode = 'bout'; S.seen = null; stick.reset(); sword.reset();
   $('menu').classList.add('hide');
-  for (const id of ['stL', 'padR', 'hgt']) $(id).classList.remove('hide');
+  for (const id of ['stL', 'stR', 'bDodge']) $(id).classList.remove('hide');
   $('sY').textContent = $('sC').textContent = '0';
   snapCamera();
 }
 function over() {
   S.mode = 'menu';
-  for (const id of ['stL', 'padR', 'hgt']) $(id).classList.add('hide');
+  for (const id of ['stL', 'stR', 'bDodge']) $(id).classList.add('hide');
   const w = S.bout.winner, b = S.bout;
   $('menu').classList.remove('hide');
   $('menu').querySelector('h1').textContent = w === 0 ? 'You win!' : 'CPU wins';
@@ -111,27 +111,32 @@ class Stick {
   reset() { this.x = this.y = 0; this.on = false; this.id = null; this.draw(); }
   draw() { this.knob.style.transform = `translate(${(this.x * (this.el.clientWidth / 2 - 8)).toFixed(0)}px, ${(-this.y * (this.el.clientHeight / 2 - 8)).toFixed(0)}px)`; }
 }
-const stick = new Stick($('stL'));
+const stick = new Stick($('stL')), sword = new Stick($('stR'));
 
 function readInput(dt) {
-  // left stick: up steps toward them, down backs off, sideways circles them
+  // left stick: up steps toward them, down backs off, sideways circles them. Right stick: the sword.
   const kf = (keys.w ? 1 : 0) - (keys.s ? 1 : 0), ks = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
   inp.fwd = clamp(stick.y + kf, -1, 1); inp.side = clamp(stick.x + ks, -1, 1);
-  inp.parry = keys.p || ui.p;
-  inp.lunge = keys.go || ui.go;
-  const du = (keys.u || ui.u ? 1 : 0) - (keys.dn || ui.d ? 1 : 0);
-  inp.height = clamp(inp.height + du * 1.4 * dt, 0, 1);
-  $('hgt').firstElementChild.style.bottom = `calc(${(inp.height * 100).toFixed(0)}% - 3px)`;
-  $('bGo').classList.toggle('on', inp.lunge); $('bP').classList.toggle('on', inp.parry);
+  const kx = (keys.l ? 1 : 0) - (keys.j ? 1 : 0), ky = (keys.i ? 1 : 0) - (keys.k ? 1 : 0);
+  inp.sx = clamp(sword.x + kx, -1, 1); inp.sy = clamp(sword.y + ky, -1, 1);
+  inp.dodge = keys.dodge || ui.dodge;
+  const me = S.bout.f[0];
+  $('bDodge').classList.toggle('cool', me.dodgeCd > 0 || me.stam < FENCE.DODGE_COST);
+  $('bDodge').textContent = me.dodgeCd > 0 ? me.dodgeCd.toFixed(1) : 'DODGE';
 }
 
 function messages() {
   const b = S.bout;
   $('sY').textContent = b.score[0]; $('sC').textContent = b.score[1];
+  $('stamY').style.width = (100 * b.f[0].stam / FENCE.STAMINA).toFixed(0) + '%'; $('stamC').style.width = (100 * b.f[1].stam / FENCE.STAMINA).toFixed(0) + '%';
   $('sub').textContent = b.sudden ? 'Sudden death' : b.phase === 'live' || b.phase === 'point' ? Math.max(0, FENCE.TIME - b.t).toFixed(0) + ' s' : 'En garde';
   if (b.last !== S.seen) {
     S.seen = b.last;
-    if (b.last && b.last.kind === 'parry') { S.parryFlash = 0.9; $('msg').innerHTML = `<div class="big">Parried!</div><div class="sm">${b.last.who === 0 ? 'Hit back now' : 'Watch the riposte'}</div>`; }
+    const K = b.last && b.last.kind, mine = b.last && b.last.who === 0;
+    if (K === 'parry') { S.parryFlash = 0.9; $('msg').innerHTML = `<div class="big">Parried!</div><div class="sm">${mine ? 'Hit back now' : 'Watch the riposte'}</div>`; }
+    if (K === 'block') { S.parryFlash = 0.6; $('msg').innerHTML = `<div class="big">Blocked</div>`; }
+    if (K === 'broken') { S.parryFlash = 0.9; $('msg').innerHTML = `<div class="big">Guard broken</div><div class="sm">${mine ? 'Out of stamina' : 'Press the attack'}</div>`; }
+    if (K === 'dodged') { S.parryFlash = 0.6; $('msg').innerHTML = `<div class="big">Dodged</div>`; }
     if (b.last && b.last.kind === 'touch') { excite = 1; $('msg').innerHTML = `<div class="big">${b.last.who === 0 ? 'Touch!' : 'Touch, CPU'}</div><div class="sm">${b.last.reason}</div>`; }
     if (b.last && b.last.kind === 'double') $('msg').innerHTML = `<div class="big">No point</div><div class="sm">Both of you hit</div>`;
   }
@@ -143,21 +148,27 @@ function messages() {
 function pose() {
   const b = S.bout;
   b.f.forEach((f, i) => {
-    const body = bodies[i], A = (pose.A ||= [{}, {}].map(() => ({ side: 1, pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, acc: { x: 0, y: 0, z: 0 }, paddle: { p: { x: 0, y: 1, z: 0 }, n: { x: 0, y: 1, z: 0 } }, speed: () => 0, lv: new THREE.Vector3() })))[i];
-    const bal = b.bal[i], d = b.bladeDir(f), r = rightOf(f), face = dirOf(f);
-    A.yaw = Math.atan2(face.x, -face.z);
-    A.pos.x = f.pos.x; A.pos.z = f.pos.z;
-    A.vel.x = f.vel.x; A.vel.z = f.vel.z;
-    A.acc.x = f.st === 'lunge' ? -face.x * 40 : 0; A.acc.z = f.st === 'lunge' ? -face.z * 40 : 0;
+    const body = bodies[i], A = (pose.A ||= [{}, {}].map(() => ({ side: 1, pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, acc: { x: 0, y: 0, z: 0 }, paddle: { p: { x: 0, y: 1, z: 0 }, n: { x: 0, y: 1, z: 0 } }, speed: () => 0, lv: new THREE.Vector3(), sv: { x: 0, y: 0 } })))[i];
+    const d = dirOf(f), r = rightOf(f);
+    A.yaw = Math.atan2(d.x, -d.z);
+    A.pos.x = f.pos.x; A.pos.z = f.pos.z; A.vel.x = f.vel.x; A.vel.z = f.vel.z;
+    A.acc.x = f.st === 'active' ? -d.x * 40 : 0; A.acc.z = f.st === 'active' ? -d.z * 40 : 0;
     A.speed = () => Math.hypot(f.vel.x, f.vel.z);
-    A.leanVec = A.lv.set(face.x * bal.lam * 0.7, 0, face.z * bal.lam * 0.7);
-    const reach = 0.3 + 0.55 * f.e + (f.st === 'parry' ? 0.12 : 0);
-    A.paddle.p.x = f.pos.x + d.x * (reach + 0.1) + r.x * 0.18; A.paddle.p.z = f.pos.z + d.z * (reach + 0.1) + r.z * 0.18; A.paddle.p.y = 0.85 + 0.7 * f.hgt;
+    A.leanVec = A.lv.set(0, 0, 0);
+    // where the blade is: the stick while guarding, drawn back to the side it will strike from, then swept across
+    let vx = f.s.x, vy = f.s.y, fw = 0.7;
+    const hx = f.hold.x, hy = f.hold.y;
+    if (f.st === 'windup') { const u = Math.min(1, f.t / f.windT); vx = hx; vy = hy; fw = 0.35 - 0.1 * u; }
+    else if (f.st === 'active') { const u = Math.min(1, f.t / FENCE.ACTIVE); vx = lerp(hx, -hx, u); vy = lerp(hy, -hy, u); fw = 0.95; }
+    else if (f.st === 'recover') { vx = -hx; vy = -hy; fw = 0.6; }
+    // the visible blade eases to where the stick is so it never snaps
+    A.sv.x += (vx - A.sv.x) * Math.min(1, DT * 2 * (f.st === 'active' ? 40 : 14)); A.sv.y += (vy - A.sv.y) * Math.min(1, DT * 2 * (f.st === 'active' ? 40 : 14));
+    const bx = A.sv.x, by = A.sv.y;
+    A.paddle.p.x = f.pos.x + d.x * 0.5 + r.x * (0.22 + 0.18 * bx); A.paddle.p.z = f.pos.z + d.z * 0.5 + r.z * (0.22 + 0.18 * bx);
+    A.paddle.p.y = 1.15 + 0.3 * by;
     body.update(DT * 2, A);
-    // the sword sits in the hand and points toward the height the blade is aimed at
     const sw = swords[i], hand = new THREE.Vector3(A.paddle.p.x, A.paddle.p.y, A.paddle.p.z).addScaledVector(body.handle, 0.22);
-    const tipY = FENCE.H_LOW + (FENCE.H_HIGH - FENCE.H_LOW) * f.hgt + 0.35 * bal.lam;
-    const dir = new THREE.Vector3(d.x * 0.9, clamp((tipY - hand.y) / 0.9, -0.6, 0.6) + (f.st === 'parry' ? 0.15 : 0), d.z * 0.9).normalize();
+    const dir = new THREE.Vector3(d.x * fw + r.x * bx * 0.7, by * 0.7, d.z * fw + r.z * bx * 0.7).normalize();
     sw.position.copy(hand);
     sw.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
   });
@@ -206,12 +217,12 @@ function hold(id, key) {
   const off = (e) => { e.preventDefault(); ui[key] = false; };
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
 }
-hold('bU', 'u'); hold('bD', 'd'); hold('bP', 'p'); hold('bGo', 'go');
-const MAP = { ArrowLeft: 'a', a: 'a', ArrowRight: 'd', d: 'd', ArrowUp: 'w', w: 'w', ArrowDown: 's', s: 's', ' ': 'go', Shift: 'p', p: 'p', e: 'u', q: 'dn' };
+hold('bDodge', 'dodge');
+const MAP = { ArrowLeft: 'a', a: 'a', ArrowRight: 'd', d: 'd', ArrowUp: 'w', w: 'w', ArrowDown: 's', s: 's', ' ': 'dodge', i: 'i', k: 'k', j: 'j', l: 'l' };
 addEventListener('keydown', (e) => { const k = MAP[e.key]; if (k) { keys[k] = true; e.preventDefault(); } });
 addEventListener('keyup', (e) => { const k = MAP[e.key]; if (k) keys[k] = false; });
 $('mStart').onclick = begin;
 for (const x of document.querySelectorAll('[data-lvl]')) x.onclick = () => { S.level = +x.dataset.lvl; document.querySelectorAll('[data-lvl]').forEach((y) => y.classList.toggle('on', y === x)); };
 
-window.__fence = { S, inp, ui, keys, begin, tick, bodies, camera, renderer, stick };
+window.__fence = { S, inp, ui, keys, begin, tick, bodies, camera, renderer, stick, sword };
 if (!manual) requestAnimationFrame(frame);

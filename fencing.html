@@ -32,6 +32,9 @@
   .go { width:150px; height:110px; font-size:22px; font-weight:900; background:var(--b); color:var(--ink); }
   #hgt { position:fixed; right:calc(196px + 14px); bottom:calc(22px + env(safe-area-inset-bottom)); width:10px; height:96px; background:rgba(13,27,42,.6); border-radius:6px; }
   #hgt i { position:absolute; left:-4px; width:18px; height:6px; border-radius:3px; background:var(--b); bottom:50%; }
+  .st { height:6px; background:rgba(255,255,255,.2); border-radius:3px; margin-top:4px; overflow:hidden; } .st i { display:block; height:100%; width:100%; background:var(--a); }
+  #bDodge.cool { opacity:.45; }
+  .stick b { position:absolute; left:0; right:0; top:-22px; text-align:center; font-size:12px; letter-spacing:.08em; text-transform:uppercase; opacity:.85; }
   .vs { text-align:center; } .vs b { font-size:28px; }
   .go:active, .go.on { background:#ffd166; }
   #menu { position:fixed; inset:0; background:rgba(13,27,42,.82); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; }
@@ -46,20 +49,20 @@
 <body>
 <canvas id="c"></canvas>
 <div class="top">
-  <div class="card"><small>You</small><b id="sY">0</b></div>
+  <div class="card"><small>You</small><b id="sY">0</b><div class="st"><i id="stamY"></i></div></div>
   <div class="card vs"><small id="tm">First to 5</small><b id="sub">En garde</b></div>
-  <div class="card" style="text-align:right"><small>CPU</small><b id="sC">0</b></div>
+  <div class="card" style="text-align:right"><small>CPU</small><b id="sC">0</b><div class="st"><i id="stamC"></i></div></div>
 </div>
 <div id="msg"></div>
 <div class="stick hide" id="stL" style="left:18px"><i></i></div>
-<div id="hgt" class="hide"><i></i></div>
-<div class="pad r hide" id="padR"><div style="display:flex;flex-direction:column;gap:8px"><button class="loft" id="bU">▲</button><button class="loft" id="bD">▼</button></div><div style="display:flex;flex-direction:column;gap:8px"><button class="loft" id="bP" style="width:150px;height:50px;font-size:16px;font-weight:800">PARRY</button><button class="go" id="bGo" style="height:52px">STRIKE</button></div></div>
+<div class="stick hide" id="stR" style="right:18px"><i></i><b>Sword</b></div>
+<button class="go hide" id="bDodge" style="position:fixed;right:190px;bottom:calc(30px + env(safe-area-inset-bottom));width:96px;height:96px;border-radius:48px;font-size:15px">DODGE</button>
 <div id="menu">
   <h1>Fencing</h1>
-  <p>First to five touches in a round arena. Circle your opponent, strike, parry, and sidestep their thrusts. Striking throws you off balance, so catch yourself with your feet.</p>
+  <p>First to five touches in a round arena. Duel with a sword you steer yourself.</p>
   <button id="mStart">Start bout</button>
   <div class="row"><button data-lvl="0.3" class="on">Easy</button><button data-lvl="0.6">Medium</button><button data-lvl="0.9">Pro</button></div>
-  <p>Left stick: step toward them, back off, or circle. STRIKE lunges the way you face, so sidestep theirs. Hold PARRY at their blade height (▲▼) to block, then hit back.</p>
+  <p>Left stick walks and circles. Right stick is your sword: hold it where you want to guard, and raise it just as their blade arrives to parry. To strike, swipe it across the middle. One DODGE, on a cooldown, costs stamina.</p>
   <a href="./index.html" style="color:#fff;opacity:.7">Back to pickleball</a>
 </div>
 <script type="module" src="./src/fencing/fencing.js"></script>
