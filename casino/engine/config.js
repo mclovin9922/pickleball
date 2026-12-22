@@ -244,8 +244,8 @@ export const BOX = {
 
 // The tables lean 2.5 to 3% to the player (war about 1%). `zero`: when roulette lands on 0, every other bet comes back times this.
 // `natural`, `player`, `banker`, `tie`: total returned per $1. `rakeback`: share of a losing week paid back on Monday.
-/** Total returned per $1 when a number you bet comes up: 72 to 1 on a 1 in 37 chance, a 97% edge. */
-export const NUMBER = 73;
+/** Total returned per $1 when a number you bet comes up: 48 to 1 on a 1 in 37 chance, a 32% edge. */
+export const NUMBER = 49;
 export const ODDS = { zero: 2, natural: 3.25, player: 2.09, banker: 2.03, tie: 10.8, rakeback: .2 };
 export const SLOT = { // weights per 20-stop reel; `pay` (three alike) and `pair` (exactly two, anywhere) are the total returned per $1. Returns 102.6%, and 51% of spins win.
   symbols: [
