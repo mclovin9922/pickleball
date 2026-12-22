@@ -63,7 +63,9 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 
 ## Failing
 
-- Mood falls nightly, and further with crime runs, gambling losses, heavy debt, a shark, lost collateral, divorce, or over a week without company. Under 30 it builds stress; at 100 stress you die (about two weeks at rock bottom). A mood of 50 heals it.
+- A clean crime run costs no mood or stress. Being caught costs 25 mood and adds 30 stress (never past 90 from a bust alone).
+- An evening is three hours. Nightly activities, at home or out, take one to three and can each be done once a night. Weekly ones work once a week and do far more for mood and stress. Better homes add a fire, a pool and a private chef.
+- Mood falls nightly, and further with gambling losses, heavy debt, a shark, lost collateral, divorce, or over a week without company. Under 30 it builds stress; at 100 stress you die (about two weeks at rock bottom). A mood of 50 heals it.
 - If a forced sale does not cover a debt, a loan shark lends 1.25 times it plus $300, and wants 1.5 times that in four weeks. Refuse and that life ends. Default, or go broke again first, and he comes for you.
 - With a child you carry on as them: everything left passes on, less 40% of the clean cash. Crime, dirty money and the shark's debt do not.
 

@@ -51,7 +51,9 @@ export function botDay(s, bot, skill) {
   task(); BOTS[bot].day(s); task();
   P.post(s, false);
   const p = s.partner, idle = s.day - s.social;
-  if (!s.evening) L.evening(s, s.stress > 45 && s.clean > 300 ? 'doctor' : p && p.bond < 85 && L.eveningCost(s, C.EVENINGS.date) < spare(s) ? 'date' : p ? 'stay' : s.called !== L.week(s) ? 'call' : (s.mood < 55 || idle > 4) && spare(s) > 100 ? (E.level(s) ? 'out' : 'gym') : s.pet ? 'pet' : 'rest');
+  const can = (id) => { const e = C.EVENINGS[id], c = L.eveningCost(s, e); return !(s.evening || s.did.includes(id) || e.hours > L.hoursLeft(s) || (e.partner && !p) || (e.pet && !s.pet) || (e.kid && !s.kid) || s.home < (e.home || 0) || (e.weekly && s.weekly[id] === L.week(s)) || (e.weekend && L.weekday(s) < 5) || (c && c * 4 > spare(s))); };
+  const want = [s.stress > 25 && 'doctor', p && p.bond < 80 && 'date', (s.mood < 60 || s.stress > 20) && 'spa', (s.mood < 60 || idle > 4) && 'call', idle > 4 && 'gym', !p && E.level(s) && s.mood < 80 && 'out', p && 'stay', 'pet', 'kid', 'cook', 'record', 'film', 'read', 'rest'];
+  for (const id of want) if (id && can(id)) L.evening(s, id);
   if (s.meet) F.answerMeet(s, true);
   if (L.billsNight(s)) {
     const due = L.billsTotal(s);

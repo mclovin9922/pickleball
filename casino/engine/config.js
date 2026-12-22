@@ -97,10 +97,11 @@ export const STOCKS = {
   MOON: { name: 'Moonshot Labs', cls: 'wild', start: 12 }, DRIL: { name: 'Wildcat Drilling', cls: 'wild', start: 20 },
 };
 
-// Mood runs 0 to 100 and drifts down daily. One evening activity a day.
+// Mood runs 0 to 100 and drifts down daily. Each evening has EVENING_HOURS to spend.
 export const MOOD = { start: 60, drift: 6, high: 70, bonus: 0.05, low: 25, penalty: 0.15 };
 // Below `below` mood, stress climbs by base to base+more a night; at `calm` or better it heals. At 100 you die.
-export const STRESS = { below: 30, base: 2, more: 6, calm: 50, heal: 4, warn: [45, 75], idle: 7, debtShare: .5, gamble: 18, run: 1 };
+export const STRESS = { below: 30, base: 2, more: 6, calm: 50, heal: 4, warn: [45, 75], idle: 7, debtShare: .5, gamble: 18,
+  caught: { mood: 25, stress: 30, cap: 90 } }; // a bust: straight onto stress, but never past `cap`, so it cannot kill in one night
 export const SHARK = { lend: 1.25, float: 300, back: 1.5, weeks: 4 }; // lends 1.25x the debt plus a float, wants 1.5x that back
 /** Someone you may meet from Local face up. bond runs 0 to 100 and fades nightly; at 0 they go. */
 export const FAMILY = {
@@ -112,15 +113,32 @@ export const FAMILY = {
     build: { f: ['lean', 'curvy'], m: ['lean', 'broad'] }, hair: { f: ['waves', 'long', 'bob', 'updo', 'afro', 'locs'], m: ['crop', 'slick', 'afro', 'locs', 'buzz', 'waves'] }, extra: { f: ['none', 'glasses', 'earrings'], m: ['none', 'stubble', 'beard', 'moustache', 'glasses'] } },
   lines: { out: ['took the stool next to yours and stole an olive.', 'is the only other person here not looking at a phone.', 'beat you to the last table, then offered you half of it.'], gym: ['asks if you are done with that bench. You are now.', 'has been counting your reps, badly.'], seen: ['was seated beside you, and is also bored of the speeches.', 'heard who you were an hour ago and came over anyway.'], stroll: ['is waiting for the same light to change.', 'just dropped a bag of oranges at your feet.', 'asks you for directions, then for your name.'] },
 };
+export const EVENING_HOURS = 3;
+/** `hours` out of an evening (0 takes all that is left), each once a night. `stress` is how much comes off. `away` ones are listed under Go out. `weekly` ones work once a week and do far more. */
 export const EVENINGS = {
-  rest: { name: 'Night in', cost: 0, mood: 5, line: 'A whisky, an old film, asleep by eleven.' },
-  call: { name: 'Call family', cost: 0, mood: 12, weekly: true, social: true, line: 'An hour on the phone with family. It helped.' },
-  gym:  { name: 'Gym', cost: 12, mood: 10, social: true, line: 'An hour with the heavy bag. Head clear.' },
-  out:  { name: 'Night out', cost: 45, mood: 18, social: true, line: 'Two drinks became four. Worth it.' },
-  date: { name: 'Date night', cost: 'date', mood: 16, bond: 14, partner: true, social: true, line: 'A long dinner. Neither of you checked the time.' },
-  stay: { name: 'Stay in together', cost: 0, mood: 8, bond: 5, partner: true, social: true, line: 'Takeaway, the sofa, and a film you both talked through.' },
-  doctor: { name: 'See a doctor', cost: 150, mood: 2, stress: 25, line: 'Pills, a lecture, and a slower pulse.' },
-  pet:  { name: 'Play with pet', cost: 0, mood: 9, pet: true, line: 'Good company, no questions asked.' },
+  cook:   { name: 'Cook a proper meal', hours: 1, cost: 15, mood: 4, stress: 1, line: 'Garlic, butter, the good pan. It came out right.' },
+  film:   { name: 'Watch a film', hours: 1, cost: 0, mood: 3, stress: 2, line: 'An old heist film. They always forget the driver.' },
+  read:   { name: 'Read', hours: 1, cost: 0, mood: 2, stress: 3, line: 'Forty pages, and not one thought about work.' },
+  record: { name: 'Put a record on', hours: 1, cost: 0, mood: 4, stress: 1, line: 'Side A, then side B, with the lights off.' },
+  bath:   { name: 'Long hot bath', hours: 1, cost: 0, mood: 1, stress: 4, line: 'You stayed in until the water went cold.' },
+  train:  { name: 'Train at home', hours: 1, cost: 0, mood: 2, stress: 3, line: 'Push-ups on the rug until your arms gave out.' },
+  pet:    { name: 'Play with pet', hours: 1, cost: 0, mood: 5, stress: 2, pet: true, line: 'Good company, no questions asked.' },
+  kid:    { name: 'Bedtime story', hours: 1, cost: 0, mood: 5, stress: 2, kid: true, line: 'One more page, then another. Out cold by the third.' },
+  fire:   { name: 'Sit by the fire', hours: 1, cost: 0, mood: 4, stress: 4, home: 2, line: 'A log on, a glass poured, nobody talking.' },
+  pool:   { name: 'Swim in the pool', hours: 1, cost: 0, mood: 5, stress: 5, home: 3, line: 'Twenty slow lengths with the city lit up below.' },
+  gym:    { name: 'Gym', away: true, hours: 2, cost: 12, mood: 8, stress: 5, social: true, line: 'An hour with the heavy bag. Head clear.' },
+  stay:   { name: 'Stay in together', hours: 2, cost: 0, mood: 7, stress: 4, bond: 5, partner: true, social: true, line: 'Takeaway, the sofa, and a film you both talked through.' },
+  date:   { name: 'Date night', away: true, hours: 3, cost: 'date', mood: 14, stress: 5, bond: 14, partner: true, social: true, line: 'A long dinner. Neither of you checked the time.' },
+  out:    { name: 'Night out', away: true, hours: 3, cost: 45, mood: 15, stress: 4, social: true, line: 'Two drinks became four. Worth it.' },
+  rest:   { name: 'Early night', hours: 0, cost: 0, mood: 5, stress: 3, line: 'A whisky, an old film, asleep by ten.' },
+  call:   { name: 'Call family', hours: 1, cost: 0, mood: 16, stress: 10, weekly: true, social: true, line: 'An hour on the phone with family. It helped.' },
+  doctor: { name: 'See a doctor', hours: 1, cost: 150, mood: 5, stress: 35, weekly: true, line: 'Pills, a lecture, and a slower pulse.' },
+  spa:    { name: 'Massage and steam', hours: 2, cost: 120, mood: 18, stress: 25, weekly: true, line: 'An hour under someone’s elbows, then steam until you forgot your name.' },
+  cards:  { name: 'Poker with friends', hours: 3, cost: 60, mood: 28, stress: 14, weekly: true, social: true, line: 'Small stakes, loud table. Nobody left before two.' },
+  fish:   { name: 'Fish off the pier', hours: 3, cost: 0, mood: 16, stress: 22, weekly: true, line: 'Caught nothing. Did not matter.' },
+  dinner: { name: 'Throw a dinner', hours: 3, cost: 250, mood: 35, stress: 18, bond: 8, weekly: true, social: true, line: 'Eight people round your table, and every plate came back empty.' },
+  away:   { name: 'Weekend away', hours: 3, cost: 600, mood: 45, stress: 45, bond: 12, weekly: true, weekend: true, social: true, line: 'A room by the sea, and your phone in a drawer.' },
+  chef:   { name: 'Private chef', hours: 2, cost: 5000, mood: 35, stress: 35, bond: 8, weekly: true, home: 4, line: 'Seven courses at your own table, and somebody else washed up.' },
 };
 // Things that happen. Each choice: label, cash, mood, and optionally pet or need (cash you must hold).
 export const EVENTS = {

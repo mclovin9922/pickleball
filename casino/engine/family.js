@@ -1,6 +1,7 @@
 // Meeting someone, keeping them, marriage, a child, and what each does to your money. No DOM.
 import * as C from './config.js';
 import { r2, rand, note, away, fail, feel, usd } from './life.js';
+import { tell } from './fate.js';
 import { level, motionBase, firmValue } from './empire.js';
 
 const F = C.FAMILY, pick = (s, a) => a[Math.floor(rand(s) * a.length)];
@@ -69,7 +70,7 @@ const val = (s, x) => (x ? C.PROPS[x.type].down - x.loan : C.HOMES[s.home].down)
 export function familyNight(s) {
   const p = s.partner; if (!p) return; const was = p.bond;
   p.bond = Math.max(0, p.bond - F.fade - (s.mood < F.mood ? F.low : 0) - (level(s) < p.floor ? F.slipped : 0));
-  if (p.bond <= 0) { const married = p.married, r = part(s, 'It had been cold for weeks'); s.alert = { kind: married ? 'divorce' : 'breakup', name: p.name, ...r }; }
-  else if (was >= F.warn && p.bond < F.warn) { s.alert = { kind: 'cold', name: p.name }; note(s, `${p.name} is pulling away. Make time, or it ends.`, 0, 'bad'); }
+  if (p.bond <= 0) { const married = p.married, r = part(s, 'It had been cold for weeks'); tell(s, { kind: married ? 'divorce' : 'breakup', name: p.name, ...r }); }
+  else if (was >= F.warn && p.bond < F.warn) { tell(s, { kind: 'cold', name: p.name }); note(s, `${p.name} is pulling away. Make time, or it ends.`, 0, 'bad'); }
 }
 export const dateCost = (s) => Math.max(60, Math.round(C.MOTION[level(s)].seen * .2));

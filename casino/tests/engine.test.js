@@ -68,8 +68,8 @@ test('house limit applies to every game, in every district', () => {
   C.HOMES.forEach((h, i) => { const s = life({ clean: 1e7, home: i, quiet: true }), lim = (s.home = i, K.maxBet(s)), over = lim + 1; assert.ok(lim >= h.max); K.enter(s);
     for (const f of [() => K.roulette(s, { red: lim, n1: 1 }), () => K.bjDeal(s, over), () => K.baccarat(s, { player: lim, tie: 1 }), () => K.slots(s, over), () => K.war(s, over)]) assert.throws(f, /limit/); assert.equal(K.bankroll(s), 1e7); K.roulette(s, { red: lim }); });
 });
-test('evenings and events: one evening a day, choices change cash, mood and pets', () => {
-  const s = life({ clean: 100, mood: 50 }); L.evening(s, 'out'); assert.equal(s.clean, 55); assert.equal(s.mood, 68); assert.throws(() => L.evening(s, 'rest'));
+test('evenings and events: three hours a night, choices change cash, mood and pets', () => {
+  const s = life({ clean: 100, mood: 50 }); L.evening(s, 'out'); assert.equal(s.clean, 55); assert.equal(s.mood, 65); assert.throws(() => L.evening(s, 'rest'));
   s.event = 'cat'; L.answer(s, 'a'); assert.equal(s.pet, 'cat'); assert.ok(L.bills(s).some((b) => b.name === 'Cat food')); s.event = 'friend'; assert.throws(() => L.answer(s, 'a')); L.answer(s, 'b');
 });
 test('laundering: dirty first, only wagered money comes out clean', () => {
@@ -195,4 +195,19 @@ test('sponsors sign at each milestone, pay a bonus once, and the weekly fee step
   const s = life({ clean: 0, page: { followers: 2499, last: 0, deal: 0, posts: [] } }); Pg.post(s, false); assert.equal(s.clean, 16000); assert.equal(s.page.deal, 3);
   assert.deepEqual(Pg.reach(life(), 'safe'), [3, 8]); const big = life({ page: { followers: 50000, last: 0, deal: 5, posts: [] } }); assert.deepEqual(Pg.reach(big, 'risky'), [75, 125]);
   const old = life(); delete old.page; delete old.fines; L.upgrade(old); Pg.post(old, false);
+});
+
+test('evenings: hours add up, nightly things repeat every night, weekly ones once a week and hit harder', () => {
+  const s = life({ clean: 5000, mood: 40, stress: 60 }); L.evening(s, 'read'); assert.equal(s.stress, 57); assert.throws(() => L.evening(s, 'read'), /already/); assert.throws(() => L.evening(s, 'out'), /3 hours/); assert.ok(!s.evening);
+  L.evening(s, 'film'); L.evening(s, 'call'); assert.ok(s.evening); assert.throws(() => L.evening(s, 'bath'), /over/);
+  s.done.job = true; L.sleep(s); s.event = null; assert.equal(L.hoursLeft(s), 3); L.evening(s, 'read'); assert.throws(() => L.evening(s, 'call'), /Once a week/); L.evening(s, 'rest'); assert.ok(s.evening);
+  s.day = 8; s.hours = 0; s.did = []; s.evening = false; L.evening(s, 'call'); assert.throws(() => L.evening(s, 'pool'), /home/); assert.throws(() => L.evening(s, 'away'), /weekend|hours/);
+  const all = Object.values(C.EVENINGS), per = (w, k) => { const x = all.filter((e) => !!e.weekly === w && e.hours); return x.reduce((t, e) => t + e[k], 0) / x.reduce((t, e) => t + e.hours, 0); };
+  assert.ok(per(true, 'mood') > 2 * per(false, 'mood')); assert.ok(per(true, 'stress') > 3 * per(false, 'stress')); assert.ok(all.filter((e) => !e.weekly).length >= 14);
+});
+test('running crime costs no mood; getting caught costs a lot of mood and stress, but cannot kill on the spot', () => {
+  const s = life({ mood: 60, ops: { drug: { tier: 'weed', start: 1 }, gun: null } }); L.runOp(s, 'drug', .9); assert.equal(s.mood, 60); assert.equal(s.stress, 0);
+  D.caught(s); assert.equal(s.mood, 35); assert.equal(s.stress, 30); D.caught(s); D.caught(s); D.caught(s); assert.equal(s.stress, 90); s.stress = 95; D.caught(s); assert.equal(s.stress, 95);
+  let hit = 0; for (let i = 0; i < 400 && !hit; i++) { const q = life({ rng: i * 977, day: 7, paidWeek: 1, mood: 60, clean: 100, dirty: { drug: 0, gun: 500, loose: 0 }, ops: { drug: null, gun: { tier: 'guns', start: 1 } }, done: { gun: true } }); L.sleep(q); if (q.alert?.kind === 'caught') { hit = 1; assert.equal(q.alert.lost, 500); assert.ok(q.stress > 25); assert.equal(q.court, C.OPS.guns.fine); } } assert.ok(hit);
+  const a = life(); D.tell(a, { kind: 'caught' }); D.tell(a, { kind: 'cold' }); D.tell(a, { kind: 'stress' }); assert.equal(a.alert.then.then.kind, 'stress');
 });

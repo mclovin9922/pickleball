@@ -11,12 +11,16 @@ export function strains(s) {
   if (idle > X.idle * 2) out.push(['Weeks without company', -4]); else if (idle > X.idle) out.push(['No life outside work', -2]);
   return out;
 }
+/** Queues something the player must see. Several in one night are shown in turn. */
+export function tell(s, a) { if (!s.alert) { s.alert = a; return; } let x = s.alert; while (x.then) x = x.then; x.then = a; }
+/** Being busted: a hard knock to mood, and stress that takes real rest to clear. */
+export function caught(s) { const c = X.caught; feel(s, -c.mood); s.stress = Math.max(s.stress, Math.min(c.cap, s.stress + c.stress)); }
 export function stressNight(s) {
   for (const [, d] of strains(s)) feel(s, d);
   const was = s.stress;
   s.stress = Math.max(0, Math.min(100, s.stress + (s.mood < X.below ? X.base + (X.below - s.mood) / X.below * X.more : s.mood >= X.calm ? -X.heal : -1)));
   if (s.stress >= 100) { s.over = 'stress'; note(s, 'Your heart gave out.', 0, 'bad'); }
-  else for (const n of X.warn) if (was < n && s.stress >= n) { s.alert = { kind: 'stress', at: n }; note(s, n > 60 ? 'Chest pains. Lift your mood soon, or this kills you.' : 'Your hands shake in the mornings. The stress is building.', 0, 'bad'); }
+  else for (const n of X.warn) if (was < n && s.stress >= n) { tell(s, { kind: 'stress', at: n }); note(s, n > 60 ? 'Chest pains. Lift your mood soon, or this kills you.' : 'Your hands shake in the mornings. The stress is building.', 0, 'bad'); }
 }
 /** A night's result at the tables: losses hurt by how much of what you walked in with they were. */
 export function tableMood(s, diff, had) { if (diff < 0) feel(s, -Math.min(X.gamble, Math.round(60 * -diff / Math.max(1, had)))); else if (diff > 0) feel(s, 3); }

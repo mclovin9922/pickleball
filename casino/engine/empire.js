@@ -2,7 +2,7 @@
 import * as C from './config.js';
 import { taxShare, incomeBoost, mingle } from './family.js';
 import { liquidate, ruin } from './fate.js';
-import { r2, usd, rand, note, need, away, fail, feel, week } from './life.js';
+import { spend, r2, usd, rand, note, need, away, fail, feel, week } from './life.js';
 
 // ---- Motion: what your home and things say about you, plus buzz from being seen
 export const motionBase = (s) => C.HOMES[s.home].motion + s.things.reduce((t, id) => t + C.THINGS[id].motion, 0);
@@ -27,8 +27,8 @@ export const seenCost = (s) => perks(s).seen;
 /** An evening in public: costs more the bigger you are, and lifts Motion for a few weeks. */
 export function beSeen(s) {
   away(s);
-  if (s.evening) fail('One evening a day.'); const cost = seenCost(s), before = level(s); need(s, cost);
-  s.clean = r2(s.clean - cost); s.evening = true; s.buzz = Math.min(C.BUZZ.max, r2(s.buzz + C.BUZZ.night)); feel(s, 8); note(s, 'The right table on the right night. People noticed.', -cost, 'home'); rise(s, before); s.social = s.day; mingle(s, 'seen');
+  if (s.hours) fail('That takes the whole evening.'); const cost = seenCost(s), before = level(s); need(s, cost);
+  s.clean = r2(s.clean - cost); spend(s, C.EVENING_HOURS); s.buzz = Math.min(C.BUZZ.max, r2(s.buzz + C.BUZZ.night)); feel(s, 8); note(s, 'The right table on the right night. People noticed.', -cost, 'home'); rise(s, before); s.social = s.day; mingle(s, 'seen');
 }
 export const upkeep = (s) => Math.round(s.things.reduce((t, id) => t + C.THINGS[id].cost, 0) * C.UPKEEP);
 

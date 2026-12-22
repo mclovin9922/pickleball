@@ -2,7 +2,7 @@
 import * as C from './config.js';
 import { taxShare, incomeBoost, familyNight, mingle, dateCost } from './family.js';
 import { pageMonday, fineWeek } from './page.js';
-import { stressNight, sharkMonday, liquidate, ruin } from './fate.js';
+import { caught, tell, stressNight, sharkMonday, liquidate, ruin } from './fate.js';
 import { firmValue, dealValue, empireMonday, upkeep, level, perks } from './empire.js';
 
 export const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
@@ -23,7 +23,7 @@ export function rand(s) {
 export function newLife(seed, who = {}) {
   const s = {
     v: 2, seed: seed >>> 0, rng: seed | 0, day: 1, who, clean: 0, roll: 0, quit: false, earned: 0,
-    mood: C.MOOD.start, pet: null, evening: false, called: 0, event: null, seen: [],
+    mood: C.MOOD.start, pet: null, evening: false, hours: 0, did: [], weekly: {}, event: null, seen: [],
     done: {}, dirty: { drug: 0, gun: 0, loose: 0 }, ops: { drug: null, gun: null }, heat: { drug: 0, gun: 0 }, court: 0,
     home: 0, paidWeek: 0, owed: 0, strikes: 0, over: false,
     things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, props: [], nextId: 1, market: null, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: 1, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), fines: null, casino: { inside: false, chips: 0, bj: null, war: null },
@@ -119,7 +119,7 @@ export function runOp(s, slot, score) {
   const o = C.OPS[s.ops[slot].tier], pay = r2(o.daily * quality(score));
   s.dirty[slot] = r2(s.dirty[slot] + pay); s.done[slot] = true;
   const sloppy = score < C.SLOPPY.below; if (sloppy) s.heat[slot]++;
-  feel(s, -C.STRESS.run - (sloppy ? 2 : 0));
+  if (sloppy) feel(s, -1);
   note(s, `${o.name} run ${sloppy ? 'went badly. People noticed.' : 'done.'}`, pay, 'dirty');
   return pay;
 }
@@ -162,16 +162,23 @@ export function abandonOp(s, slot) {
 export const eveningCost = (s, e) => (e.cost === 'date' ? dateCost(s) : e.cost);
 /** A walk in your free time: a little mood once a day, and a chance of meeting someone. */
 export function stroll(s) { away(s); if (tasks(s).length || s.walked === s.day) return null; s.walked = s.day; feel(s, 3); return mingle(s, 'stroll'); }
+export const hoursLeft = (s) => C.EVENING_HOURS - s.hours;
+export const spend = (s, n) => { s.hours += n; s.evening = s.hours >= C.EVENING_HOURS; };
 export function evening(s, id) {
   away(s);
   const e = C.EVENINGS[id];
-  if (s.evening) fail('One evening a day.');
+  if (!e) fail('No such evening.'); if (s.evening) fail('The evening is over.');
+  if (s.did.includes(id)) fail('You already did that tonight.');
+  if (e.hours > hoursLeft(s)) fail(`That takes ${e.hours} hours, and you have ${hoursLeft(s)}.`);
   if (e.pet && !s.pet) fail('You have no pet.');
   if (e.partner && !s.partner) fail('You are not seeing anyone.');
-  if (e.weekly && s.called === week(s)) fail('You already called this week.');
+  if (e.kid && !s.kid) fail('You have no child.');
+  if (s.home < (e.home || 0)) fail('You need a better home for that.');
+  if (e.weekend && weekday(s) < 5) fail('That needs a weekend.');
+  if (e.weekly && s.weekly[id] === week(s)) fail('Once a week is enough for that.');
   const cost = eveningCost(s, e); if (cost) need(s, cost);
-  s.clean = r2(s.clean - cost); s.evening = true; if (e.weekly) s.called = week(s);
-  if (e.social) s.social = s.day; if (e.bond) s.partner.bond = Math.min(100, s.partner.bond + e.bond); if (e.stress) s.stress = Math.max(0, s.stress - e.stress);
+  s.clean = r2(s.clean - cost); spend(s, e.hours || hoursLeft(s)); s.did.push(id); if (e.weekly) s.weekly[id] = week(s);
+  if (e.social) s.social = s.day; if (e.bond && s.partner) s.partner.bond = Math.min(100, s.partner.bond + e.bond); if (e.stress) s.stress = Math.max(0, s.stress - e.stress);
   feel(s, e.mood); note(s, e.line, -cost, 'home'); if (id === 'out' || id === 'gym') mingle(s, id);
 }
 export function answer(s, side) {
@@ -259,9 +266,9 @@ export function sleep(s) {
   if (s.offer) fail('There is an offer to answer.');
   if (billsNight(s)) fail('The bills are due tonight.');
   if (s.quit) for (const slot of ['drug', 'gun']) if (s.ops[slot] && opReady(s, s.ops[slot])) {
-    const o = C.OPS[s.ops[slot].tier], pay = r2(o.daily * quality(C.FREEDOM.crew)); s.dirty[slot] = r2(s.dirty[slot] + pay); feel(s, -C.STRESS.run); note(s, `Your crew made the ${o.name.toLowerCase()} run.`, pay, 'dirty');
+    const o = C.OPS[s.ops[slot].tier], pay = r2(o.daily * quality(C.FREEDOM.crew)); s.dirty[slot] = r2(s.dirty[slot] + pay); note(s, `Your crew made the ${o.name.toLowerCase()} run.`, pay, 'dirty');
   }
-  s.meet = null; s.day++; s.done = {}; s.evening = false; feel(s, C.HOMES[s.home].mood - C.MOOD.drift);
+  s.meet = null; s.day++; s.done = {}; s.evening = false; s.hours = 0; s.did = []; feel(s, C.HOMES[s.home].mood - C.MOOD.drift);
   s.stats.best = Math.max(s.stats.best, netWorth(s));
   if (weekday(s) === 0) monday(s);
   if (!s.over) { familyNight(s); stressNight(s); }
@@ -274,7 +281,7 @@ export function sleep(s) {
 /** The next net worth milestone reached, if any, as its name. Call after money moves; each is reported once. */
 export function milestone(s) { let hit = null; const n = netWorth(s); while (C.MARKS[s.mark] && n >= C.MARKS[s.mark][0]) hit = C.MARKS[s.mark++]; if (hit) note(s, `Worth ${usd(hit[0])}. ${hit[1]}.`, 0, 'good'); return hit; }
 /** Brings a saved life from an older version up to date. */
-export function upgrade(s) { for (const [k, v] of Object.entries({ home: 0, things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), fines: null })) s[k] ??= v; return s; }
+export function upgrade(s) { for (const [k, v] of Object.entries({ home: 0, things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {} })) s[k] ??= v; return s; }
 function monday(s) {
   pageMonday(s); empireMonday(s); sharkMonday(s); if (s.over) return;
   for (const slot of ['drug', 'gun']) {
@@ -282,7 +289,7 @@ function monday(s) {
     const o = C.OPS[op.tier], chance = bustChance(s, slot);
     if (rand(s) < chance) {
       note(s, () => `Busted. The ${o.name.toLowerCase()} money is gone and a ${usd(o.fine)} fine lands on Sunday's bills.`, -s.dirty[slot], 'bad');
-      s.dirty[slot] = 0; s.court += o.fine; feel(s, -20);
+      tell(s, { kind: 'caught', op: o.name, lost: s.dirty[slot], fine: o.fine }); s.dirty[slot] = 0; s.court += o.fine; caught(s);
     } else note(s, () => `The police passed over your ${o.name.toLowerCase()} this week. The odds were ${pct(chance)}.`);
     s.heat[slot] = 0;
   }

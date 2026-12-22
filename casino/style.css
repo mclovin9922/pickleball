@@ -161,8 +161,8 @@ table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.3}th{text
 .strain i{background:#d9594b!important}.name .strain{height:5px;margin-top:3px}
 .pic.room{height:clamp(100px,22vh,250px);flex:none;display:flex;align-items:flex-end;justify-content:center;gap:4px;padding-bottom:6px;border-radius:8px}.room .win{width:min(20%,130px);height:44%;left:7%}.room .figure{height:100%;width:auto;display:block}.room span{display:block}.room .pet{position:static;width:auto;height:27%;flex:none}
 .meters{display:grid;grid-template-columns:1fr 1fr;gap:16px;font-size:15px;line-height:1.2}.kin{display:flex;gap:12px;align-items:center;background:var(--card);text-align:left;padding:6px 12px;flex:none}.kin>span:last-child{flex:1}.kin .mood{display:block}.face-sm{width:36px;height:42px;border-radius:5px;overflow:hidden;background:#43595f;flex:none}
-.acts.eve{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:0}.eve button{min-height:48px;font-size:15px;line-height:1.15;padding:4px}.bond{height:10px;margin:2px 0 10px}.stand.night-in{background:linear-gradient(#10161a,#3a2024)}
-@media(max-width:560px){.pic.room{height:18.5vh}.eve button{font-size:14px;min-height:44px}.acts.eve small{font-size:12px}}
+.bond{height:10px;margin:2px 0 10px}.stand.night-in{background:linear-gradient(#10161a,#3a2024)}
+@media(max-width:560px){.eve button{padding:4px 2px}}
 @media(prefers-reduced-motion:reduce){.folk{animation:none;transform:translateX(var(--a))}}
 
 /* your page */
@@ -170,3 +170,10 @@ table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.3}th{text
 .prof{display:flex;gap:16px;align-items:center;flex:none}.prof>div:last-child{flex:1}.prof .mood{margin:4px 0 6px}.prof p{line-height:1.3}
 .posts{display:grid;gap:8px;flex:none}.posts button{text-align:left;display:grid;padding:9px 14px;line-height:1.3}.posts button span{font-weight:400;font-size:15px}.posts p{line-height:1.35}
 .wall{flex:1;min-height:0;overflow:auto;display:grid;align-content:start}.wall article{display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.wall p{line-height:1.3}.wall small{color:var(--soft);font-size:14px}
+
+/* evenings */
+.tonight{display:grid;text-align:left;padding:13px 16px;line-height:1.3;flex:none;background:var(--peach);color:var(--ink)}.tonight b{font-size:19px}.tonight span{font-weight:600;font-size:15px}
+.hours{flex:none;display:flex;justify-content:space-between;align-items:center;font-size:17px;line-height:1.2}.hours span{display:flex;gap:5px}.hours i{width:34px;height:9px;border-radius:5px;background:var(--peach)}.hours .gone{background:#33444b}
+.tabs2{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#0c1619;border-radius:9px;padding:4px;flex:none}.tabs2 button{min-height:44px;line-height:1.15;padding:4px;background:none;color:var(--soft)}.tabs2 [aria-pressed=true]{background:#2d4048;color:#fff}.tabs2 small{display:block;font-weight:600;font-size:13px;opacity:.85}
+.eve{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.eve button{min-height:58px;padding:5px;line-height:1.2;display:grid;align-content:center;justify-items:center}.eve b{font-size:15px;line-height:1.15}.eve small{font-size:12px;font-weight:600;color:#d3dedd;white-space:nowrap}.eve i{font-style:normal}.eve .up{color:#ffd08a}.eve .dn{color:#9be0b8}
+@media(min-width:700px){.eve{grid-template-columns:repeat(4,1fr)}.eve button{min-height:66px}.eve b{font-size:16px}.eve small{font-size:14px}}
