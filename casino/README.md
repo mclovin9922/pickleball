@@ -11,7 +11,7 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 | `engine/config.js`, `jobs.js` | Every number: jobs, pay, tax, bills, crimes, property, stocks, evenings, life events |
 | `engine/life.js`, `casino.js`, `puzzles.js` | The rules, casino games and puzzle makers. No DOM, seeded randomness |
 | `ui/main.js`, `art.js`, `avatar.js` | Screens, the street, the character |
-| `ui/games.js` | Twelve shift games, themed per job. `peek.step()` lets a test play them |
+| `ui/games.js` | Eleven shift games, themed per job. `peek.step()` lets a test play them |
 
 ## How a week works
 
