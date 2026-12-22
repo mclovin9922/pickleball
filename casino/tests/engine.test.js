@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import * as C from '../engine/config.js';
 import * as L from '../engine/life.js';
 import * as E from '../engine/empire.js';
+import * as F from '../engine/family.js';
+import * as D from '../engine/fate.js';
 import * as K from '../engine/casino.js';
 import * as P from '../engine/puzzles.js';
 import { simulate, botDay } from '../engine/bots.js';
@@ -41,7 +43,7 @@ test('bills: Sunday gate, late fee, eviction on the third notice, creep', () => 
   const s = life({ day: 7, clean: 100 }), due = L.billsTotal(s); assert.throws(() => L.sleep(s)); assert.throws(() => L.payBills(s));
   L.payPart(s); assert.equal(s.clean, 0); near(s.owed, (due - 100) * 1.1, .02, 'owed'); L.sleep(s);
   s.day = 14; s.clean = 9999; L.payBills(s); assert.equal(s.strikes, 0); assert.equal(s.owed, 0);
-  const t = life(); for (const d of [7, 14, 21]) { t.day = d; assert.ok(!t.over); L.payPart(t); } assert.ok(t.over);
+  const t = life(); for (const d of [7, 14, 21]) { t.day = d; assert.ok(!t.over); L.payPart(t); } assert.ok(t.sharkOffer > 0 && !t.over);
   const w = life(); assert.ok(L.bills(w, 20)[0].amount > L.bills(w, 1)[0].amount);
 });
 test('property: rent, breakage until repaired, loan interest and seizure', () => {
@@ -120,4 +122,43 @@ test('milestones fire once each, up to a trillion, and big money reads short', (
 });
 test('a life saved before homes and Motion still loads and plays on', () => {
   const s = life({}); for (const k of ['home', 'things', 'buzz', 'firms', 'credit', 'offer', 'deals', 'mark']) delete s[k]; L.upgrade(s); assert.equal(typeof L.netWorth(s), 'number'); for (const t of L.tasks(s)) t === 'job' ? L.work(s, 1) : L.runOp(s, t, 1); L.sleep(s); assert.equal(s.day, 2);
+});
+
+const someone = (o = {}) => ({ name: 'Vera', sex: 'f', look: { skin: '#d9a47c', hair: 'bob', hairColor: '#15110f', top: '#23282c', build: 'lean', extra: 'none' }, since: 1, level: 1, floor: 1, bond: 60, married: false, said: -1, ...o });
+const known = ['suit', 'diver', 'coupe']; // 12 Motion: Local face
+test('meeting someone is chance, needs Local face and a decent mood, and happens at most once a day', () => {
+  const go = (o, where = 'out') => { let n = 0; for (let i = 0; i < 2000; i++) { const s = life({ rng: i * 977, quiet: true, things: known, mood: 60, ...o }); if (F.mingle(s, where)) n++; assert.equal(F.mingle(s, where), null); } return n / 2000; };
+  near(go({}), C.FAMILY.chance.out, .04, 'out'); near(go({}, 'stroll'), C.FAMILY.chance.stroll, .04, 'stroll'); assert.equal(go({ things: [] }), 0); assert.equal(go({ mood: 39 }), 0); assert.equal(go({ partner: someone() }), 0);
+  const s = life({ things: known, mood: 60, into: 'm' }); while (!s.meet) { s.metDay = 0; F.mingle(s, 'out'); } assert.equal(s.meet.sex, 'm'); F.answerMeet(s, true); assert.equal(s.partner.bond, 50); assert.equal(F.nextStep(s), null);
+});
+test('marriage waits for the next level and a strong bond, then halves tax and lifts income; a child cuts tax again', () => {
+  const pay = (o) => { const s = life({ roll: 18, day: 5, earned: 0, mood: 50, ...o }), c = s.clean; L.work(s, .8); return s.clean - c; }, g = 1150 / 5 * .92, tax = g * L.taxRate(g);
+  near(pay({}), g - tax, .02, 'single'); near(pay({ partner: someone({ married: true }) }), g * 1.1 - g * 1.1 * L.taxRate(g) * .5, .02, 'married'); near(pay({ partner: someone({ married: true }), kid: {} }), g * 1.1 - g * 1.1 * L.taxRate(g) * .4, .02, 'kid');
+  const s = life({ things: known, partner: someone() }); assert.equal(F.nextStep(s), null); s.things = [...known, 'chrono', 'saloon']; assert.equal(F.nextStep(s), 'marry'); s.partner.bond = 49; assert.equal(F.nextStep(s), null); s.partner.bond = 60;
+  F.marry(s, false); assert.equal(F.wantsAsking(s), null); assert.equal(F.nextStep(s), 'marry'); F.marry(s, true); assert.ok(s.partner.married); assert.equal(F.nextStep(s), null);
+  s.things.push('canvas', 'super'); assert.equal(F.nextStep(s), 'kid'); F.haveKid(s, 'Iris'); assert.equal(s.kid.name, 'Iris'); assert.equal(F.nextStep(s), null);
+  const e = life({ quit: true, firms: { truck: 5 } }), one = E.firmNet(e); e.partner = someone({ married: true }); near(E.firmNet(e) / one, 1.1 * .9 / .8, 1e-9, 'company tax');
+});
+test('neglect ends it; divorce takes half of clean money and assets and leaves dirty money alone', () => {
+  const s = life({ clean: 1000001, dirty: { drug: 500, gun: 0, loose: 7 }, home: 1, things: ['suit', 'diver', 'coupe', 'chrono'], firms: { truck: 4, club: 1 }, props: [{ id: 1, type: 'studio', loan: 0 }, { id: 2, type: 'house', loan: 0 }], partner: someone({ married: true, bond: 2 }), mood: 60, day: 2, ops: { drug: null, gun: null }, quiet: false });
+  F.familyNight(s); assert.equal(s.partner, null); assert.equal(s.alert.kind, 'divorce'); assert.equal(s.clean, 500000.5); assert.equal(L.dirtyTotal(s), 507); assert.deepEqual(s.things.sort(), ['chrono', 'diver']); assert.equal(Object.values(s.firms).reduce((a, b) => a + b), 3); assert.equal(s.props.length, 2); assert.equal(s.home, 0); assert.equal(s.mood, 25); // house kept, condo gone, studio kept
+  const d = life({ clean: 900, partner: someone({ bond: 1 }) }); F.familyNight(d); assert.equal(d.alert.kind, 'breakup'); assert.equal(d.clean, 900);
+});
+test('low mood builds stress, stress kills, good mood heals it', () => {
+  const s = life({ mood: 0, quiet: true }); let n = 0; while (!s.over && n < 99) { s.mood = 0; D.stressNight(s); n++; } assert.equal(s.over, 'stress'); assert.ok(n >= 12 && n <= 15, String(n)); assert.throws(() => L.sleep(s));
+  const c = life({ mood: 80, stress: 50 }); D.stressNight(c); assert.equal(c.stress, 46);
+  const l = life({ mood: 60 }); D.tableMood(l, -500, 1000); assert.equal(l.mood, 42); D.tableMood(l, -5, 1000); assert.equal(l.mood, 42);
+  const w = life({ day: 20, social: 1, credit: 0 }); assert.deepEqual(D.strains(w).map((x) => x[1]), [-4]);
+});
+test('ruin: assets are sold first, one shark loan is offered, and defaulting on it is fatal', () => {
+  const rich = life({ clean: 0, day: 21, strikes: 2, owed: 500, home: 1 }); L.payPart(rich); assert.ok(!rich.over && !rich.sharkOffer); assert.equal(rich.home, 0); assert.ok(rich.clean > 10000);
+  const s = life({ clean: 5, day: 21, strikes: 2, owed: 500, quiet: true }); L.payPart(s); const owed = s.sharkOffer; assert.ok(owed > 500 && !s.over); assert.throws(() => L.sleep(s), /answer/); D.answerShark(s, true); const t = D.sharkTerms(owed); assert.equal(s.shark.owe, t.owe); assert.equal(s.clean, L.r2(t.loan - owed)); assert.equal(s.shark.due, 50); assert.equal((s.shark.due - 1) % 7, 0);
+  const p = structuredClone(s); p.clean = 1e5; D.payShark(p, 1e9); assert.equal(p.shark, null);
+  s.day = s.shark.due; s.clean = 1; D.sharkMonday(s); assert.equal(s.over, 'sharks');
+  const no = life({ sharkOffer: 900 }); D.answerShark(no, false); assert.equal(no.over, 'evicted'); const twice = life({ shark: { owe: 10, due: 99 } }); D.ruin(twice, 50); assert.equal(twice.over, 'sharks');
+});
+test('a child inherits the estate, less 40% of the cash, and starts clean', () => {
+  const s = life({ clean: 1000, home: 2, quit: true, things: known, firms: { truck: 2 }, dirty: { drug: 9, gun: 0, loose: 0 }, kid: { name: 'Iris', born: 1, look: someone().look }, over: 'stress', shark: { owe: 5, due: 9 }, mark: 1 }); const n = D.inherit(s, 5);
+  assert.equal(n.who.name, 'Iris'); assert.equal(n.gen, 2); assert.equal(n.home, 2); assert.ok(n.quit && !n.over && !n.shark && !n.kid); assert.equal(L.dirtyTotal(n), 0); assert.equal(n.clean, 600 + (n.roll ? C.START.employed : C.START.unemployed)); assert.equal(n.line[0].cause, 'stress'); L.sleep(n);
+  assert.throws(() => D.inherit(life({ over: 'stress' }), 1));
 });

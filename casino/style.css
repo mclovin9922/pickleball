@@ -131,3 +131,13 @@ table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.3}th{text
 @media(max-width:560px){.tiles.five{grid-template-columns:repeat(3,1fr)}.tiles.five button{min-height:46px;padding:5px}.tiles b{font-size:15px;line-height:1.15}.dock button{padding:6px 3px}.dock b{font-size:15px}.goal{font-size:13px}.foot button{padding-inline:8px}.body{gap:9px;padding-block:9px}}
 .pic .house{position:absolute;inset:0}.firms{gap:6px}.firms button{min-height:50px;padding:5px 4px}
 @media(max-width:560px){.firms button{min-height:42px;padding:3px}.firms{gap:5px}.own{padding:8px 10px;margin-top:8px}.own .acts{margin-top:6px}.own .acts button{min-height:40px}}
+
+/* walking, people, stress */
+.scene{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.scene a{-webkit-user-drag:none}.bubble button{min-height:36px;padding:4px 12px;margin:-1px -6px}
+.folk{animation:amble 30s linear infinite alternate}@keyframes amble{from{transform:translateX(var(--a))}to{transform:translateX(var(--b))}}
+.strain i{background:#d9594b!important}.name .strain{height:5px;margin-top:3px}
+.pic.room{height:clamp(100px,22vh,250px);flex:none;display:flex;align-items:flex-end;justify-content:center;gap:4px;padding-bottom:6px;border-radius:8px}.room .win{width:min(20%,130px);height:44%;left:7%}.room .figure{height:100%;width:auto;display:block}.room span{display:block}.room .pet{position:static;width:auto;height:27%;flex:none}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:16px;font-size:15px;line-height:1.2}.kin{display:flex;gap:12px;align-items:center;background:var(--card);text-align:left;padding:6px 12px;flex:none}.kin>span:last-child{flex:1}.kin .mood{display:block}.face-sm{width:36px;height:42px;border-radius:5px;overflow:hidden;background:#43595f;flex:none}
+.acts.eve{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:0}.eve button{min-height:48px;font-size:15px;line-height:1.15;padding:4px}.bond{height:10px;margin:2px 0 10px}.stand.night-in{background:linear-gradient(#10161a,#3a2024)}
+@media(max-width:560px){.pic.room{height:18.5vh}.eve button{font-size:14px;min-height:44px}.acts.eve small{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.folk{animation:none;transform:translateX(var(--a))}}

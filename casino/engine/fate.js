@@ -1,0 +1,68 @@
+// How a life goes wrong: stress, forced sales, the loan shark, and what an heir is left. No DOM.
+import * as C from './config.js';
+import { r2, rand, note, away, need, fail, feel, usd, week, debt, netWorth, newLife, stockValue, weekday } from './life.js';
+
+const X = C.STRESS;
+/** What wears you down each night, as [reason, mood]. The home screen lists the same reasons. */
+export function strains(s) {
+  const out = [], owing = s.credit + debt(s) + s.owed, idle = s.day - s.social;
+  if (owing > 0 && owing > X.debtShare * (netWorth(s) + owing)) out.push(['Heavy debt', -2]);
+  if (s.shark) out.push(['The loan shark', -3]);
+  if (idle > X.idle * 2) out.push(['Weeks without company', -4]); else if (idle > X.idle) out.push(['No life outside work', -2]);
+  return out;
+}
+export function stressNight(s) {
+  for (const [, d] of strains(s)) feel(s, d);
+  const was = s.stress;
+  s.stress = Math.max(0, Math.min(100, s.stress + (s.mood < X.below ? X.base + (X.below - s.mood) / X.below * X.more : s.mood >= X.calm ? -X.heal : -1)));
+  if (s.stress >= 100) { s.over = 'stress'; note(s, 'Your heart gave out.', 0, 'bad'); }
+  else for (const n of X.warn) if (was < n && s.stress >= n) { s.alert = { kind: 'stress', at: n }; note(s, n > 60 ? 'Chest pains. Lift your mood soon, or this kills you.' : 'Your hands shake in the mornings. The stress is building.', 0, 'bad'); }
+}
+/** A night's result at the tables: losses hurt by how much of what you walked in with they were. */
+export function tableMood(s, diff, had) { if (diff < 0) feel(s, -Math.min(X.gamble, Math.round(60 * -diff / Math.max(1, had)))); else if (diff > 0) feel(s, 3); }
+
+/** Sells what you own, cheapest first, until clean cash reaches `target`. */
+export function liquidate(s, target) {
+  const lots = [];
+  if (s.market) for (const k of Object.keys(s.market.pos)) lots.push([r2(s.market.pos[k].shares * s.market.price[k]), k, () => delete s.market.pos[k]]);
+  for (const id of s.things) lots.push([C.THINGS[id].cost * C.RESALE.thing, C.THINGS[id].name, () => { s.things = s.things.filter((t) => t !== id); }]);
+  for (const p of s.props) lots.push([Math.max(0, r2(C.PROPS[p.type].down - p.loan - (p.broken ? C.PROPS[p.type].repair : 0))), C.PROPS[p.type].name, () => { s.props = s.props.filter((q) => q !== p); }]);
+  if (!s.credit) for (const id of Object.keys(s.firms)) for (let i = 0; i < s.firms[id]; i++) lots.push([C.FIRMS[id].cost * C.RESALE.firm, C.FIRMS[id].name, () => { if (!--s.firms[id]) delete s.firms[id]; }]);
+  if (s.home) lots.push([C.HOMES[s.home].down, C.HOMES[s.home].name, () => { s.home = 0; }]);
+  lots.sort((a, b) => a[0] - b[0]); const sold = [];
+  for (const [v, name, go] of lots) { if (s.clean >= target) break; go(); s.clean = r2(s.clean + v); sold.push(name); }
+  if (sold.length) { feel(s, -15); note(s, `Sold to cover your debts: ${sold.slice(0, 4).join(', ').toLowerCase()}${sold.length > 4 ? ` and ${sold.length - 4} more` : ''}.`, 0, 'bad'); }
+  return sold;
+}
+/** Everything is sold and `owed` is still open. One shark offer; with a shark already waiting, there is no second. */
+export function ruin(s, owed) {
+  if (s.shark) { s.over = 'sharks'; note(s, 'Broke again, with a shark still to pay. They came that night.', 0, 'bad'); return; }
+  s.sharkOffer = r2(s.sharkOffer + owed); note(s, () => `Nothing left to sell, and ${usd(s.sharkOffer)} still owed. Someone knows a man.`, 0, 'bad');
+}
+export const sharkTerms = (owed) => { const loan = Math.ceil(owed * C.SHARK.lend + C.SHARK.float); return { loan, owe: Math.ceil(loan * C.SHARK.back) }; };
+export function answerShark(s, yes) {
+  away(s); const owed = s.sharkOffer || fail('Nobody is offering.'), t = sharkTerms(owed); s.sharkOffer = 0;
+  if (!yes) { s.over = 'evicted'; note(s, `Turned down the loan. Evicted in week ${week(s)}.`, 0, 'bad'); return; }
+  s.clean = r2(s.clean + t.loan - owed); s.strikes = 0; s.owed = 0; s.shark = { owe: t.owe, due: s.day - weekday(s) + 7 * (C.SHARK.weeks + 1) };
+  note(s, `Took ${usd(t.loan)} from a loan shark. ${usd(t.owe)} is due in ${C.SHARK.weeks} weeks.`, r2(t.loan - owed), 'loan');
+}
+export function payShark(s, amount) {
+  away(s); const k = s.shark || fail('You owe no shark.'); amount = r2(Math.min(amount, k.owe)); need(s, amount);
+  s.clean = r2(s.clean - amount); k.owe = r2(k.owe - amount); if (!k.owe) { s.shark = null; feel(s, 15); } note(s, s.shark ? 'Paid the shark some of it.' : 'Paid the shark off. You are done with him.', -amount, 'loan');
+}
+export function sharkMonday(s) {
+  if (!s.shark || s.day < s.shark.due) return;
+  if (s.clean < s.shark.owe) liquidate(s, s.shark.owe);
+  if (s.clean >= s.shark.owe) return payShark(s, s.shark.owe);
+  s.over = 'sharks'; note(s, 'The loan was due. You did not have it. They did not ask twice.', 0, 'bad');
+}
+
+/** The child takes over: the estate passes on, less estate tax on the cash. Crime, dirty money and debts to sharks die with you. */
+export function inherit(s, seed, who = {}) {
+  if (!s.over || !s.kid) fail('There is nobody to carry on.');
+  const n = newLife(seed, { name: s.kid.name, ...s.kid.look, ...who }), cash = r2(Math.max(0, s.clean) * (1 - C.FAMILY.estate));
+  Object.assign(n, { gen: s.gen + 1, line: [...s.line, { name: s.who.name, weeks: week(s), best: s.stats.best, cause: s.over }], into: null, home: s.home, things: s.things, firms: s.firms, credit: s.credit, props: s.props, nextId: s.nextId, market: s.market, deals: s.deals.map((d) => ({ ...d, due: Math.max(1, d.due - s.day) + 1 })), mark: s.mark, quit: s.quit, pet: s.pet, log: [] });
+  n.clean = r2(n.clean + cash); n.stats.best = netWorth(n);
+  note(n, `${s.who.name} left you ${usd(cash)}${stockValue(n) || Object.keys(n.firms).length || n.props.length ? ' and everything they built' : ' and their name'}.`, cash, 'good');
+  return n;
+}

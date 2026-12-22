@@ -1,5 +1,7 @@
 // Motion (status), status buys, companies, credit and deals: the road from freedom to a trillion. No DOM.
 import * as C from './config.js';
+import { taxShare, incomeBoost, mingle } from './family.js';
+import { liquidate, ruin } from './fate.js';
 import { r2, usd, rand, note, need, away, fail, feel, week } from './life.js';
 
 // ---- Motion: what your home and things say about you, plus buzz from being seen
@@ -26,13 +28,15 @@ export const seenCost = (s) => perks(s).seen;
 export function beSeen(s) {
   away(s);
   if (s.evening) fail('One evening a day.'); const cost = seenCost(s), before = level(s); need(s, cost);
-  s.clean = r2(s.clean - cost); s.evening = true; s.buzz = Math.min(C.BUZZ.max, r2(s.buzz + C.BUZZ.night)); feel(s, 8); note(s, 'The right table on the right night. People noticed.', -cost, 'home'); rise(s, before);
+  s.clean = r2(s.clean - cost); s.evening = true; s.buzz = Math.min(C.BUZZ.max, r2(s.buzz + C.BUZZ.night)); feel(s, 8); note(s, 'The right table on the right night. People noticed.', -cost, 'home'); rise(s, before); s.social = s.day; mingle(s, 'seen');
 }
 export const upkeep = (s) => Math.round(s.things.reduce((t, id) => t + C.THINGS[id].cost, 0) * C.UPKEEP);
 
 // ---- companies
 export const firmCount = (s, id) => s.firms[id] || 0;
 export const firmValue = (s) => Object.entries(s.firms).reduce((t, [id, n]) => t + C.FIRMS[id].cost * n, 0);
+/** An average week from every company, after tax and any marriage boost. */
+export const firmNet = (s) => firmIncome(s) * incomeBoost(s) * (1 - C.FIRM_TAX * taxShare(s));
 export const firmIncome = (s) => Object.entries(s.firms).reduce((t, [id, n]) => t + C.FIRMS[id].weekly * n, 0);
 export function buyFirm(s, id) {
   away(s);
@@ -70,13 +74,15 @@ export function empireMonday(s) {
     const x = rand(s); let acc = 0, week = C.FIRM_WEEKS.at(-1); for (const w of C.FIRM_WEEKS) { acc += w.p; if (x < acc) { week = w; break; } }
     sum += C.FIRMS[id].weekly * n * week.x; if (week.say) news.push(`${C.FIRMS[id].name}: ${week.say}.`);
   }
-  if (sum) { s.clean = r2(s.clean + sum); if (s.clean < 0) { s.credit = r2(s.credit - s.clean); s.clean = 0; } note(s, `Company profits. ${news.slice(0, 3).join(' ')}`.trim(), sum, sum > 0 ? 'good' : 'bad'); }
+  if (sum > 0) { sum = r2(sum * incomeBoost(s)); const tax = r2(sum * C.FIRM_TAX * taxShare(s)); sum = r2(sum - tax); }
+  if (sum) { s.clean = r2(s.clean + sum); if (s.clean < 0) { s.credit = r2(s.credit - s.clean); s.clean = 0; } note(s, `Company profits, after tax. ${news.slice(0, 3).join(' ')}`.trim(), sum, sum > 0 ? 'good' : 'bad'); }
   if (s.credit) {
     const due = r2(s.credit * perks(s).loan);
     if (s.clean >= due) { s.clean = r2(s.clean - due); note(s, 'Interest on your credit line.', -due, 'loan'); }
     else { s.credit = r2(s.credit + due); note(s, 'Missed the credit interest, so it was added to the balance.', 0, 'bad'); }
     while (s.credit > firmValue(s) * C.RESALE.firm && Object.keys(s.firms).length) { const id = Object.keys(s.firms).sort((a, b) => C.FIRMS[a].cost - C.FIRMS[b].cost)[0]; if (!--s.firms[id]) delete s.firms[id]; s.credit = r2(Math.max(0, s.credit - C.FIRMS[id].cost * C.RESALE.firm)); note(s, `The bank seized a company: ${C.FIRMS[id].name.toLowerCase()}.`, 0, 'bad'); }
   }
+  if (s.credit && !Object.keys(s.firms).length) { liquidate(s, s.credit); const pay = Math.min(s.clean, s.credit), left = r2(s.credit - pay); s.clean = r2(s.clean - pay); s.credit = 0; if (left) ruin(s, left); }
   for (const d of s.deals.filter((x) => x.due <= s.day)) {
     const x = rand(s); let acc = 0, end = C.DEAL.ends.at(-1); for (const e of C.DEAL.ends) { acc += e.p; if (x < acc) { end = e; break; } }
     const back = r2(d.stake * end.x); s.clean = r2(s.clean + back); note(s, `${d.name[0].toUpperCase() + d.name.slice(1)}: ${end.say}`, back, end.x > 1 ? 'good' : 'bad');

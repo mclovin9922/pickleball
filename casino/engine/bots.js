@@ -1,6 +1,8 @@
 // Scripted players for economy testing. They finish every shift at a fixed skill, then act by strategy.
 import * as C from './config.js';
 import * as L from './life.js';
+import * as F from './family.js';
+import * as D from './fate.js';
 import * as E from './empire.js';
 import * as K from './casino.js';
 
@@ -39,18 +41,23 @@ export const BOTS = {
 };
 /** One day for a bot: work, live, act, settle up, sleep. Returns false once the life is over. */
 export function botDay(s, bot, skill) {
+  if (s.sharkOffer) D.answerShark(s, true); if (s.over) return false;
+  if (s.shark && spare(s) > s.shark.owe) D.payShark(s, s.shark.owe);
   if (s.offer) E.answerDeal(s, true);
+  const step = F.wantsAsking(s); if (step === 'marry') F.marry(s, true); else if (step) F.haveKid(s, 'Micah');
   if (s.event) L.answer(s, s.clean > 400 - C.EVENTS[s.event].a[1] || C.EVENTS[s.event].a[1] >= 0 ? /* can afford it */ 'a' : 'b');
   const task = () => { for (const t of L.tasks(s)) t === 'job' ? L.work(s, skill) : L.runOp(s, t, skill); };
   task(); BOTS[bot].day(s); task();
-  if (!s.evening) L.evening(s, s.called !== L.week(s) ? 'call' : s.pet ? 'pet' : spare(s) > 100 ? 'gym' : 'rest');
+  const p = s.partner, idle = s.day - s.social;
+  if (!s.evening) L.evening(s, s.stress > 45 && s.clean > 300 ? 'doctor' : p && p.bond < 85 && L.eveningCost(s, C.EVENINGS.date) < spare(s) ? 'date' : p ? 'stay' : s.called !== L.week(s) ? 'call' : (s.mood < 55 || idle > 4) && spare(s) > 100 ? (E.level(s) ? 'out' : 'gym') : s.pet ? 'pet' : 'rest');
+  if (s.meet) F.answerMeet(s, true);
   if (L.billsNight(s)) {
     const due = L.billsTotal(s);
     if (s.market) for (const k of Object.keys(s.market.pos)) if (s.clean < due) L.sellStock(s, k, due - s.clean);
     for (const p of [...s.props]) if (s.clean < due) L.sellProp(s, p.id);
-    L.payPart(s); if (s.over) return false;
+    L.payPart(s); if (s.sharkOffer) D.answerShark(s, true); if (s.over) return false;
   }
-  L.sleep(s); return true;
+  L.sleep(s); return !s.over;
 }
 export function simulate(bot, weeks, lives, seed = 1, skill = 0.85, roll = null) {
   const byWeek = Array.from({ length: weeks + 1 }, () => []), alive = Array(weeks + 1).fill(0);

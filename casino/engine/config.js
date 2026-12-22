@@ -51,13 +51,14 @@ export const RESALE = { thing: .6, firm: .7 }; // below the best discount, so bu
 // Companies open once you quit, each at a Motion level. weekly is an average week's profit.
 const co = (name, level, cost, weekly, line) => ({ name, level, cost, weekly, line });
 export const FIRMS = {
-  truck: co('Food truck', 1, 20000, 2400, 'Lunch crowds, cash and cold drinks.'), barber: co('Barbershops', 1, 75000, 9000, 'Six chairs a shop, never empty.'),
-  club: co('Nightclub', 2, 300000, 36000, 'Your name on the list, permanently.'), build: co('Builders', 3, 1.2e6, 144000, 'Half of Midtown has your boards up.'),
-  hotel: co('Hotel group', 4, 6e6, 720000, 'Four hundred keys.'), studio: co('Film studio', 5, 3.5e7, 4200000, 'Two flops, one franchise.'),
-  air: co('Airline', 5, 2e8, 24000000, 'Ninety aircraft.'), pharma: co('Drug maker', 6, 1.2e9, 144000000, 'The legal kind.'),
-  chips: co('Chip foundry', 7, 7e9, 840000000, 'Every phone has a piece of you in it.'), energy: co('Energy giant', 8, 4e10, 4800000000, 'You keep three countries lit.'),
-  space: co('Space line', 9, 2e11, 24000000000, 'There is nobody left to compete with.'),
+  truck: co('Food truck', 1, 20000, 2800, 'Lunch crowds, cash and cold drinks.'), barber: co('Barbershops', 1, 75000, 10500, 'Six chairs a shop, never empty.'),
+  club: co('Nightclub', 2, 300000, 42000, 'Your name on the list, permanently.'), build: co('Builders', 3, 1.2e6, 168000, 'Half of Midtown has your boards up.'),
+  hotel: co('Hotel group', 4, 6e6, 840000, 'Four hundred keys.'), studio: co('Film studio', 5, 3.5e7, 4900000, 'Two flops, one franchise.'),
+  air: co('Airline', 5, 2e8, 28000000, 'Ninety aircraft.'), pharma: co('Drug maker', 6, 1.2e9, 168000000, 'The legal kind.'),
+  chips: co('Chip foundry', 7, 7e9, 980000000, 'Every phone has a piece of you in it.'), energy: co('Energy giant', 8, 4e10, 5600000000, 'You keep three countries lit.'),
+  space: co('Space line', 9, 2e11, 28000000000, 'There is nobody left to compete with.'),
 };
+export const FIRM_TAX = .2; // on profits; marriage halves it
 export const FIRM_MAX = 5, CREDIT = .4;
 export const FIRM_WEEKS = [{ p: .12, x: 1.8, say: 'a record week' }, { p: .7, x: 1 }, { p: .13, x: .4, say: 'a slow week' }, { p: .05, x: -.6, say: 'a strike, and a loss' }];
 export const DEAL = { chance: .4, share: .1, min: 5000, names: [
@@ -98,15 +99,34 @@ export const STOCKS = {
 
 // Mood runs 0 to 100 and drifts down daily. One evening activity a day.
 export const MOOD = { start: 60, drift: 6, high: 70, bonus: 0.05, low: 25, penalty: 0.15 };
+// Below `below` mood, stress climbs by base to base+more a night; at `calm` or better it heals. At 100 you die.
+export const STRESS = { below: 30, base: 2, more: 6, calm: 50, heal: 4, warn: [45, 75], idle: 7, debtShare: .5, gamble: 18, run: 1 };
+export const SHARK = { lend: 1.25, float: 300, back: 1.5, weeks: 4 }; // lends 1.25x the debt plus a float, wants 1.5x that back
+/** Someone you may meet from Local face up. bond runs 0 to 100 and fades nightly; at 0 they go. */
+export const FAMILY = {
+  level: 1, mood: 40, start: 50, ready: 50, warn: 25, fade: 2, low: 3, slipped: 6, breakup: 18, divorce: 35, tax: .5, income: .1, kidTax: .1, estate: .4,
+  chance: { out: .3, gym: .15, seen: .35, stroll: .2 },
+  names: { f: ['Elena', 'Simone', 'Nadia', 'Camille', 'Vera', 'Talia', 'Margot', 'Imani', 'Renata', 'Yuki'], m: ['Marcus', 'Theo', 'Rafael', 'Idris', 'Anton', 'Desmond', 'Luca', 'Kenji', 'Emil', 'Callum'] },
+  kids: ['Micah', 'Rowan', 'Zoe', 'August', 'Nina', 'Felix', 'Iris', 'Jonah', 'Mara', 'Silas'],
+  looks: { skin: ['#e8c3a6', '#d9a47c', '#bd8257', '#94603b', '#6b4229', '#452a1c'], hairColor: ['#15110f', '#33211a', '#5b3a24', '#94693a', '#7c2f1d'], top: ['#23282c', '#5a1c1a', '#2b3f38', '#26354a', '#6a4a2f', '#8a7a5f'],
+    build: { f: ['lean', 'curvy'], m: ['lean', 'broad'] }, hair: { f: ['waves', 'long', 'bob', 'updo', 'afro', 'locs'], m: ['crop', 'slick', 'afro', 'locs', 'buzz', 'waves'] }, extra: { f: ['none', 'glasses', 'earrings'], m: ['none', 'stubble', 'beard', 'moustache', 'glasses'] } },
+  lines: { out: ['took the stool next to yours and stole an olive.', 'is the only other person here not looking at a phone.', 'beat you to the last table, then offered you half of it.'], gym: ['asks if you are done with that bench. You are now.', 'has been counting your reps, badly.'], seen: ['was seated beside you, and is also bored of the speeches.', 'heard who you were an hour ago and came over anyway.'], stroll: ['is waiting for the same light to change.', 'just dropped a bag of oranges at your feet.', 'asks you for directions, then for your name.'] },
+};
 export const EVENINGS = {
   rest: { name: 'Night in', cost: 0, mood: 5, line: 'A whisky, an old film, asleep by eleven.' },
-  call: { name: 'Call family', cost: 0, mood: 12, weekly: true, line: 'An hour on the phone with family. It helped.' },
-  gym:  { name: 'Gym', cost: 12, mood: 10, line: 'An hour with the heavy bag. Head clear.' },
-  out:  { name: 'Night out', cost: 45, mood: 18, line: 'Two drinks became four. Worth it.' },
+  call: { name: 'Call family', cost: 0, mood: 12, weekly: true, social: true, line: 'An hour on the phone with family. It helped.' },
+  gym:  { name: 'Gym', cost: 12, mood: 10, social: true, line: 'An hour with the heavy bag. Head clear.' },
+  out:  { name: 'Night out', cost: 45, mood: 18, social: true, line: 'Two drinks became four. Worth it.' },
+  date: { name: 'Date night', cost: 'date', mood: 16, bond: 14, partner: true, social: true, line: 'A long dinner. Neither of you checked the time.' },
+  stay: { name: 'Stay in together', cost: 0, mood: 8, bond: 5, partner: true, social: true, line: 'Takeaway, the sofa, and a film you both talked through.' },
+  doctor: { name: 'See a doctor', cost: 150, mood: 2, stress: 25, line: 'Pills, a lecture, and a slower pulse.' },
   pet:  { name: 'Play with pet', cost: 0, mood: 9, pet: true, line: 'Good company, no questions asked.' },
 };
 // Things that happen. Each choice: label, cash, mood, and optionally pet or need (cash you must hold).
 export const EVENTS = {
+  late:     { partner: true, text: '{p} booked a table for eight. It is ten past, and you are nowhere near it.', a: ['Drop everything and go', -60, 4, { bond: 8 }], b: ['Send an apology', 0, -3, { bond: -10 }] },
+  parents:  { partner: true, text: '{p} wants you to meet the family this weekend.', a: ['Bring good wine, $80', -80, 5, { bond: 12 }], b: ['Say you are busy', 0, 2, { bond: -10 }] },
+  receipt:  { partner: true, text: '{p} found a casino receipt in your coat and left it on the table, face up.', a: ['Talk it through', 0, -4, { bond: 5 }], b: ['Laugh it off', 0, 0, { bond: -9 }] },
   cat:      { once: true, noPet: true, text: 'A scruffy cat has followed you home three nights running. It is on the step again.', a: ['Let it in', 0, 15, { pet: 'cat' }], b: ['Shut the door', 0, -6] },
   dog:      { once: true, noPet: true, text: 'The shelter is full. One old dog has been there a year, and it is looking at you.', a: ['Adopt it for $60', -60, 18, { pet: 'dog' }], b: ['Walk on', 0, -5] },
   friend:   { max: 3, text: 'Your oldest friend is short on rent and hates asking.', a: ['Lend $100', -100, 12], b: ['Say you can’t', 0, -8] },

@@ -1,6 +1,7 @@
 // Casino games and the laundering rule. Stakes leave the state when a bet is made; whatever a game
 // returns lands in `chips`, which turn into clean cash on the way out the door.
 import { perks } from './empire.js';
+import { tableMood } from './fate.js';
 import { SLOT, HOMES } from './config.js';
 import { r2, rand, dirtyTotal, note, usd } from './life.js';
 
@@ -12,7 +13,7 @@ export function leave(s) {
   if (s.casino.bj && !s.casino.bj.over) fail('Finish your blackjack hand first.');
   if (s.casino.war) fail('Settle your war hand first.');
   const out = s.casino.chips, diff = r2(bankroll(s) - s.casino.start);
-  s.clean = r2(s.clean + out);
+  s.clean = r2(s.clean + out); tableMood(s, diff, s.casino.start);
   s.casino = { inside: false, chips: 0, bj: null, war: null };
   note(s, () => `Left the casino ${diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(diff))}.`, out, 'casino');
   return { out, diff };
