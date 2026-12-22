@@ -3,6 +3,7 @@
 import * as P from '../engine/puzzles.js';
 import { pet, figure } from './avatar.js';
 import { who } from './trade.js';
+import { worksite, CATCH, JUGGLE, TRACE, MATCH, STACK } from './worksite.js';
 
 const R = Math.random, pick = (a) => P.pick(R, a), $ = (h, q) => h.querySelector(q), clamp = (x) => Math.max(0, Math.min(1, x));
 /** For automated tests: peek.step() returns the next correct element to press, or null to wait. */
@@ -15,6 +16,7 @@ const SORT = {
   calls: { title: 'Connect the calls', how: 'Who does this caller need?', bins: ['Sales', 'Billing', 'Repairs'], list: [['“I want to buy forty of them.”', 0], ['“Do you offer a discount?”', 0], ['“What does the big one cost?”', 0], ['“Can I see a demo?”', 0], ['“I was charged twice.”', 1], ['“Where is my refund?”', 1], ['“This invoice is wrong.”', 1], ['“My card expired.”', 1], ['“It is making a noise.”', 2], ['“It won’t turn on.”', 2], ['“The handle fell off.”', 2], ['“It is leaking again.”', 2]] },
   files: { title: 'File the cases', how: 'File each case by surname.', bins: ['A to F', 'G to M', 'N to S', 'T to Z'], make: () => { const n = pick(['Adler', 'Boone', 'Castro', 'Dietz', 'Fenn', 'Grady', 'Hale', 'Ito', 'Kaur', 'Lopez', 'Moss', 'Novak', 'Ortiz', 'Pratt', 'Quill', 'Reyes', 'Sato', 'Tran', 'Usman', 'Vega', 'Wolfe', 'Young', 'Zane']), c = n[0]; return { b: c <= 'F' ? 0 : c <= 'M' ? 1 : c <= 'S' ? 2 : 3, cls: 'folder', text: `${n} v. ${pick(['City', 'State', 'Acme', 'Harbor Co'])}` }; } },
   sums: { title: 'Mark the homework', how: 'Is the answer right?', bins: ['Right', 'Wrong'], make: () => { const a = 3 + Math.floor(R() * 9), b = 3 + Math.floor(R() * 9), ok = R() < .5, mul = R() < .6, v = mul ? a * b : a + b; return { b: ok ? 0 : 1, cls: 'sheet', text: `${a} ${mul ? '×' : '+'} ${b} = ${ok ? v : v + pick([-10, -2, -1, 1, 2, 10])}` }; } },
+  ledger: { title: 'Check the sums', how: 'Is the total right?', bins: ['Right', 'Wrong'], make: () => SORT.sums.make() },
   triage: { title: 'Triage', how: 'Who goes first?', bins: ['Now', 'Soon', 'Wait'], list: [['Chest pain', 0], ['Not breathing well', 0], ['Heavy bleeding', 0], ['Passed out', 0], ['Broken wrist', 1], ['High fever', 1], ['Deep cut, stitched later', 1], ['Bad burn on the hand', 1], ['Paper cut', 2], ['Stubbed toe', 2], ['Needs a sick note', 2], ['Mild sniffles', 2]] },
   court: { title: 'Build the case', how: 'Does it help your client or hurt them?', bins: ['Helps', 'Hurts'], list: [['A solid alibi', 0], ['The witness lied before', 0], ['No fingerprints', 0], ['The video shows someone else', 0], ['Receipts from out of town', 0], ['Glowing character letters', 0], ['A signed confession', 1], ['Muddy boots that match', 1], ['A threatening voicemail', 1], ['Bought the same rope', 1], ['Seen leaving at midnight', 1], ['Deleted the messages', 1]] },
   candy: { title: 'Sort the pills', how: 'Each press goes in its own bag.', bins: ['Red', 'Blue', 'Yellow'], make: () => { const b = Math.floor(R() * 3); return { b, cls: 'pill', style: `background:${['#a8302a', '#33608f', '#c99a35'][b]}`, text: pick(['X', '88', 'V', 'II']) }; } },
@@ -26,24 +28,25 @@ const LAYERS = {
   crate: { title: 'Pack the crate', how: 'Memorise the shipping list, then pack it in order.', items: [['Straw', '#e0c068'], ['Case', '#47626a'], ['Ammo tin', '#5f6b3a'], ['Tools', '#a8302a'], ['Oilcloth', '#2c3e50'], ['Tea tins', '#b08a3a']] },
 };
 const TIMING = {
-  fries: ['Pull the fries', 'Lift the basket while the marker is in the gold.', 'Lift'], hair: ['A steady trim', 'Snip while the marker is in the gold.', 'Snip'], lock: ['Pick the lock', 'Set each pin while the marker is in the gold.', 'Set pin'], drip: ['Steady drops', 'Release a drop while the marker is in the gold.', 'Drop'],
+  fries: ['Pull the fries', 'Lift the basket while the marker is in the gold.', 'Lift'], hair: ['A steady trim', 'Snip while the marker is in the gold.', 'Snip'], gate: ['Work the barrier', 'Drop the barrier while the marker is in the gold.', 'Drop'], brake: ['Pull in to the stop', 'Brake while the marker is in the gold.', 'Brake'], lock: ['Pick the lock', 'Set each pin while the marker is in the gold.', 'Set pin'], drip: ['Steady drops', 'Release a drop while the marker is in the gold.', 'Drop'],
 };
 const HOLD = {
-  weld: ['Hold the arc', 'Press and hold to raise the torch. Stay in the gold.'], bolt: ['Torque the bolts', 'Press and hold to tighten. Stay in the gold.'], fly: ['Hold altitude', 'Press and hold to climb. Stay in the gold.'], cut: ['Steady hands', 'Press and hold to guide the blade. Stay in the gold.'], heat: ['Watch the burner', 'Press and hold for heat. Stay in the gold.'],
+  weld: ['Hold the arc', 'Press and hold to raise the torch. Stay in the gold.'], bolt: ['Torque the bolts', 'Press and hold to tighten. Stay in the gold.'], fly: ['Hold altitude', 'Press and hold to climb. Stay in the gold.'], cut: ['Steady hands', 'Press and hold to guide the blade. Stay in the gold.'], drill: ['Easy does it', 'Press and hold to guide the drill. Stay in the gold.'], heat: ['Watch the burner', 'Press and hold for heat. Stay in the gold.'],
 };
 const ROUTE = {
   dogs: ['Walk the pack', 'Collect every dog with as few steps as you can.', 'dog'], parcels: ['Deliver the parcels', 'Visit every address with as few moves as you can.', 'box'], bus: ['Drive the route', 'Pick up at every stop with as few moves as you can.', 'stop'], mail: ['Walk the mail round', 'Visit every mailbox with as few steps as you can.', 'mail'], drop: ['Make the drops', 'Visit every drop. The patrol sees the red squares next. Tap yourself to wait.', 'bag'],
 };
 const WEIGH = {
+  shop: ['Pack the bags', 'Pick items that add up to exactly the bag limit.', 'kg'], recipe: ['Weigh it out', 'Pick scoops that add up to exactly the recipe.', 'g'], fuel: ['Fuel the plane', 'Pick loads that add up to exactly the fuel order.', 't'],
   truck: ['Load the van', 'Pick boxes that add up to exactly the limit.', 'kg'], books: ['Balance the books', 'Find the receipts that add up to the total.', '$'], pills: ['Fill the prescription', 'Pick packs that add up to exactly the dose count.', 'pills'], weed: ['Bag it up', 'Pick buds that add up to exactly the bag weight.', 'g'],
 };
 const SCRUB = { plate: 'Scrub the plates', car: 'Wash the car', floor: 'Mop the floor', teeth: 'Polish the teeth' };
 const SPOT = { cars: ['Spot the problem', 'One car is missing a wheel. Tap it.'], cams: ['Watch the cameras', 'One screen has an intruder. Tap it.'], cards: ['Catch the cheat', 'One card is marked. Tap it.'], plans: ['Check the plans', 'One room has no door. Tap it.'] };
-const SIMON = { spin: ['Learn the routine', 'Watch the moves, then repeat them.', ['Left', 'Up', 'Down', 'Right']], cockpit: ['Pre-flight checks', 'Watch the switches, then repeat them.', ['Fuel', 'Flaps', 'Gear', 'Radio']] };
+const SIMON = { spin: ['Learn the routine', 'Watch the moves, then repeat them.', ['Left', 'Up', 'Down', 'Right']], cockpit: ['Pre-flight checks', 'Watch the switches, then repeat them.', ['Fuel', 'Flaps', 'Gear', 'Radio']], alarm: ['Learn the code', 'Watch the panel, then repeat it.', ['North', 'South', 'East', 'West']], breaker: ['Throw the breakers', 'Watch the order, then repeat it.', ['Main', 'Pump', 'Lights', 'Lift']], safe: ['Crack the safe', 'Watch the dials, then repeat them.', ['One', 'Two', 'Three', 'Four']] };
 const CHANGE = { till: ['Work the till', 'Give exact change.'], chips: ['Pay the table', 'Blackjack pays 3 to 2. Pay the exact winnings.'] };
 const BATTLE = { field: ['Lead the battle', 'Pick the unit that beats theirs, then tap the lane.'] }, DEFEND = { raid: ['Hold the gate', 'Tap them before they reach the wall.'], door: ['Hold the door', 'Tap them before they reach your door.'] };
 const SPAR = { mitts: ['Work the mitts', 'Eight pads in three seconds. Hit the bright one, dead centre.'], bag: ['Heavy bag', 'Eight shots to the bag in three seconds. Hit the bright mark.'], slip: ['Slip line', 'Left, right, left. Meet eight gloves in three seconds.'] }, FIGHT = { ring: ['Fight night', 'Hit the gold marks. Tap the red glove to slip the punch.'] };
-const TITLES = { spar: SPAR, fight: FIGHT, battle: BATTLE, defend: DEFEND, sort: SORT, order: LAYERS, timing: TIMING, hold: HOLD, route: ROUTE, weigh: WEIGH, spot: SPOT, simon: SIMON, change: CHANGE };
+const TITLES = { catch: CATCH, juggle: JUGGLE, trace: TRACE, match: MATCH, stack: STACK, spar: SPAR, fight: FIGHT, battle: BATTLE, defend: DEFEND, sort: SORT, order: LAYERS, timing: TIMING, hold: HOLD, route: ROUTE, weigh: WEIGH, spot: SPOT, simon: SIMON, change: CHANGE };
 export function about([kind, theme]) {
   if (kind === 'scrub') return { title: SCRUB[theme], how: 'Rub every bit of grime away before time runs out.' };
   if (kind === 'pipes') return theme === 'wire' ? { title: 'Wire it up', how: 'Tap tiles to turn them. Carry the power from left to right.' } : { title: 'Fix the leak', how: 'Tap pipes to turn them. Carry the water from left to right.' };
@@ -288,4 +291,5 @@ const GAMES = {
     }, cleaned);
   },
 };
+Object.assign(GAMES, worksite({ $, flash, race, clamp, peek }));
 const base = GAMES.route; GAMES.route = (g) => { g.face = g.stage.closest('.game').querySelector('.gface').innerHTML; return base(g); };

@@ -22,10 +22,12 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 | `ui/world.js` | The capital, the war room and its map, the new order |
 | `engine/empire.js` | Motion, status buys, companies, credit, deals |
 | `ui/main.js`, `street.js`, `avatar.js`, `art.js` | Screens, the five districts, the character, casino art |
-| `ui/games.js` | Eleven shift games, themed per job. `peek.step()` lets a test play them |
+| `ui/worksite.js` | Five more shift games: catch, juggle, trace, match, stack |
+| `ui/games.js` | The other eleven shift games, themed per job, and the runner for all of them. `peek.step()` lets a test play them |
 
 ## Working for it
 
+- Every job has five different shift games, so no game repeats inside a working week.
 - Monday to Friday is a shift a day, and every running crime needs its run every day. Pay is 60% of the rate for turning up, the rest for how well it went, and 10% on top for a perfect shift.
 - Wages arrive Friday, after tax. Bills are due Sunday night. Solid work leaves $200 to $650 a week, more in the top jobs. Bills stay level; only your home, things, pets and fines change them.
 - Short on Sunday: gamble, sell or borrow that night, or take a notice. On the third in a row, whatever you own is sold, cheapest first, until the bills are covered.

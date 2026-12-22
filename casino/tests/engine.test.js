@@ -97,6 +97,10 @@ test('every puzzle can be solved', () => {
     const w = P.weights(R(i)); assert.equal(w.use.reduce((a, k) => a + w.w[k], 0), w.target);
   }
 });
+test('every job has five different games, one for each working day', () => {
+  for (let roll = 1; roll <= 36; roll++) { const s = life({ roll }), week = (w) => [0, 1, 2, 3, 4].map((d) => { s.day = w * 7 + d + 1; return L.gameFor(s, 'job')[0]; }); assert.equal(C.JOBS[roll - 1].play.length, 5); for (let w = 0; w < 5; w++) assert.equal(new Set(week(w)).size, 5, C.JOBS[roll - 1].title); }
+  for (let i = 0; i < 300; i++) for (const h of [0, 1, 2]) for (const [x, y] of P.squiggle(R(i), h)) assert.ok(x >= 20 && x <= 280 && y > 12 && y < 188, `${x} ${y}`);
+});
 test('every job and crime names a game, and lives replay from their seed', () => {
   for (let roll = 0; roll <= 36; roll++) { const s = life({ roll }); s.quiet = true; for (let d = 0; d < 60 && !s.over; d++) botDay(s, 'crime', .8); }
   assert.deepEqual(simulate('both', 20, 5, 3), simulate('both', 20, 5, 3));

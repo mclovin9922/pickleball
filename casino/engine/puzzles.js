@@ -72,3 +72,8 @@ export function heist(R) {
     for (const at of spots.slice(0, 4)) { const cop = { at, dir: 1 }; if (patrolNext(t, cop).at === at) continue; const path = cleanRoute(t, cop, t.par + 4); if (path) return { ...t, cop, path, par: path.length }; }
   }
 }
+/** A wavy line across a 300 by 200 sheet, as points. Later ones bend more. */
+export function squiggle(R, hard = 0) {
+  const a = 34 + hard * 9 + R() * 10, f = 1.1 + hard * .35 + R() * .3, p = R() * 6.28, b = 12 + R() * 8, n = 72;
+  return Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [22 + t * 256, 100 + a * Math.sin(p + t * f * 6.28) + b * Math.sin(p * 2 + t * 9)]; });
+}
