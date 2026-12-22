@@ -145,10 +145,12 @@ export const EVENTS = {
 export const PET_COST = 12;
 /** Followers gained per post, and sponsors. Each deal pays its bonus once and replaces the last weekly fee. */
 export const PAGE = {
-  safe: [3, 8], risky: [15, 25], boom: [500, 1000], viral: .1, caught: .5, fineWeeks: 2, // the operation's fine lands on this many Sundays
+  safe: [3, 8], risky: [15, 25], boom: [500, 1000], viral: .1, caught: .5, grow: 10000, // past `grow` followers, gains scale with the audience
+  fineWeeks: 2, // the operation's fine lands on this many Sundays
   deals: [
     { at: 100, bonus: 1000, weekly: 100, brand: 'Nightshift Energy' }, { at: 1000, bonus: 5000, weekly: 200, brand: 'Corvo Denim' }, { at: 2500, bonus: 10000, weekly: 300, brand: 'Halden Audio' },
     { at: 5000, bonus: 10000, weekly: 400, brand: 'Marlow Spirits' }, { at: 10000, bonus: 10000, weekly: 500, brand: 'Aurelia Watches' },
+    { at: 100000, bonus: 1e6, weekly: 50000, brand: 'Vantage Motors' }, { at: 1000000, bonus: 5e7, weekly: 2e6, brand: 'Solenne' },
   ],
   lines: {
     safe: ['Coffee, black. Street, empty. Good morning.', 'Same walk home, better light.', 'Cooked something. It was nearly good.', 'New shoes, old pavement.', 'Rain on the window, record on low.', 'Leg day. Send help.', 'Found a diner that still does pie.', 'Sunday face on a weekday.'],

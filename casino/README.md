@@ -48,7 +48,9 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 ## Your page
 
 - One post a day, from home. Safe: 3 to 8 followers. Risky needs a crime running: 15 to 25, with a 10% chance of going viral. Viral is even odds of 500 to 1,000 followers or a bust, which closes one operation, takes its cash, and puts its fine on the next two Sundays' bills.
-- Sponsors sign at 100, 1,000, 2,500, 5,000 and 10,000 followers: a bonus of $1,000, $5,000, then $10,000 each, and $100 to $500 a week. The weekly fee replaces the last one.
+- Sponsors sign at 100, 1,000, 2,500, 5,000 and 10,000 followers: a bonus of $1,000, $5,000, then $10,000 each, and $100 to $500 a week. At 100,000 it is $1M and $50,000 a week; at 1,000,000, $50M and $2M a week.
+- Past 10,000 followers, what a post gains scales with the audience.
+- The weekly fee replaces the last one.
 - A post a day reaches 1,000 followers in about 26 weeks playing safe, or under 3 taking risks; 10,000 in about 26 weeks of risky posts and nine busts.
 
 ## People

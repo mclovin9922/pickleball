@@ -188,10 +188,11 @@ test('posting: once a day, the right gains, viral odds, a bust, and a fine that 
   L.payBills(f); assert.equal(f.fines.weeks, 1); f.day = 14; L.payBills(f); assert.equal(f.fines, null);
 });
 test('sponsors sign at each milestone, pay a bonus once, and the weekly fee steps up', () => {
-  for (const [from, bonus, weekly] of [[99, 1000, 100], [999, 5000, 200], [2499, 10000, 300], [4999, 10000, 400], [9999, 10000, 500]]) {
+  for (const [from, bonus, weekly] of [[99, 1000, 100], [999, 5000, 200], [2499, 10000, 300], [4999, 10000, 400], [9999, 10000, 500], [99999, 1e6, 50000], [999999, 5e7, 2e6]]) {
     const deal = C.PAGE.deals.findIndex((d) => d.at === from + 1), s = life({ clean: 0, page: { followers: from, last: 0, deal, posts: [] } }); Pg.post(s, false);
     assert.equal(s.clean, bonus); assert.equal(s.alert.weekly, weekly); Pg.pageMonday(s); assert.equal(s.clean, bonus + weekly); s.day++; Pg.post(s, false); assert.equal(s.clean, bonus + weekly);
   }
   const s = life({ clean: 0, page: { followers: 2499, last: 0, deal: 0, posts: [] } }); Pg.post(s, false); assert.equal(s.clean, 16000); assert.equal(s.page.deal, 3);
+  assert.deepEqual(Pg.reach(life(), 'safe'), [3, 8]); const big = life({ page: { followers: 50000, last: 0, deal: 5, posts: [] } }); assert.deepEqual(Pg.reach(big, 'risky'), [75, 125]);
   const old = life(); delete old.page; delete old.fines; L.upgrade(old); Pg.post(old, false);
 });

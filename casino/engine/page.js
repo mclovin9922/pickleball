@@ -8,13 +8,15 @@ export const running = (s) => ['drug', 'gun'].filter((k) => s.ops[k]);
 export const posted = (s) => s.page.last === s.day;
 export const sponsor = (s) => P.deals[s.page.deal - 1] || null;
 export const nextDeal = (s) => P.deals[s.page.deal] || null;
+/** What a kind of post ('safe', 'risky' or 'boom') can gain right now, as [least, most]. */
+export const reach = (s, kind) => P[kind].map((x) => Math.round(x * Math.max(1, s.page.followers / P.grow)));
 /** Posts once a day. Returns { gain, viral, busted }. A risky post needs a crime running, and shows it. */
 export function post(s, risky) {
   away(s); const g = s.page, ops = running(s);
   if (posted(s)) fail('One post a day. People get bored.');
   if (risky && !ops.length) fail('You have nothing risky to show.');
   const viral = risky && rand(s) < P.viral, busted = viral && rand(s) < P.caught;
-  const gain = busted ? 0 : between(s, viral ? P.boom : risky ? P.risky : P.safe), lines = P.lines[risky ? 'risky' : 'safe'];
+  const gain = busted ? 0 : between(s, reach(s, viral ? 'boom' : risky ? 'risky' : 'safe')), lines = P.lines[risky ? 'risky' : 'safe'];
   const text = lines[Math.floor(rand(s) * lines.length)];
   g.last = s.day; g.followers += gain; g.posts = [{ day: s.day, text, gain, viral, busted, likes: Math.round((g.followers + gain) * (.2 + rand(s) * .5) * (viral ? 9 : 1)) + 1 }, ...g.posts].slice(0, 12);
   if (busted) {
