@@ -63,11 +63,8 @@ scene.add(hammerField, javField);
 const strip = (g, x0, x1, z, w = 0.15) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, w), white); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.02, z); g.add(m); };
 {
   // hammer: one circle, then only distance markers across the field
-  const pad = new THREE.Mesh(new THREE.CircleGeometry(HAMMER.CIRCLE_R, 48), new THREE.MeshStandardMaterial({ color: 0xb8b8b8, roughness: 0.9 }));
-  pad.rotation.x = -Math.PI / 2; pad.position.y = 0.015; pad.receiveShadow = true; hammerField.add(pad);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(HAMMER.CIRCLE_R, HAMMER.CIRCLE_R + 0.08, 64), white);
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; hammerField.add(ring);
-  for (let d = 10; d <= 90; d += 10) strip(hammerField, -30, 30, -(d + HAMMER.CIRCLE_R), d % 50 ? 0.1 : 0.2);
+  strip(hammerField, -HAMMER.HALF_W - 4, HAMMER.HALF_W + 4, 0, 0.3); // the line you may not cross
+  for (let d = 10; d <= 90; d += 10) strip(hammerField, -30, 30, -d, d % 50 ? 0.1 : 0.2);
   // javelin: a run-up, the foul line, distance markers
   const track = new THREE.Mesh(new THREE.PlaneGeometry(14, JAV.RUN + 14), new THREE.MeshStandardMaterial({ color: 0xc4573a, roughness: 1 }));
   track.rotation.x = -Math.PI / 2; track.position.set(0, 0.012, (JAV.RUN + 14) / 2 - 8); track.receiveShadow = true; javField.add(track);
@@ -122,7 +119,7 @@ flag.position.y = 0.7; flag.visible = false; scene.add(flag);
 
 // ---------- game state ----------
 const S = { mode: 'menu', event: 'hammer', level: 0.3, turn: 0, ev: null, bot: null, who: 'you', timer: 0, scores: { you: [], cpu: [] } };
-const hIn = { spin: false, release: false, aim: 0, loft: 0.5 };       // hammer: hold, swipe/let go, steer, lift
+const hIn = { spin: false, release: false, aim: 0, loft: 0.5, mx: 0, my: 0 };       // hammer: hold, swipe/let go, steer, lift
 const jIn = { mx: 0, my: 0, ax: 0, ay: 0 };                         // javelin: run stick, arm stick
 const keys = { go: false, l: false, r: false, u: false, d: false };
 const ui = { go: false };
@@ -132,7 +129,7 @@ let excite = 0, last = null, tNow = 0;
 
 const NAMES = { hammer: 'Hammer throw', javelin: 'Javelin' };
 const HINT = {
-  hammer: 'Hold to spin. Watch the power bar and the hammer: swipe the stick (or let go) when the bar is high and the hammer is out in front.',
+  hammer: 'Walk anywhere behind the line. Hold to spin. Watch the power bar and the hammer: swipe the stick (or let go) when the bar is high and the hammer is out in front.',
   javelin: 'Left stick runs. Right stick is your throwing arm: pull it down to draw back, flick it up to throw. Stay behind the line.',
 };
 const fmt = (r) => (r.foul ? 'FOUL' : r.distance.toFixed(2) + ' m');
@@ -168,8 +165,9 @@ function readInput(dt) {
     hIn.spin = spin;
     hIn.release = !!(S.ev && S.ev.phase === 'spin' && (flick || (!keys.go && G.kHeld)));
     G.kHeld = keys.go;
-    hIn.aim = clamp(stR.x + kx, -1, 1);
-    hIn.loft = stR.on ? clamp(0.5 + 0.5 * stR.y, 0, 1) : clamp(0.5 + 0.5 * ky, 0, 1);
+    hIn.aim = clamp(stR.x, -1, 1);
+    hIn.loft = stR.on ? clamp(0.5 + 0.5 * stR.y, 0, 1) : 0.5;
+    hIn.mx = clamp(stL.x + kx, -1, 1); hIn.my = clamp(stL.y + ky, -1, 1);
     $('bGo').classList.toggle('on', spin);
     $('bGo').textContent = spin ? 'RELEASE' : 'HOLD';
   } else {
@@ -200,14 +198,14 @@ function startTurn() {
   const you = S.who === 'you', hm = S.event === 'hammer';
   for (const id of ['meter', 'hint']) $(id).classList.toggle('hide', !you);
   $('bal').classList.add('hide');
-  $('stL').classList.toggle('hide', !you || hm);
+  $('stL').classList.toggle('hide', !you);
   $('stR').classList.toggle('hide', !you);
   $('bGo').classList.toggle('hide', !you || !hm);
-  $('lbL').textContent = 'Run'; $('lbR').textContent = hm ? 'Swipe to throw' : 'Throwing arm';
+  $('lbL').textContent = hm ? 'Walk' : 'Run'; $('lbR').textContent = hm ? 'Swipe to throw' : 'Throwing arm';
   $('hint').textContent = HINT[S.event];
   $('msg').innerHTML = you ? `<div class="big">Your throw</div><div class="sm">${HINT[S.event]}</div>` : `<div class="big">CPU's throw</div>`;
   stL.reset(); stR.reset(); resetGesture();
-  Object.assign(hIn, { spin: false, release: false, aim: 0, loft: 0.5 }); Object.assign(jIn, { mx: 0, my: 0, ax: 0, ay: 0 });
+  Object.assign(hIn, { spin: false, release: false, aim: 0, loft: 0.5, mx: 0, my: 0 }); Object.assign(jIn, { mx: 0, my: 0, ax: 0, ay: 0 });
   scoreboard(); bodyPose(0); snapCamera();
 }
 
@@ -252,7 +250,7 @@ function bodyPose(dt) {
     const dx = h.x - ev.pos.x, dz = h.z - ev.pos.z, dl = Math.hypot(dx, dz) || 1;
     const th = ev.theta, phi = ev.phi, st = ev.stress;
     A.yaw = Math.atan2(-Math.sin(th), Math.cos(th) * Math.cos(phi));
-    A.pos.x = ev.pos.x; A.pos.z = ev.pos.z; A.vel.x = A.vel.z = 0; A.speed = () => 0;
+    A.pos.x = ev.pos.x; A.pos.z = ev.pos.z; A.vel.x = ev.vel.x; A.vel.z = ev.vel.z; { const sp = Math.hypot(ev.vel.x, ev.vel.z); A.speed = () => sp; }
     A.paddle.p.x = ev.pos.x + (dx / dl) * 0.55; A.paddle.p.z = ev.pos.z + (dz / dl) * 0.55; A.paddle.p.y = HAMMER.HC;
     A.twoHand = true;
     A.leanVec.set(-(dx / dl) * 0.25 * st, 0, -(dz / dl) * 0.25 * st); // leaning back against the pull
@@ -302,7 +300,7 @@ function aimCamera() {
       const p = ev.hammer.p;
       camGoal.set(p.x * 0.3, Math.max(4, p.y * 0.5 + 3.5), Math.min(10, p.z + 20));
       lookGoal.set(p.x, Math.max(1, p.y * 0.8), p.z);
-    } else { camGoal.set(0, 3.2, 8.5); lookGoal.set(0, 1.9, -3); }
+    } else { camGoal.set(ev.pos.x * 0.8, 3.2, ev.pos.z + 8.5); lookGoal.set(ev.pos.x, 1.9, ev.pos.z - 11); }
   } else if (ev.phase === 'flight' || ev.phase === 'done') {
     const p = ev.jav.p;
     camGoal.set(p.x + 11, Math.max(3.5, p.y + 1.5), p.z + 9);

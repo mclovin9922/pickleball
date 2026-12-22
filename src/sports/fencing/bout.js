@@ -7,25 +7,26 @@ import { clamp, lerp, rng } from '../athletics/common.js';
 // right, upper right, top, upper left, left, lower left, bottom, lower right). A guard held at
 // the zone a strike arrives from blocks it, and a guard raised just in time parries it. To
 // strike, swipe the stick across the middle: the slash comes from the side you started on.
-// Footwork is the left stick, relative to the opponent you are locked on to. One dodge, on
-// a cooldown, costs stamina.
+// Footwork is the left stick, relative to the opponent you are locked on to. Hold SLIP to
+// lean your upper body out of the way of a slash: lean the way their blade is travelling and
+// it passes you by, and you get the first move back. It drains stamina while held.
 export const FENCE = {
   START: 1.6, RADIUS: 4.8, WIN: 5, TIME: 180,
-  WALK: 2.0, BACK: 1.5, STRAFE: 1.8, ACCEL: 12, TURN: 7, GUARD_SLOW: 0.65,
-  WINDUP: 0.26, ACTIVE: 0.14, RECOVER: 0.45, STEP_V: 4.2,
+  WALK: 1.7, BACK: 1.3, STRAFE: 1.6, ACCEL: 12, TURN: 7, GUARD_SLOW: 0.65,
+  WINDUP: 0.3, ACTIVE: 0.14, RECOVER: 0.6, STEP_V: 4.2,
   REACH: 1.55, BODY: 0.3,
   STICK_ON: 0.55, SWIPE_V: 7,
-  STAMINA: 100, STRIKE_COST: 16, BLOCK_COST: 8, PARRY_WINDOW: 0.2, STAGGER: 0.8, BROKEN: 1.1,
-  REGEN: 20, REGEN_GUARD: 8,
-  DODGE_COST: 25, DODGE_T: 0.3, DODGE_V: 7, DODGE_CD: 2.5, DODGE_TAIL: 0.15,
+  STAMINA: 100, STRIKE_COST: 20, BLOCK_COST: 9, PARRY_WINDOW: 0.2, STAGGER: 0.8, BROKEN: 1.1,
+  REGEN: 15, REGEN_GUARD: 9,
+  SLIP_START: 6, SLIP_DRAIN: 16, SLIP_RAMP: 0.1, SLIP_LEAN: 0.55, SLIP_ON: 0.7, SLIP_SLOW: 0.45,
   DOUBLE_WINDOW: 0.1, PAUSE: 1.8, READY: 1.5, RIPOSTE: 0.7,
 };
 
 const mk = (i) => ({
   i, pos: { x: i === 0 ? -FENCE.START : FENCE.START, z: 0 }, vel: { x: 0, z: 0 }, a: i === 0 ? 0 : Math.PI,
-  st: 'guard', t: 0, stam: FENCE.STAMINA, dodgeCd: 0, riposte: 0,
+  st: 'guard', t: 0, stam: FENCE.STAMINA, riposte: 0, slip: 0, slipOn: false, slipDir: 1,
   s: { x: 0, y: 0 }, hold: { x: 0, y: 0 }, gz: -1, gzSince: -9, sz: -1, lock: { x: 1, z: 0 }, struck: false, stagT: FENCE.STAGGER,
-  strikeAt: -9, prevDodge: false, dir: { x: 0, z: 0 }, windT: FENCE.WINDUP,
+  strikeAt: -9, windT: FENCE.WINDUP,
 });
 export const dirOf = (f) => ({ x: Math.cos(f.a), z: Math.sin(f.a) });
 export const rightOf = (f) => ({ x: -Math.sin(f.a), z: Math.cos(f.a) });
@@ -34,6 +35,13 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const zoneOf = (x, y) => ((Math.round(Math.atan2(y, x) / (Math.PI / 4)) % 8) + 8) % 8;
 export const zoneDist = (a, b) => { const d = Math.abs(a - b) % 8; return Math.min(d, 8 - d); };
 /** A slash that leaves your right arrives on the other fencer's left. */
+/** Which way (+1 your right, -1 your left, 0 straight on) the attacker's blade is travelling, as the defender sees it. */
+export function bladeTravel(att, def) {
+  const a = att.sz * Math.PI / 4, sx = Math.cos(a);                        // sideways part of the stick zone the slash starts from
+  const tx = -rightOf(att).x * Math.sign(Math.abs(sx) < 0.3 ? 0 : sx), tz = -rightOf(att).z * Math.sign(Math.abs(sx) < 0.3 ? 0 : sx);
+  const r = rightOf(def), v = tx * r.x + tz * r.z;
+  return Math.abs(v) < 0.2 ? 0 : Math.sign(v);
+}
 export const mirror = (z) => (((4 - z) % 8) + 8) % 8;
 
 export class Bout {
@@ -70,7 +78,7 @@ export class Bout {
   animate(dt, inputs, live) {
     for (const f of this.f) {
       const o = this.other(f.i), inp = (live && inputs[f.i]) || {};
-      f.t += dt; f.dodgeCd = Math.max(0, f.dodgeCd - dt); f.riposte = Math.max(0, f.riposte - dt);
+      f.t += dt; f.riposte = Math.max(0, f.riposte - dt);
       // the sword stick
       const sx = clamp(inp.sx || 0, -1, 1), sy = clamp(inp.sy || 0, -1, 1);
       const speed = Math.hypot(sx - f.s.x, sy - f.s.y) / dt, m = Math.hypot(sx, sy);
@@ -95,19 +103,21 @@ export class Bout {
         f.a = wrap(f.a + clamp(d, -mx, mx));
       }
       // state machine
-      const dodgeEdge = !!inp.dodge && !f.prevDodge; f.prevDodge = !!inp.dodge;
+      const wantSlip = live && !!inp.slip && f.st === 'guard' && f.stam > 1;
+      if (wantSlip && !f.slipOn) {
+        f.slipOn = true; f.stam = Math.max(0, f.stam - FENCE.SLIP_START);
+        const sd = clamp(inp.side || 0, -1, 1), tr = o.st === 'windup' || o.st === 'active' ? bladeTravel(o, f) : 0;
+        f.slipDir = Math.abs(sd) > 0.3 ? Math.sign(sd) : tr || f.slipDir;
+        this.ev('slip', f.i);
+      }
+      if (!wantSlip) f.slipOn = false;
+      if (f.slipOn) { f.stam = Math.max(0, f.stam - FENCE.SLIP_DRAIN * dt); if (f.stam <= 0) f.slipOn = false; }
+      f.slip = clamp(f.slip + ((f.slipOn ? 1 : 0) - f.slip) * Math.min(1, dt / FENCE.SLIP_RAMP), 0, 1);
+      if (!f.slipOn && f.slip < 0.02) f.slip = 0;
       if (f.st === 'guard') {
         const regen = f.gz >= 0 ? FENCE.REGEN_GUARD : FENCE.REGEN;
         f.stam = Math.min(FENCE.STAMINA, f.stam + regen * dt);
-        if (live && dodgeEdge && f.dodgeCd <= 0 && f.stam >= FENCE.DODGE_COST) {
-          f.st = 'dodge'; f.t = 0; f.stam -= FENCE.DODGE_COST; f.dodgeCd = FENCE.DODGE_CD;
-          const d = dirOf(f), r = rightOf(f);
-          let fw = clamp(inp.fwd || 0, -1, 1), sd = clamp(inp.side || 0, -1, 1);
-          if (Math.hypot(fw, sd) < 0.25) { fw = -1; sd = 0; } // no direction: hop back
-          const L = Math.hypot(fw, sd);
-          f.dir = { x: (d.x * fw + r.x * sd) / L, z: (d.z * fw + r.z * sd) / L };
-          this.ev('dodge', f.i);
-        } else if (live && swipe && f.stam >= FENCE.STRIKE_COST) {
+        if (live && swipe && f.stam >= FENCE.STRIKE_COST) {
           f.st = 'windup'; f.t = 0; f.sz = swipeFrom; f.lock = { ...dirOf(f) }; f.struck = false; f.strikeAt = this.t;
           f.windT = f.riposte > 0 ? 0.1 : FENCE.WINDUP; f.stam -= FENCE.STRIKE_COST;
           this.ev('windup', f.i);
@@ -121,20 +131,15 @@ export class Bout {
         if (f.t >= (f.extra || FENCE.RECOVER)) { f.st = 'guard'; f.t = 0; f.extra = 0; }
       } else if (f.st === 'stagger') {
         if (f.t >= f.stagT) { f.st = 'guard'; f.t = 0; }
-      } else if (f.st === 'dodge') {
-        if (f.t >= FENCE.DODGE_T + FENCE.DODGE_TAIL) { f.st = 'guard'; f.t = 0; }
       }
       // footwork
       const moving = f.st === 'guard';
       const d = dirOf(f), r = rightOf(f);
-      const slow = f.gz >= 0 ? FENCE.GUARD_SLOW : 1;
+      const slow = (f.gz >= 0 ? FENCE.GUARD_SLOW : 1) * (f.slip > 0.3 ? FENCE.SLIP_SLOW : 1);
       const fw = moving ? clamp(inp.fwd || 0, -1, 1) : 0, sd = moving ? clamp(inp.side || 0, -1, 1) : 0;
       const sp = (fw > 0 ? fw * FENCE.WALK : fw * FENCE.BACK) * slow;
       const tx = d.x * sp + r.x * sd * FENCE.STRAFE * slow, tz = d.z * sp + r.z * sd * FENCE.STRAFE * slow;
-      if (f.st === 'dodge') {
-        const k = f.t < FENCE.DODGE_T ? 1 : 0;
-        f.vel.x = f.dir.x * FENCE.DODGE_V * k; f.vel.z = f.dir.z * FENCE.DODGE_V * k;
-      } else if (f.st === 'windup' || f.st === 'active' || f.st === 'recover' || f.st === 'stagger') {
+      if (f.st === 'windup' || f.st === 'active' || f.st === 'recover' || f.st === 'stagger') {
         const k = Math.min(1, 10 * dt); f.vel.x -= f.vel.x * k; f.vel.z -= f.vel.z * k;
       } else {
         const dx = tx - f.vel.x, dz = tz - f.vel.z, mm = Math.hypot(dx, dz) || 1, lim = FENCE.ACCEL * dt, s = Math.min(1, lim / mm);
@@ -162,7 +167,13 @@ export class Bout {
       const def = this.other(att.i);
       if (this.miss(att) > FENCE.BODY) continue;
       att.struck = true;
-      if (def.st === 'dodge' && def.t < FENCE.DODGE_T) { this.last = { kind: 'dodged', who: def.i }; this.ev('dodged', def.i); continue; }
+      if (def.st === 'guard' && def.slip >= FENCE.SLIP_ON) {
+        const tr = bladeTravel(att, def);
+        if (tr === 0 || tr === def.slipDir) {                              // leaned with the blade: it passes by
+          att.st = 'recover'; att.t = 0; att.extra = FENCE.RECOVER + 0.25; def.riposte = FENCE.RIPOSTE;
+          this.last = { kind: 'slipped', who: def.i }; this.ev('slipped', def.i); continue;
+        }
+      }
       const guarding = def.st === 'guard' && def.gz >= 0;
       const d = guarding ? zoneDist(def.gz, mirror(att.sz)) : 9;
       if (guarding && d <= 1) {
@@ -173,7 +184,7 @@ export class Bout {
           this.last = { kind: 'parry', who: def.i }; this.ev('parry', def.i);
         } else {
           def.stam -= FENCE.BLOCK_COST * (d === 0 ? 1 : 1.8);
-          att.st = 'recover'; att.t = 0; att.extra = FENCE.RECOVER + 0.15;
+          att.st = 'recover'; att.t = 0; att.extra = FENCE.RECOVER + 0.3; def.riposte = Math.max(def.riposte, 0.45);
           if (def.stam <= 0) { def.stam = 0; def.st = 'stagger'; def.t = 0; def.stagT = FENCE.BROKEN; this.last = { kind: 'broken', who: def.i }; this.ev('broken', def.i); }
           else { this.last = { kind: 'block', who: def.i }; this.ev('block', def.i); }
         }

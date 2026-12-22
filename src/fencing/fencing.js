@@ -70,8 +70,8 @@ const swords = [0, 1].map((i) => {
 
 // ---------- game ----------
 const S = { mode: 'menu', level: 0.3, bout: null, bot: null, seen: null, msgT: 0, parryFlash: 0 };
-const inp = { fwd: 0, side: 0, sx: 0, sy: 0, dodge: false };
-const ui = { dodge: false }, keys = { w: false, s: false, a: false, d: false, i: false, k: false, j: false, l: false, dodge: false };
+const inp = { fwd: 0, side: 0, sx: 0, sy: 0, slip: false };
+const ui = { slip: false }, keys = { w: false, s: false, a: false, d: false, i: false, k: false, j: false, l: false, slip: false };
 let tNow = 0, excite = 0, last = null, acc = 0;
 const camGoal = new THREE.Vector3(), lookGoal = new THREE.Vector3(), look = new THREE.Vector3();
 
@@ -80,13 +80,13 @@ function begin() {
   S.bout = new Bout(seed); S.bot = new FenceBot(S.bout, 1, S.level, seed);
   S.mode = 'bout'; S.seen = null; stick.reset(); sword.reset();
   $('menu').classList.add('hide');
-  for (const id of ['stL', 'stR', 'bDodge']) $(id).classList.remove('hide');
+  for (const id of ['stL', 'stR', 'bSlip']) $(id).classList.remove('hide');
   $('sY').textContent = $('sC').textContent = '0';
   snapCamera();
 }
 function over() {
   S.mode = 'menu';
-  for (const id of ['stL', 'stR', 'bDodge']) $(id).classList.add('hide');
+  for (const id of ['stL', 'stR', 'bSlip']) $(id).classList.add('hide');
   const w = S.bout.winner, b = S.bout;
   $('menu').classList.remove('hide');
   $('menu').querySelector('h1').textContent = w === 0 ? 'You win!' : 'CPU wins';
@@ -119,10 +119,10 @@ function readInput(dt) {
   inp.fwd = clamp(stick.y + kf, -1, 1); inp.side = clamp(stick.x + ks, -1, 1);
   const kx = (keys.l ? 1 : 0) - (keys.j ? 1 : 0), ky = (keys.i ? 1 : 0) - (keys.k ? 1 : 0);
   inp.sx = clamp(sword.x + kx, -1, 1); inp.sy = clamp(sword.y + ky, -1, 1);
-  inp.dodge = keys.dodge || ui.dodge;
+  inp.slip = keys.slip || ui.slip;
   const me = S.bout.f[0];
-  $('bDodge').classList.toggle('cool', me.dodgeCd > 0 || me.stam < FENCE.DODGE_COST);
-  $('bDodge').textContent = me.dodgeCd > 0 ? me.dodgeCd.toFixed(1) : 'DODGE';
+  $('bSlip').classList.toggle('cool', me.stam < 4);
+  $('bSlip').classList.toggle('on', me.slipOn);
 }
 
 function messages() {
@@ -136,7 +136,7 @@ function messages() {
     if (K === 'parry') { S.parryFlash = 0.9; $('msg').innerHTML = `<div class="big">Parried!</div><div class="sm">${mine ? 'Hit back now' : 'Watch the riposte'}</div>`; }
     if (K === 'block') { S.parryFlash = 0.6; $('msg').innerHTML = `<div class="big">Blocked</div>`; }
     if (K === 'broken') { S.parryFlash = 0.9; $('msg').innerHTML = `<div class="big">Guard broken</div><div class="sm">${mine ? 'Out of stamina' : 'Press the attack'}</div>`; }
-    if (K === 'dodged') { S.parryFlash = 0.6; $('msg').innerHTML = `<div class="big">Dodged</div>`; }
+    if (K === 'slipped') { S.parryFlash = 0.6; $('msg').innerHTML = `<div class="big">Slipped</div><div class="sm">${mine ? 'Strike back' : 'Missed'}</div>`; }
     if (b.last && b.last.kind === 'touch') { excite = 1; $('msg').innerHTML = `<div class="big">${b.last.who === 0 ? 'Touch!' : 'Touch, CPU'}</div><div class="sm">${b.last.reason}</div>`; }
     if (b.last && b.last.kind === 'double') $('msg').innerHTML = `<div class="big">No point</div><div class="sm">Both of you hit</div>`;
   }
@@ -154,7 +154,7 @@ function pose() {
     A.pos.x = f.pos.x; A.pos.z = f.pos.z; A.vel.x = f.vel.x; A.vel.z = f.vel.z;
     A.acc.x = f.st === 'active' ? -d.x * 40 : 0; A.acc.z = f.st === 'active' ? -d.z * 40 : 0;
     A.speed = () => Math.hypot(f.vel.x, f.vel.z);
-    A.leanVec = A.lv.set(0, 0, 0);
+    A.leanVec = A.lv.set(r.x * f.slipDir * f.slip * 0.55, 0, r.z * f.slipDir * f.slip * 0.55);  // upper body slips out of the way
     // where the blade is: the stick while guarding, drawn back to the side it will strike from, then swept across
     let vx = f.s.x, vy = f.s.y, fw = 0.7;
     const hx = f.hold.x, hy = f.hold.y;
@@ -217,8 +217,8 @@ function hold(id, key) {
   const off = (e) => { e.preventDefault(); ui[key] = false; };
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
 }
-hold('bDodge', 'dodge');
-const MAP = { ArrowLeft: 'a', a: 'a', ArrowRight: 'd', d: 'd', ArrowUp: 'w', w: 'w', ArrowDown: 's', s: 's', ' ': 'dodge', i: 'i', k: 'k', j: 'j', l: 'l' };
+hold('bSlip', 'slip');
+const MAP = { ArrowLeft: 'a', a: 'a', ArrowRight: 'd', d: 'd', ArrowUp: 'w', w: 'w', ArrowDown: 's', s: 's', ' ': 'slip', i: 'i', k: 'k', j: 'j', l: 'l' };
 addEventListener('keydown', (e) => { const k = MAP[e.key]; if (k) { keys[k] = true; e.preventDefault(); } });
 addEventListener('keyup', (e) => { const k = MAP[e.key]; if (k) keys[k] = false; });
 $('mStart').onclick = begin;

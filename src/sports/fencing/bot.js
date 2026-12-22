@@ -1,5 +1,5 @@
 import { clamp, lerp, rng } from '../athletics/common.js';
-import { FENCE, mirror } from './bout.js';
+import { FENCE, mirror, bladeTravel } from './bout.js';
 
 const zv = (z, m = 0.95) => ({ x: Math.cos(z * Math.PI / 4) * m, y: Math.sin(z * Math.PI / 4) * m });
 
@@ -10,9 +10,9 @@ export class FenceBot {
     this.r = rng(seed * 6007 + who * 31 + 5);
     this.react = lerp(0.22, 0.07, skill);
     this.hist = [];
-    this.input = { fwd: 0, side: 0, sx: 0, sy: 0, dodge: false };
+    this.input = { fwd: 0, side: 0, sx: 0, sy: 0, slip: false };
     this.cool = 0.6; this.want = 1.8; this.circle = 1; this.circleT = 1;
-    this.guardZ = -1; this.guardT = 0; this.plan = null; this.dodgeT = 0; this.restT = 0;
+    this.guardZ = -1; this.guardT = 0; this.plan = null; this.slipT = 0; this.restT = 0;
   }
 
   /** Move the stick toward a point, slowly enough that it is a guard and not a swipe. */
@@ -28,8 +28,8 @@ export class FenceBot {
     const n = Math.max(1, Math.round(this.react / dt));
     while (this.hist.length > n + 1) this.hist.shift();
     const seen = this.hist[0];
-    this.cool -= dt; this.circleT -= dt; this.guardT -= dt; this.dodgeT -= dt; this.restT -= dt;
-    i.dodge = false;
+    this.cool -= dt; this.circleT -= dt; this.guardT -= dt; this.slipT -= dt; this.restT -= dt;
+    i.slip = this.slipT > 0;
     // a strike in progress: hold the stick still until it lands, then fall back to guarding
     if (this.plan) {
       const p = this.plan; p.t += dt;
@@ -49,15 +49,19 @@ export class FenceBot {
         let z = mirror(seen.sz);
         if (r() > lerp(0.4, 0.95, s)) z = (z + (r() < 0.5 ? 1 : 7)) % 8; // misjudged: one zone off, still a block
         this.guardZ = z; this.guardT = 0.5;
-      } else if (me.dodgeCd <= 0 && me.stam >= FENCE.DODGE_COST && r() < 0.3) { i.dodge = true; i.fwd = -1; i.side = r() < 0.5 ? -1 : 1; this.guardT = 0.4; return; }
+      } else if (me.stam >= 25 && r() < 0.3) { this.slipT = 0.5; this.slipSide = bladeTravel(opp, me) || (r() < 0.5 ? -1 : 1); i.slip = true; i.fwd = 0; i.side = this.slipSide; this.guardT = 0.5; return; }
       else this.guardT = 0.3;
     }
     if (this.guardT > 0 && this.guardZ >= 0) { const v = zv(this.guardZ, 0.85); this.ease(v.x, v.y, dt); }
     else { this.guardZ = -1; this.ease(0, 0, dt); }
     i.fwd = clamp(fwd, -1, 1); i.side = clamp(side, -1, 1);
-    // attack when close, not defending, and rested
+    if (this.slipT > 0) { i.fwd = 0; i.side = this.slipSide; }
+    // attack when close, not defending, and rested. A duel is patient: mostly it waits for an opening
+    // (the other blade is spent, blocked or recovering), and only now and then goes on its own.
+    const open = seen.st === 'recover' || seen.st === 'stagger';
     if (this.guardT <= 0 && me.st === 'guard' && this.cool <= 0 && gap < 2.0 && gap > 1.0 && !attacking && me.stam >= FENCE.STRIKE_COST + 6) {
-      if (r() < lerp(0.5, 0.9, s) * dt * 8) {
+      const rate = open ? lerp(4, 9, s) : lerp(0.35, 0.7, s);
+      if (r() < rate * dt) {
         const z = Math.floor(r() * 8);
         this.plan = { t: 0, hold: 0.12, from: zv(z) };
         this.want = 1.7 + r() * 0.3;

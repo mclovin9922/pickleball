@@ -7,17 +7,17 @@ export class Bot {
     this.ev = event; this.skill = skill;
     this.r = rng(seed * 7919 + 13);
     this.kind = event.constructor.name;
-    this.input = this.kind === 'HammerThrow' ? { spin: false, release: false, aim: 0, loft: 0.5 } : { mx: 0, my: 0, ax: 0, ay: 0 };
+    this.input = this.kind === 'HammerThrow' ? { spin: false, release: false, aim: 0, loft: 0.5, mx: 0, my: 0 } : { mx: 0, my: 0, ax: 0, ay: 0 };
     const s = skill, r = this.r;
     this.plan = this.kind === 'HammerThrow'
-      ? { target: lerp(8, HAMMER.OMEGA_MAX * 0.97, s) + r.gauss() * 0.4, bar: lerp(0.55, 0.92, s), window: lerp(0.9, 0.22, s), timing: r.gauss() * lerp(0.35, 0.05, s), loft: lerp(0.4, 0.6, s) + r.gauss() * 0.05 }
-      : { lift: 4.3 + lerp(4.5, 0, s) + r.gauss() * lerp(1.4, 0.1, s), pull: 12 + r.gauss(), depth: lerp(0.55, 1, s), run: lerp(0.6, 1, s), flick: 0.5 + r.gauss() * lerp(0.35, 0.05, s), aim: r.gauss() * lerp(0.35, 0.05, s) };
+      ? { stopZ: lerp(8.5, 3.2, s) + r.gauss() * lerp(0.9, 0.4, s), target: lerp(8, HAMMER.OMEGA_MAX * 0.97, s) + r.gauss() * 0.4, bar: lerp(0.55, 0.92, s), window: lerp(0.9, 0.22, s), timing: r.gauss() * lerp(0.35, 0.05, s), loft: lerp(0.4, 0.6, s) + r.gauss() * 0.05 }
+      : { lift: 4.3 + lerp(4.5, 0, s) + r.gauss() * lerp(1.4, 0.1, s), pull: 12 + r.gauss(), depth: lerp(0.72, 1, s), run: lerp(0.6, 1, s), flick: 0.5 + r.gauss() * lerp(0.35, 0.05, s), aim: r.gauss() * lerp(0.35, 0.05, s) };
   }
 
   step(dt) {
     const ev = this.ev, i = this.input, p = this.plan;
     if (this.kind === 'HammerThrow') {
-      i.loft = p.loft; i.release = false; i.aim = 0;
+      i.loft = p.loft; i.release = false; i.aim = 0; i.mx = 0; i.my = ev.pos.z > p.stopZ ? 1 : 0; // walk up toward the line, then stand and spin
       if (ev.phase === 'ready') i.spin = true;
       else if (ev.phase === 'spin' && ev.omega >= p.target && ev.bar >= p.bar - 0.04 * Math.max(0, ev.spinT - 3)) {
         // let go as the head comes round to the front

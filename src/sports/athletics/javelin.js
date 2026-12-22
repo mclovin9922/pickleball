@@ -11,7 +11,7 @@ export const JAV = {
   ARM: 23.5,           // throwing speed from the arm at full wind-up
   ARM_FOLLOW: 18,      // how closely the arm follows the right stick
   FLICK_V: 5,          // stick speed (units/s) that counts as a throw
-  COCK_MIN: 0.5,       // the arm must have been pulled back this far
+  COCK_MIN: 0.6,       // the arm must have been pulled back this far
   TIME_LIMIT: 35,
   LOFT_MIN: 22 * DEG,
   LOFT_MAX: 46 * DEG,
@@ -43,6 +43,7 @@ export class JavelinThrow {
     this.whip = 0;
     this.jav = { p: { x: 0, y: 1.6, z: JAV.RUN }, v: { x: 0, y: 0, z: 0 }, pitch: 0, q: 0 };
     this.res = null; this.release = null; this.fouled = '';
+    this.wind = this.rand.gauss() * 1.6; // a gentle crosswind, different every throw
   }
 
   gap() { return this.pos.z - JAV.FOOT * Math.cos(this.heading); }
@@ -79,7 +80,7 @@ export class JavelinThrow {
       const lim = JAV.TURN * dt;
       this.heading += clamp(d, -lim, lim);
     }
-    const target = m > 0.2 ? JAV.V_MAX * m * (1 - 0.15 * this.cock) : 0;
+    const target = m > 0.2 ? JAV.V_MAX * m * (1 - 0.25 * this.cock) : 0;
     const dv = target - this.speed;
     this.speed += clamp(dv, -JAV.ACCEL * 2 * dt, JAV.ACCEL * dt);
     this.move(dt);
@@ -101,12 +102,12 @@ export class JavelinThrow {
   letGo() {
     const arm = JAV.ARM * (0.45 + 0.55 * this.flickCock);
     const speed = arm + 0.9 * this.speed;
-    const pitch = lerp(JAV.LOFT_MIN, JAV.LOFT_MAX, clamp((this.arm.y + 0.2) / 1.2, 0, 1)) + 0.012 * this.rand.gauss();
+    const pitch = lerp(JAV.LOFT_MIN, JAV.LOFT_MAX, clamp((this.arm.y + 0.3) / 1.0, 0, 1)) + 0.03 * this.rand.gauss();
     const heading = this.heading + 0.3 * clamp(this.arm.x, -1, 1);
     this.release = { speed, pitch, heading, arm, run: this.speed, cock: this.flickCock, t: this.t };
     const j = this.jav;
     j.p = { x: this.pos.x + Math.sin(heading) * 0.7, y: 1.9, z: this.pos.z - Math.cos(heading) * 0.7 };
-    j.s = 0; j.vh = speed * Math.cos(pitch); j.vy = speed * Math.sin(pitch);
+    j.drift = 0; j.s = 0; j.vh = speed * Math.cos(pitch); j.vy = speed * Math.sin(pitch);
     j.pitch = pitch; j.q = 0; j.heading = heading;
     j.origin = { x: j.p.x, z: j.p.z };
     this.phase = 'flight';
@@ -135,7 +136,8 @@ export class JavelinThrow {
     j.q += (-JAV.KM * V * V * a - JAV.CQ * j.q) * dt;
     j.pitch += j.q * dt;
     j.s += j.vh * dt; j.p.y += j.vy * dt;
-    j.p.x = j.origin.x + Math.sin(j.heading) * j.s;
+    j.drift += this.wind * 0.45 * dt;
+    j.p.x = j.origin.x + Math.sin(j.heading) * j.s + j.drift;
     j.p.z = j.origin.z - Math.cos(j.heading) * j.s;
     if (j.p.y <= 0.05) this.land();
   }
