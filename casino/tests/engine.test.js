@@ -84,8 +84,8 @@ test('laundering: dirty first, only wagered money comes out clean', () => {
   const t = life({ dirty: { drug: 50, gun: 0, loose: 0 } }); K.enter(t); K.leave(t); assert.equal(L.dirtyTotal(t), 50);
 });
 test('roulette covers and pays every bet at even or better; slots return 102.6% and win 51% of spins', () => {
-  for (const k of ['n0', 'n17', 'red', 'black', 'odd', 'even', 'low', 'high', 'd1', 'd2', 'd3', 'c1', 'c2', 'c3']) { let h = 0; for (let n = 0; n < 37; n++) h += K.returns(k, n); near(h / 37, (k[0] === 'n' ? 38.5 : 38) / 37, 1e-9, k); }
-  for (let k = 0; k < 37; k++) { let h = 0; for (let n = 0; n < 37; n++) h += K.returns('n' + k, n) > 0; assert.equal(h, 9); } assert.equal(K.returns('n17', 17), 26.5); assert.equal(K.returns('n17', 25), 1.5); assert.equal(K.returns('n17', 18), 0); assert.equal(K.returns('n17', 0), 0); assert.equal(K.returns('n0', 26), 1.5);
+  for (const k of ['n0', 'n17', 'red', 'black', 'odd', 'even', 'low', 'high', 'd1', 'd2', 'd3', 'c1', 'c2', 'c3']) { let h = 0; for (let n = 0; n < 37; n++) h += K.returns(k, n); near(h / 37, (k[0] === 'n' ? 49 : 38) / 37, 1e-9, k); }
+  for (let k = 0; k < 37; k++) { let h = 0; for (let n = 0; n < 37; n++) h += K.returns('n' + k, n) > 0; assert.equal(h, 9); } assert.equal(K.returns('n17', 17), 37); assert.equal(K.returns('n17', 25), 1.5); assert.equal(K.returns('n17', 18), 0); assert.equal(K.returns('n17', 0), 0); assert.equal(K.returns('n0', 26), 1.5);
   const y = C.SLOT.symbols; let rtp = 0, hit = 0; for (const a of y) for (const b of y) for (const c of y) { const p = a.weight * b.weight * c.weight / 8000, m = K.slotMultiple([a.id, b.id, c.id]); rtp += p * m; if (m) { hit += p; assert.ok(m > 1); } } near(rtp, 1.026, .002, 'rtp'); near(hit, .5125, .002, 'hits');
   assert.equal(K.slotMultiple(['seven', 'lemon', 'seven']), 5); assert.equal(K.slotMultiple(['lemon', 'lemon', 'bar']), 1.2); assert.equal(K.slotMultiple(['bar', 'bar', 'bar']), 75);
 });
