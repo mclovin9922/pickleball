@@ -224,5 +224,12 @@ addEventListener('keyup', (e) => { const k = MAP[e.key]; if (k) keys[k] = false;
 $('mStart').onclick = begin;
 for (const x of document.querySelectorAll('[data-lvl]')) x.onclick = () => { S.level = +x.dataset.lvl; document.querySelectorAll('[data-lvl]').forEach((y) => y.classList.toggle('on', y === x)); };
 
+// shared with the sports hub: the chosen CPU level, and starting straight into a game
+{
+  const q = new URLSearchParams(location.search);
+  let lv = null; try { lv = localStorage.getItem('ws_level'); } catch (e) {}
+  if (lv) { S.level = +lv; document.querySelectorAll('[data-lvl]').forEach((x) => x.classList.toggle('on', x.dataset.lvl === lv)); }
+  if (!manual && (q.has('auto'))) setTimeout(() => begin(), 0);
+}
 window.__fence = { S, inp, ui, keys, begin, tick, bodies, camera, renderer, stick, sword };
 if (!manual) requestAnimationFrame(frame);

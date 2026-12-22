@@ -11,6 +11,7 @@ const $ = (id) => document.getElementById(id);
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const DT = 1 / 120;
+const manual = new URLSearchParams(location.search).has('manual');
 const ATTEMPTS = 3;
 
 // ---------- scene ----------
@@ -387,5 +388,12 @@ for (const b of document.querySelectorAll('[data-lvl]')) b.onclick = () => {
 $('how').textContent = 'Hammer: hold to spin, time the power bar, swipe to throw. Javelin: run, draw back, flick.';
 
 // test hooks: ?manual stops the clock so a script can step and take pictures
+// shared with the sports hub: the chosen CPU level, and starting straight into a game
+{
+  const q = new URLSearchParams(location.search);
+  let lv = null; try { lv = localStorage.getItem('ws_level'); } catch (e) {}
+  if (lv) { S.level = +lv; document.querySelectorAll('[data-lvl]').forEach((x) => x.classList.toggle('on', x.dataset.lvl === lv)); }
+  if (!manual && (q.get('event') === 'hammer' || q.get('event') === 'javelin')) setTimeout(() => begin(q.get('event')), 0);
+}
 window.__field = { S, hIn, jIn, ui, keys, begin, tick, bodies, camera, scene, renderer, stL, stR };
 if (!new URLSearchParams(location.search).has('manual')) requestAnimationFrame(frame);
