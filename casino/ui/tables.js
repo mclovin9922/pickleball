@@ -41,13 +41,12 @@ function rail(s) {
 }
 
 function roulette(s) {
-  const b = bets(), mine = Object.keys(b).filter((k) => b[k] && K.isInside(k)), near = (k) => K.isInside(k) && !b[k] && mine.some((m) => K.isNear(m, +k.slice(1)));
-  const cell = (k, cls, text, st = '') => `<button class="${cls} ${T.n !== null && k === 'n' + T.n ? 'hit' : ''} ${near(k) ? 'near' : ''}" style="${st}" data-act="place" data-v="${k}" aria-label="${label(k)}${b[k] ? `, ${usd(b[k])} on it` : ''}"><span>${text}</span>${pile(b[k], T.drop === k)}</button>`;
+  const b = bets(); const cell = (k, cls, text, st = '') => `<button class="${cls} ${T.n !== null && k === 'n' + T.n ? 'hit' : ''}" style="${st}" data-act="place" data-v="${k}" aria-label="${label(k)}${b[k] ? `, ${usd(b[k])} on it` : ''}"><span>${text}</span>${pile(b[k], T.drop === k)}</button>`;
   let h = cell('n0', 'z', '0');
   for (let n = 1; n <= 36; n++) h += cell('n' + n, 'n ' + (K.colour(n) === 'red' ? 'r' : 'k'), n, `--r:${Math.floor((n - 1) / 3)};--c:${(n - 1) % 3}`);
   for (let i = 0; i < 3; i++) h += cell('d' + (i + 1), 'd', label('d' + (i + 1)), `--i:${i}`) + cell('c' + (i + 1), 'c', '2:1', `--i:${i}`);
   h += [['low', '1-18'], ['even', 'Even'], ['red', '<i class="dia"></i>'], ['black', '<i class="dia k"></i>'], ['odd', 'Odd'], ['high', '19-36']].map(([k, l], i) => cell(k, 'e', l, `--i:${i}`)).join('');
-  return `<div class="hist" aria-label="Last numbers">${T.hist.length ? T.hist.map((n) => `<i class="${K.colour(n)}">${n}</i>`).join('') : '<span>Last numbers show here</span>'}</div><div class="board">${h}</div>${message(s, mine.length ? `Outlined numbers sit beside yours on the wheel and pay ${NUMBER.near}x.` : sum(b) ? 'On zero, outside bets pay double.' : `Numbers pay ${NUMBER.hit - 1} to 1, or ${NUMBER.near}x if the ball lands close.`)}${rail(s)}`;
+  return `<div class="hist" aria-label="Last numbers">${T.hist.length ? T.hist.map((n) => `<i class="${K.colour(n)}">${n}</i>`).join('') : '<span>Last numbers show here</span>'}</div><div class="board">${h}</div>${message(s, sum(b) ? 'Ready when you are.' : `Numbers pay ${NUMBER - 1} to 1. On zero, outside bets pay double.`)}${rail(s)}`;
 }
 
 const say = (c) => { const v = K.handValue(c); return (v.soft && v.total < 21 ? 'soft ' : '') + v.total; };
@@ -164,7 +163,7 @@ function sheet(title, body) {
 
 /** The wheel, full screen. The ball runs against the rotor, drops, hops and settles in r.n. Resolves true to spin the same bets again. */
 function spinView(s, b, r, from) {
-  const el = document.createElement('div'), col = K.colour(r.n), net = r2(r.back - r.total), pocket = -angleFor(r.n), again = K.bankroll(s) >= r.total, close = !b['n' + r.n] && Object.keys(b).find((k) => b[k] && K.isNear(k, r.n));
+  const el = document.createElement('div'), col = K.colour(r.n), net = r2(r.back - r.total), pocket = -angleFor(r.n), again = K.bankroll(s) >= r.total;
   const on = Object.entries(b).sort((x, y) => y[1] - x[1]), ride = (list) => list.slice(0, 5).map(([k, x]) => `<span class="${K.returns(k, r.n) ? 'yes' : ''}">${chip(x)}${label(k)}</span>`).join('') + (on.length > 5 ? `<span>+${on.length - 5} more</span>` : '');
   el.className = `spinview d${s.home}`; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Roulette wheel');
   el.innerHTML = `<div class="wheelroom"><div class="cam">${wheel(0, true)}</div></div><div class="call"><div class="riding">${ride(on)}</div><div class="verdict" aria-live="assertive"></div><div class="foot"></div></div>`;
@@ -180,7 +179,7 @@ function spinView(s, b, r, from) {
     const finish = () => {
       if (done) return; done = true; at(end); el.classList.add('close', 'landed'); el.querySelector(`[data-n="${r.n}"]`).classList.add('hit');
       el.querySelector('.riding').innerHTML = ride([...on].sort((x, y) => K.returns(y[0], r.n) - K.returns(x[0], r.n)));
-      el.querySelector('.verdict').innerHTML = `<b class="num ${col}">${r.n}</b><p><strong class="${net > 0 ? 'good' : net < 0 ? 'bad' : ''}">${net > 0 ? `You won ${usd(net)}` : net < 0 ? `You lost ${usd(-net)}` : 'Even'}</strong><span>${close ? `Close to your ${label(close)}` : r.n ? `${col === 'red' ? 'Red' : 'Black'}, ${r.n % 2 ? 'odd' : 'even'}` : 'Zero, outside bets pay double'}</span></p>`;
+      el.querySelector('.verdict').innerHTML = `<b class="num ${col}">${r.n}</b><p><strong class="${net > 0 ? 'good' : net < 0 ? 'bad' : ''}">${net > 0 ? `You won ${usd(net)}` : net < 0 ? `You lost ${usd(-net)}` : 'Even'}</strong><span>${r.n ? `${col === 'red' ? 'Red' : 'Black'}, ${r.n % 2 ? 'odd' : 'even'}` : 'Zero, outside bets pay double'}</span></p>`;
       const foot = el.querySelector('.foot'); foot.innerHTML = `<button data-k="back">Back to table</button><button class="play" data-k="again" ${again ? '' : 'disabled'}>Spin again, ${usd(r.total)}</button>`;
       foot.onclick = (e) => { const k = e.target.closest('button')?.dataset.k; if (k === 'back' || k === 'again') { el.remove(); ok(k === 'again'); } }; foot.querySelector('button:not(:disabled)').focus({ preventScroll: true });
     };
