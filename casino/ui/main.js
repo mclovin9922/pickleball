@@ -6,7 +6,9 @@ import * as G from '../engine/page.js';
 import * as K from '../engine/casino.js';
 import * as E from '../engine/empire.js';
 import { wheel } from './art.js';
-import { street, homeArt, worldWidth, PLACE, FEET, H } from './street.js';
+import * as X from '../engine/box.js';
+import { gym, poster, foeArt, recordOf } from './box.js';
+import { street, homeArt, worldWidth, PLACE, placeOf, FEET, H } from './street.js';
 import { avatar, portrait, figure, bust, pet, modernise, LOOK, NAMES, randomLook } from './avatar.js';
 import { play, about } from './games.js';
 import * as T from './tables.js';
@@ -86,7 +88,7 @@ function passers(W) {
   return [0, 1, 2].map((i) => { const n = s.day * 7 + i * 13, w = Object.fromEntries(Object.entries(LOOK).map(([k, v], j) => [k, v[(n * (j + 3) + i * 5) % v.length]])), a = (n * 97) % (W - 300) + 80, b = a + (i % 2 ? -1 : 1) * 420; return `<g class="folk" style="--a:${a}px;--b:${Math.max(40, Math.min(W - 40, b))}px;animation-duration:${26 + i * 7}s"><g class="walk" transform="translate(0 ${FEET - 9}) scale(.66)">${avatar(w, { mood: 50 })}</g></g>`; }).join('');
 }
 let hold = null, swallow = false;
-const doorAt = (x) => { const [k, d] = Object.entries(PLACE).map(([p, at]) => [p, Math.abs(at - x)]).sort((a, b) => a[1] - b[1])[0]; if (d > 85) return null; const v = { bank: 'stocks', work: s.quit ? 'firms' : 'work', crime: s.office ? 'politics' : 'crime' }[k] || k; return [v, s.office && { politics: 'War Office', home: 'The Residence', firms: 'The Treasury', property: 'Land Registry' }[v] || { crime: 'Side jobs', home: 'Home', casino: C.HOMES[s.home].casino, stocks: 'Exchange', firms: 'Your companies', work: 'Work', property: 'Rentals' }[v]]; };
+const doorAt = (x) => { const [k, d] = Object.keys(PLACE).filter((p) => !(s.office && p === 'box')).map((p) => [p, Math.abs(placeOf(s, p) - x)]).sort((a, b) => a[1] - b[1])[0]; if (d > 85) return null; const v = { bank: 'stocks', work: s.quit ? 'firms' : 'work', crime: s.office ? 'politics' : 'crime' }[k] || k; return [v, s.office && { politics: 'War Office', home: 'The Residence', firms: 'The Treasury', property: 'Land Registry' }[v] || { crime: 'Side jobs', home: 'Home', casino: C.HOMES[s.home].casino, stocks: 'Exchange', firms: 'Your companies', work: 'Work', box: 'Boxing gym', property: 'Rentals' }[v]]; };
 /** Walks while a finger, the mouse or an arrow key is held, towards that side of the character. */
 async function strollOn() {
   if (busy || !hold || !$('#world') || modal.innerHTML) return;
@@ -119,8 +121,9 @@ function dock() {
   const free = s.quit, firms = Object.values(s.firms).reduce((a, b) => a + b, 0);
   const items = [s.era ? ['politics', s.office ? 'Your world' : 'The order', s.office ? `${Math.round(R.unrest(s) * 100)}% unrest` : `${usd(R.cutTotal(s))} a week`, !!s.office] : s.office ? ['politics', 'War room', s.world.orders ? `${s.world.orders} order${s.world.orders > 1 ? 's' : ''} left` : 'Orders given', s.world.orders > 0] : s.pol ? ['politics', 'The capital', s.pol.run ? `${Math.round(s.pol.run.polls)}% in polls` : Q.canRun(s) ? 'You can run' : `${Math.floor(s.pol.influence)} influence`, !!s.pol.run || Q.canRun(s)] : free ? ['work', 'Deals', s.deals.length ? `${s.deals.length} running` : 'None running', false] : ['work', 'Work', L.canQuit(s) ? 'You can quit' : t.includes('job') ? 'Shift to do' : L.job(s) ? (L.weekday(s) > 4 ? 'Weekend' : 'Done today') : 'No job', t.includes('job') || L.canQuit(s)],
     s.office ? ['work', 'Deals', s.deals.length ? `${s.deals.length} running` : 'None running', false] : ['crime', 'Side jobs', run.length ? 'Run to do' : ops.length ? ops.map((k) => C.OPS[s.ops[k].tier].name).join(', ') : 'Nothing yet', run.length], ['casino', 'Casino', dirty ? `${usd(Math.floor(dirty))} dirty` : `${K.maxBet(s) >= 1e6 ? `$${+(K.maxBet(s) / 1e6).toFixed(2)}M` : usd(K.maxBet(s))} limit`, dirty > 0], ['home', 'Home', s.evening ? 'Settled in' : t.length ? 'After work' : s.hours ? `${hrs(L.hoursLeft(s))} left` : 'Evening free', !s.evening && !t.length && !free],
-    ['property', 'Rentals', broken ? `${broken} broken` : s.props.length ? `${s.props.length} owned` : 'None yet', broken], ['stocks', 'Stocks', s.market ? (L.stockValue(s) ? usd(Math.round(L.stockValue(s))) : 'Open') : 'Locked', false], ['firms', 'Companies', s.bizq ? 'Decision to make' : firms ? `${firms} owned` : free ? 'Buy one' : 'Locked', free && !firms && E.level(s) > 0], ['motion', 'Motion', C.MOTION[E.level(s)].name, free && !E.level(s)]];
-  return `<nav class="dock" aria-label="Places">${items.map(([v, n, sub, hot]) => `<button data-act="go" data-v="${v}" class="${hot ? 'hot' : ''}"><b>${n}</b><span>${sub}</span></button>`).join('')}</nav>`;
+    ['property', 'Rentals', broken ? `${broken} broken` : s.props.length ? `${s.props.length} owned` : 'None yet', broken], ['stocks', 'Stocks', s.market ? (L.stockValue(s) ? usd(Math.round(L.stockValue(s))) : 'Open') : 'Locked', false], ['firms', 'Companies', s.bizq ? 'Decision to make' : firms ? `${firms} owned` : free ? 'Buy one' : 'Food truck', free && !firms && E.level(s) > 0], ['motion', 'Motion', C.MOTION[E.level(s)].name, free && !E.level(s)]];
+  if (!s.office) items.splice(5, 0, ['box', 'Boxing', !s.box.joined ? 'Join the gym' : X.trained(s) ? 'Trained' : s.box.camp ? 'In camp' : 'Train tonight', s.box.joined && X.canDrill(s) && !s.box.camp && !t.length]);
+  return `<nav class="dock ${s.office ? '' : 'nine'}" aria-label="Places">${items.map(([v, n, sub, hot]) => `<button data-act="go" data-v="${v}" class="${hot ? 'hot' : ''}"><b>${n}</b><span>${sub}</span></button>`).join('')}</nav>`;
 }
 function feed() {
   let day = 0;
@@ -141,6 +144,7 @@ function primary() {
 }
 
 const P = {
+  box() { return gym(s); },
   politics() { return R.ordered(s) ? V.order(s, sel) : s.office ? [...V.warRoom(s, sel), primary()] : V.capital(s, sel, portrait(s.who, look())); },
   work() {
     const j = L.job(s), t = L.tasks(s).includes('job');
@@ -191,9 +195,9 @@ const P = {
   biz: () => company(s, sel),
   firms() {
     const id = sel.firm, f = C.FIRMS[id], n = E.firmCount(s, id), lvl = E.level(s), room = E.creditRoom(s), cost = E.priceOf(s, f), inc = E.firmNet(s);
-    return ['Companies', `<div class="tiles firms">${Object.entries(C.FIRMS).map(([k, x]) => `<button data-act="pick" data-v="firm:${k}" aria-pressed="${k === id}" class="${x.level > lvl ? 'shut' : ''}"><b>${x.name}</b><span>${E.firmCount(s, k) ? `${E.firmCount(s, k)} of ${E.firmMax(s)}` : x.level > lvl ? C.MOTION[x.level].name : usd(E.priceOf(s, x))}</span></button>`).join('')}</div>
-      <div class="detail"><h3>${f.name}</h3><p>${f.line} ${n ? `${n > 1 ? `Your ${n} make` : 'Yours makes'} about <b>${usd(Math.round(Z.forecast(s, id).profit))}</b> a week before tax.` : `The first makes about ${usd(f.weekly * (Q.law(s, 'boom') ? 1.4 : 1))} a week before tax. How far it grows is up to you.`}</p>${s.bizq && s.bizq.id !== id ? `<p class="soft">${C.FIRMS[s.bizq.id].name} needs a decision this week.</p>` : ''}${!s.quit ? `<p class="lock"><b>Companies open when you quit, at ${usd(C.FREEDOM.cash)} clean.</b></p>` : f.level > lvl ? `<p class="lock"><b>Needs the Motion of a ${C.MOTION[f.level].name.toLowerCase()}: ${C.MOTION[f.level].need}. You have ${E.motion(s)}.</b></p>` : ''}
-      ${inc ? `<div class="own"><p>All of them bring in about <b>${usd(Math.round(inc))}</b> a week after tax. ${s.credit ? `You owe ${usd(s.credit)} at ${pc(L.loanRate(s))} a week.` : `Credit costs ${pc(L.loanRate(s))} a week.`}</p><div class="acts">${btn('credit', '', room ? `Borrow ${usd(room)}` : 'Fully borrowed', !room, 'pale')}${btn('uncredit', '', `Repay ${usd(Math.min(s.credit, Math.floor(s.clean)))}`, !s.credit || s.clean < 1, 'pale')}</div></div>` : ''}</div>`, (s.pol && !n ? btn('go', 'work', 'Deals', false, 'pale') : '') + (n ? btn('bizopen', id, s.bizq?.id === id ? 'Run it, needs you' : 'Run it', false, 'main') : '') + btn('firm', id, n >= E.firmMax(s) ? 'You own them all' : `Buy for ${usd(cost)}`, !s.quit || f.level > lvl || n >= E.firmMax(s) || s.clean < cost, n ? 'pale' : 'main')];
+    return ['Companies', `<div class="tiles firms">${Object.entries(C.FIRMS).map(([k, x]) => `<button data-act="pick" data-v="firm:${k}" aria-pressed="${k === id}" class="${x.level > lvl || !E.canOwn(s, k) ? 'shut' : ''}"><b>${x.name}</b><span>${E.firmCount(s, k) ? `${E.firmCount(s, k)} of ${E.roomFor(s, k)}` : !E.canOwn(s, k) ? 'Locked' : x.level > lvl ? C.MOTION[x.level].name : usd(E.priceOf(s, x))}</span></button>`).join('')}</div>
+      <div class="detail"><h3>${f.name}</h3><p>${f.line} ${n ? `${n > 1 ? `Your ${n} make` : 'Yours makes'} about <b>${usd(Math.round(Z.forecast(s, id).profit))}</b> a week before tax.` : `The first makes about ${usd(f.weekly * (Q.law(s, 'boom') ? 1.4 : 1))} a week before tax. How far it grows is up to you.`}</p>${s.bizq && s.bizq.id !== id ? `<p class="soft">${C.FIRMS[s.bizq.id].name} needs a decision this week.</p>` : ''}${!s.quit ? `<p class="lock"><b>${f.early ? (n ? 'One truck is all you can run around a job. The rest open when you quit.' : 'The one business you can run around a job. The rest open when you quit.') : `Opens when you quit, at ${usd(C.FREEDOM.cash)} clean.`}</b></p>` : f.level > lvl ? `<p class="lock"><b>Needs the Motion of a ${C.MOTION[f.level].name.toLowerCase()}: ${C.MOTION[f.level].need}. You have ${E.motion(s)}.</b></p>` : ''}
+      ${inc ? `<div class="own"><p>All of them bring in about <b>${usd(Math.round(inc))}</b> a week after tax. ${s.credit ? `You owe ${usd(s.credit)} at ${pc(L.loanRate(s))} a week.` : `Credit costs ${pc(L.loanRate(s))} a week.`}</p><div class="acts">${btn('credit', '', room ? `Borrow ${usd(room)}` : 'Fully borrowed', !room, 'pale')}${btn('uncredit', '', `Repay ${usd(Math.min(s.credit, Math.floor(s.clean)))}`, !s.credit || s.clean < 1, 'pale')}</div></div>` : ''}</div>`, (s.pol && !n ? btn('go', 'work', 'Deals', false, 'pale') : '') + (n ? btn('bizopen', id, s.bizq?.id === id ? 'Run it, needs you' : 'Run it', false, 'main') : '') + btn('firm', id, n && n >= E.roomFor(s, id) ? (s.quit ? 'You own them all' : 'One for now') : `Buy for ${usd(cost)}`, !E.canOwn(s, id) || f.level > lvl || n >= E.roomFor(s, id) || s.clean < cost, n ? 'pale' : 'main')];
   },
   motion() {
     const lvl = E.level(s), p = C.MOTION[lvl], nx = C.MOTION[lvl + 1], m = E.motion(s), ids = Object.keys(C.THINGS), pages = Math.ceil(ids.length / 6), id = sel.thing, x = C.THINGS[id], own = s.things.includes(id), cost = E.priceOf(s, x);
@@ -209,7 +213,7 @@ const P = {
     return ['Evening', `<div class="meters"><div><b>${mood()}</b><div class="mood"><i style="width:${s.mood}%" class="${s.mood < C.STRESS.below ? 'low' : ''}"></i></div></div><div><b>Stress ${Math.round(s.stress)}%</b><div class="mood strain"><i style="width:${s.stress}%"></i></div></div></div>
       <div class="hours"><b>${s.evening ? 'Time for bed' : `${hrs(left)} left tonight`}</b><span aria-hidden="true">${Array.from({ length: C.EVENING_HOURS }, (_, i) => `<i class="${i < s.hours ? 'gone' : ''}"></i>`).join('')}</span></div>
       <div class="tabs2"><button data-act="pick" data-v="eve:home" aria-pressed="${tab === 'home'}">At home<small>Every night</small></button><button data-act="pick" data-v="eve:out" aria-pressed="${tab === 'out'}">Go out<small>Every night</small></button><button data-act="pick" data-v="eve:weekly" aria-pressed="${wk}">Once a week<small>${fresh} left</small></button></div>
-      <div class="eve">${Object.entries(C.EVENINGS).filter(rate).map(cell).join('')}${tab !== 'out' ? '' : `<button data-act="seen" data-v="" ${s.hours || s.clean < E.seenCost(s) ? 'disabled' : ''}><b>Be seen</b><small>${hrs(3)}, ${usd(E.seenCost(s))}</small><small><i class="up">+8 mood</i> +Motion</small></button>`}</div>`, primary()];
+      <div class="eve">${Object.entries(C.EVENINGS).filter(rate).map(cell).join('')}${tab !== 'out' ? '' : `<button data-act="seen" data-v="" ${s.hours || s.clean < E.seenCost(s) ? 'disabled' : ''}><b>Be seen</b><small>${hrs(3)}, ${usd(E.seenCost(s))}</small><small><i class="up">+8 mood</i> +Motion</small></button>${s.office ? '' : `<button data-act="go" data-v="box"><b>Box training</b><small>${X.trained(s) ? 'Done tonight' : hrs(1)}</small><small><i class="up">+3 mood</i> <i class="dn">-3 stress</i></small></button>`}`}</div>`, primary()];
   },
   family() {
     const p = s.partner, k = s.kid, step = F.nextStep(s), next = p && C.MOTION[p.level + 1]?.name;
@@ -319,7 +323,7 @@ async function familyStep() {
 async function pending() {
   for (let i = 0; i < 9; i++) {
     if (s.over) return funeral();
-    if (s.sharkOffer) await shark(); else if (s.alert) await alertBox(); else if (s.matter) await matter(); else if (s.jailed.length) await runner(); else if (s.raid) await raid(); else if (s.crown && R.canChoose(s)) await decide(); else if (s.offer) await offer(); else if (s.event) await event(); else if (s.meet) await meeting(); else if (F.wantsAsking(s)) await familyStep(); else return;
+    if (s.sharkOffer) await shark(); else if (s.alert) await alertBox(); else if (s.matter) await matter(); else if (s.jailed.length) await runner(); else if (s.raid) await raid(); else if (s.box.card) await contract(); else if (s.crown && R.canChoose(s)) await decide(); else if (s.offer) await offer(); else if (s.event) await event(); else if (s.meet) await meeting(); else if (F.wantsAsking(s)) await familyStep(); else return;
     save(); if (!s.over) draw();
   }
 }
@@ -332,6 +336,20 @@ async function raid() {
   let score = null; if (v === 'y') { const k = d / (d + r.str); panel = null; score = await play(app, ['defend', 'raid'], (m) => portrait(s.who, look({ mood: m })), { secs: 2.6 + 3 * k, auto: s.trade.guard ? 6.5 - s.trade.guard : 0, art: compound(s, look()) }); }
   const x = U.settleRaid(s, score); save(); draw();
   await ask(`<div class="stand ${x.held ? 'gold' : ''}">${bust(s.who, look({ mood: x.held ? 85 : 8 }))}</div><h2>${x.held ? 'You held the compound' : 'They got in'}</h2><p>${x.held ? `${r.who} ran, and left ${usd(x.got)} behind in the street.` : `${x.lost ? `${usd(x.lost)} is gone. ` : ''}${x.gone ? `You lost ${x.turf ? x.gone : `the ${x.gone.toLowerCase()}`}.` : ''} Build the walls higher.`}</p>`, [['ok', 'Continue']], 'start');
+}
+/** Saturday's contract: fight it by hand, go on the odds, or pass. */
+async function contract() {
+  const c = s.box.card, b = s.box, odds = X.winOdds(s), stake = b.belt ? 'Your belt is on the line.' : c.last ? (C.BOX.tiers[b.tier + 1] ? `Win and you move up to ${C.BOX.tiers[b.tier + 1].name.toLowerCase()}.` : 'This is for the championship of the world.') : `${b.up} of ${X.tierOf(s).wins} wins so far.`;
+  const v = await ask(`<div class="stand wide">${poster(s, c, 45)}</div><h2>${esc(s.who.name)} against ${c.name}</h2><p>${usd(c.purse)} to win, half to lose, a fifth more for a knockout. ${stake}</p><p>You rate <b>${Math.round(X.rating(s))}</b>, they rate <b>${c.str}</b>. Left to your training, you win about ${Math.round(odds * 100)}% of the time.</p>`, [['y', 'Fight it yourself', 'red'], ['odds', 'Trust your training'], ['n', 'Turn it down', 'pale']], 'start three');
+  if (v === 'n') return X.decline(s);
+  let score = null; if (v === 'y') { const d = X.rating(s) - c.str, f = (x, n) => Math.exp(Math.max(-40, Math.min(40, x)) / n); panel = null; score = await play(app, ['fight', 'ring'], (m) => portrait(s.who, look({ mood: m, box: '#8c2a22' })), { hit: 5 * f(b.power - c.str, 45), hurt: 11 / f(b.guard - c.str, 40), open: 1.05 * f(b.speed - c.str, 70), warn: 1 * f(d, 80), art: foeArt(c), name: c.name }); }
+  const x = X.settleFight(s, score); save(); draw(); me = PLACE.box; paint();
+  await ask(`<div class="stand wide ${x.win ? 'gold' : ''}">${poster(s, c, x.win ? 92 : 5)}</div><h2>${x.title ? 'Champion of the world' : x.lost ? 'You lost the belt' : x.win ? (x.ko ? 'Knockout' : 'You won on points') : x.ko ? 'You were knocked out' : 'You lost on points'}</h2><p>${usd(x.pay)} and ${x.fans.toLocaleString('en-US')} new followers.${x.motion ? ` ${x.motion > 0 ? '+' : ''}${x.motion} Motion.` : ''}</p><p>${x.title ? 'From here every Saturday is a defence, and every defence pays more.' : x.up ? `You move up: ${x.up.toLowerCase()}.` : x.lost ? 'You can win it back.' : x.win ? recordOf(b) + '.' : x.ko ? 'You miss next Saturday. The doctor insists.' : 'Back to the gym.'}</p>`, [['ok', 'Continue']], 'start');
+}
+async function drill(k) {
+  if (!X.canDrill(s)) return; panel = null; if (!$('#world')) draw(); await walk(PLACE.box);
+  const d = C.BOX.drills[k], a = about(d.play); if (await ask(`<div class="stand">${bust(s.who, look({ box: '#8c2a22' }))}</div><h2>${a.title}</h2><p>${a.how}</p>`, [['y', 'Start'], ['n', 'Not yet', 'pale']], 'start') !== 'y') { panel = 'box'; return; }
+  const score = await play(app, d.play, (m) => portrait(s.who, look({ mood: m, box: '#8c2a22' })), { slow: 1 - s.box[k] / 300, art: foeArt({ face: 41, str: 60 }) }), g = X.drill(s, k, score); save(); panel = 'box'; draw(); toast(`${score >= .8 ? 'Sharp' : score >= .5 ? 'Solid' : 'Rough'}. +${g} ${d.stat}.`);
 }
 /** One battle a week while a war runs. */
 async function fight() {
@@ -377,7 +395,7 @@ async function honour() { // a net worth milestone, once each
 async function night(v) {
   if (W.canFight(s) && (v === 'skip' || L.weekday(s) === 6) && await ask(`<h2>The front is waiting</h2><p>You have not led this week’s battle against ${C.LANDS[s.world.war.id].name}. Leave it, and only the armies decide.</p>`, [['y', 'Lead the battle', 'red'], ['n', 'Leave it to the generals', 'pale']]) === 'y') { await fight(); return; }
   const was = s.office;
-  do { if (v === 'skip' && !s.evening) { s.quiet = true; try { if (s.office) for (const id of ['call', 'stay']) try { L.evening(s, id); } catch { /* not tonight */ } if (!s.evening) L.evening(s, 'rest'); } finally { s.quiet = false; } } L.sleep(s); } while (v === 'skip' && L.weekday(s) && (s.office || L.weekday(s) < 6) && !s.matter && !s.event && !s.offer && !s.over && !s.alert && !s.sharkOffer && !s.raid && !s.jailed.length && !F.wantsAsking(s));
+  do { if (v === 'skip' && !s.evening) { s.quiet = true; try { if (s.office) for (const id of ['call', 'stay']) try { L.evening(s, id); } catch { /* not tonight */ } if (!s.evening) L.evening(s, 'rest'); } finally { s.quiet = false; } } L.sleep(s); } while (v === 'skip' && L.weekday(s) && (s.office || L.weekday(s) < 6) && !s.matter && !s.event && !s.offer && !s.over && !s.alert && !s.sharkOffer && !s.raid && !s.jailed.length && !s.box.card && !F.wantsAsking(s));
   if (s.office && !was) { sel.land = 'home'; panel = null; } else if (!s.office && was && panel === 'politics') panel = null;
   save(); me = PLACE.home;
   modal.innerHTML = `<div class="night"><h2>${C.DAYS[L.weekday(s)]}</h2><p>Week ${L.week(s)}</p></div>`; draw(); await wait(calm() ? 300 : 900); modal.innerHTML = '';
@@ -385,6 +403,7 @@ async function night(v) {
   if (news.length && L.weekday(s) === 0 && !s.over) await ask(`<h2>Monday morning</h2><div class="list">${news.slice(0, 8).map((l) => `<div><span>${esc(l.text)}</span>${amt(l.amount, l.kind)}</div>`).join('')}</div>${news.length > 8 ? `<p>${news.length - 8} more in your feed.</p>` : ''}`, [['ok', 'Start the week']]);
 }
 const ACT = {
+  drill, camp: (v) => { X.setCamp(s, !!v); toast(v ? 'The camp trains you every day.' : 'Camp closed.'); },
   battle: () => fight(), taketurf: async (v) => { const d = C.TURF.districts[v]; if (await sure(`Take ${d.name}?`, `Your ${U.muscle(s)} against their ${d.str}: a ${Math.round(U.takeOdds(s, v) * 100)}% chance. It costs ${usd(U.takeCost(v))}, and they will probably hit back.`, 'Send them')) toast(U.takeTurf(s, v) ? `${d.name} is yours.` : `${d.crew} held on.`); },
   decide: async () => { await decide(); await pending(); },
   improve: (v) => { B.improve(s, v); toast(`${(C.TRADE[v] || C.COMPOUND[v]).name}: ${B.stepOf(s, v).name.toLowerCase()}.`); },
@@ -396,7 +415,7 @@ const ACT = {
   shark: () => D.payShark(s, Math.floor(s.clean) >= s.shark.owe ? s.shark.owe : Math.floor(s.clean)), propose: async () => { await familyStep(); }, leave1: async () => { const p = s.partner; if (await sure(p.married ? 'Divorce?' : 'Break it off?', p.married ? `${p.name} takes half your clean money and half of everything you own.` : `You and ${p.name} go your own ways.`, p.married ? 'Divorce' : 'End it')) { const x = F.part(s); if (x) D.tell(s, { kind: 'divorce', ...x }); panel = null; } },
   thing: (v) => { const a = E.level(s); E.buyThing(s, v); toast(E.level(s) > a ? `Your Motion rose: ${C.MOTION[E.level(s)].name}.` : `+${C.THINGS[v].motion} Motion.`); }, asksellthing: async (v) => { if (await sure(`Sell the ${C.THINGS[v].name.toLowerCase()}?`, `You get ${usd(C.THINGS[v].cost * C.RESALE.thing)}, and your Motion drops by ${C.THINGS[v].motion}.`, 'Sell')) E.sellThing(s, v); }, page: (v) => { sel.page += +v; sel.thing = Object.keys(C.THINGS)[sel.page * 6]; },
   nth: () => { sel.nth = (sel.nth + 1) % s.props.filter((p) => p.type === sel.prop).length; },
-  go: async (v) => { panel = null; if (!$('#world')) draw(); if (v === 'crime') sel.side = 'jobs'; const cur = v === 'crime' ? s.ops.drug?.tier || s.ops.gun?.tier : null; if (cur) sel.op = cur; if (v === 'move') sel.home = Math.min(4, s.home + 1); if (v === 'motion') { const ids = Object.keys(C.THINGS), k = Math.max(0, ids.findIndex((x) => !s.things.includes(x))); sel.page = Math.floor(k / 6); sel.thing = ids[k]; } await walk(PLACE[{ stocks: 'bank', bills: 'home', move: 'home', family: 'home', page: 'home', evening: 'home', motion: 'home', firms: 'work', politics: s.office ? 'crime' : 'bank' }[v] || v]); if (v === 'casino') K.enter(s); else panel = v; },
+  go: async (v) => { panel = null; if (!$('#world')) draw(); if (v === 'crime') sel.side = 'jobs'; const cur = v === 'crime' ? s.ops.drug?.tier || s.ops.gun?.tier : null; if (cur) sel.op = cur; if (v === 'move') sel.home = Math.min(4, s.home + 1); if (v === 'motion') { const ids = Object.keys(C.THINGS), k = Math.max(0, ids.findIndex((x) => !s.things.includes(x))); sel.page = Math.floor(k / 6); sel.thing = ids[k]; } await walk(placeOf(s, { stocks: 'bank', bills: 'home', move: 'home', family: 'home', page: 'home', evening: 'home', motion: 'home', firms: 'work', politics: s.office ? 'crime' : 'bank' }[v] || v)); if (v === 'casino') K.enter(s); else panel = v; },
   start: shift, sleep: night, post: (v) => { const x = G.post(s, v === 'risky'); if (!s.alert) toast(`${x.gain.toLocaleString('en-US')} new followers.`); },
   op: async (v) => { const c = s.ops[C.OPS[v].slot]; if (c && !await sure(`Switch to ${C.OPS[v].name}?`, `You walk away from ${C.OPS[c.tier].name} with nothing back and pay ${usd(C.OPS[v].cost)}.`, 'Switch')) return; L.startOp(s, v); },
   abandon: async (v) => { if (await sure('Walk away?', 'No refund. Its cash stays with you, and a bust can no longer reach it.', 'Walk away')) L.abandonOp(s, v); },

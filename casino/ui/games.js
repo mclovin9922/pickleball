@@ -42,7 +42,8 @@ const SPOT = { cars: ['Spot the problem', 'One car is missing a wheel. Tap it.']
 const SIMON = { spin: ['Learn the routine', 'Watch the moves, then repeat them.', ['Left', 'Up', 'Down', 'Right']], cockpit: ['Pre-flight checks', 'Watch the switches, then repeat them.', ['Fuel', 'Flaps', 'Gear', 'Radio']] };
 const CHANGE = { till: ['Work the till', 'Give exact change.'], chips: ['Pay the table', 'Blackjack pays 3 to 2. Pay the exact winnings.'] };
 const BATTLE = { field: ['Lead the battle', 'Pick the unit that beats theirs, then tap the lane.'] }, DEFEND = { raid: ['Hold the gate', 'Tap them before they reach the wall.'] };
-const TITLES = { battle: BATTLE, defend: DEFEND, sort: SORT, order: LAYERS, timing: TIMING, hold: HOLD, route: ROUTE, weigh: WEIGH, spot: SPOT, simon: SIMON, change: CHANGE };
+const SPAR = { mitts: ['Work the mitts', 'Hit each pad as the ring closes on it. Dead centre counts for more.'], bag: ['Heavy bag', 'The bag swings. Hit the mark as the ring closes on it.'], slip: ['Slip line', 'Gloves come from both sides. Meet each one as the ring closes.'] }, FIGHT = { ring: ['Fight night', 'Hit the gold marks. Tap the red glove to slip the punch.'] };
+const TITLES = { spar: SPAR, fight: FIGHT, battle: BATTLE, defend: DEFEND, sort: SORT, order: LAYERS, timing: TIMING, hold: HOLD, route: ROUTE, weigh: WEIGH, spot: SPOT, simon: SIMON, change: CHANGE };
 export function about([kind, theme]) {
   if (kind === 'scrub') return { title: SCRUB[theme], how: 'Rub every bit of grime away before time runs out.' };
   if (kind === 'pipes') return theme === 'wire' ? { title: 'Wire it up', how: 'Tap tiles to turn them. Carry the power from left to right.' } : { title: 'Fix the leak', how: 'Tap pipes to turn them. Carry the water from left to right.' };
@@ -107,6 +108,51 @@ const GAMES = {
         for (const f of [...foes]) { f.x += dt / secs * f.v; const x = f.x * 37; f.el.style.left = (f.side ? 100 - x : x) + '%'; if (f.x >= 1) { inn++; foes.splice(foes.indexOf(f), 1); f.el.remove(); g.react(false); flash($(st, '.keep'), false); check(); } }
       }).then(end);
     });
+  },
+  /** Pads flash up with a closing ring: hit the middle of the pad just as the ring lands on it. */
+  spar(g) {
+    const N = 16, T = (g.theme === 'slip' ? .85 : g.theme === 'bag' ? 1.15 : 1) * (g.o.slow || 1), st = g.stage; let n = 0, sum = 0, cur = null, next = .6, t = 0;
+    st.innerHTML = `<div class="count">Hit it as the ring closes</div><div class="gymbox ${g.theme}">${g.theme === 'bag' ? '<i class="sack"></i>' : g.o.art || ''}</div>`;
+    const box = $(st, '.gymbox'), say = (m) => { $(st, '.count').textContent = `${m}. ${n} of ${N}`; };
+    return new Promise((done) => {
+      const end = () => done(sum / N), close = (q, m) => { const e = cur.el; cur = null; n++; sum += q; e.classList.add(q > .6 ? 'yes' : 'no'); e.disabled = true; setTimeout(() => e.remove(), 220); g.react(q > .6); say(m); next = t + .28; if (n >= N) end(); };
+      st.onpointerdown = (e) => { const b = e.target.closest('.pad'); if (!b || b !== cur?.el) return;
+        const off = t - cur.at - T, r = b.getBoundingClientRect(), d = e.clientX || e.clientY ? Math.min(1, Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / (r.width / 2)) : 0, a = Math.abs(off), q = (a < .11 ? 1 : a < .4 ? 1 - (a - .11) * 2 : .3) * (1 - .4 * Math.max(0, d - .25));
+        close(q, q > .85 ? 'Perfect' : a < .11 ? 'Off centre' : off < 0 ? 'Early' : 'Late'); };
+      st.onclick = (e) => { if (!e.detail) st.onpointerdown(e); };
+      peek.step = () => (cur && Math.abs(t - cur.at - T) < .07 ? cur.el : null);
+      g.clock(N * (T + .75) + 2, (dt, now) => { t = now;
+        if (!cur && n < N && t >= next) { const el = document.createElement('button'), side = R() < .5; el.className = 'pad'; el.setAttribute('aria-label', 'Target'); el.innerHTML = '<i></i>';
+          const x = g.theme === 'slip' ? (side ? 22 : 78) : g.theme === 'bag' ? 40 + R() * 20 : (side ? 18 : 60) + R() * 22, y = g.theme === 'bag' ? 28 + R() * 50 : 20 + R() * 58; cur = { el, at: t, x, y, v: g.theme === 'bag' ? (side ? 9 : -9) : 0 }; el.style.left = x + '%'; el.style.top = y + '%'; box.append(el); }
+        if (cur) { const k = (t - cur.at) / T; cur.el.firstChild.style.transform = `scale(${Math.max(.9, 2.3 - 1.3 * k)})`; if (cur.v) cur.el.style.left = cur.x + cur.v * Math.sin(k * 3) + '%'; if (k > 1.4) close(0, 'Missed'); }
+      }).then(end);
+    });
+  },
+  /** Three rounds. Gold marks are openings, red gloves are punches to slip. Returns under .1 knocked out, .5 and up a win, .9 and up a knockout. */
+  async fight(g) {
+    const o = { hit: 5, hurt: 11, open: 1.15, warn: 1.1, art: '', name: 'Them', ...g.o }, st = g.stage, OPEN = [[50, 22], [50, 60], [36, 76], [64, 76]]; let me = 100, him = 100;
+    st.innerHTML = `<div class="bars"><div><b>You</b><i class="mood"><u></u></i></div><div><b>${o.name}</b><i class="mood"><u></u></i></div></div><div class="ringbox"><div class="ropes"></div><div class="rival-man">${o.art}</div><p class="shout"></p></div>`;
+    const rival = $(st, '.rival-man'), call = $(st, '.shout'), [a, b] = st.querySelectorAll('.bars u'), show = () => { a.style.width = me + '%'; b.style.width = him + '%'; }, say = (m) => { call.textContent = m; }; show();
+    const move = (c) => { rival.classList.remove('hit', 'swing'); void rival.offsetWidth; rival.classList.add(c); };
+    for (let r = 1; r <= 3 && me > 0 && him > 0; r++) {
+      peek.step = null; say(`Round ${r}`); await g.wait(1000); say('');
+      const beats = P.shuffle(R, [...Array(8).fill(0), ...Array(4).fill(1)]);
+      await new Promise((ok) => {
+        let cur = null, next = .3, t = 0, i = 0; const over = () => { cur?.el.remove(); cur = null; ok(); };
+        const close = (good, q = 1) => { const { el, bad } = cur; cur = null; el.disabled = true; el.classList.add(good ? 'yes' : 'no'); setTimeout(() => el.remove(), 180);
+          if (good && !bad) { him -= o.hit * q; move('hit'); say(q > .85 ? 'Clean' : 'Glancing'); } else if (good) say('Slipped it'); else if (bad) { me -= o.hurt; move('swing'); st.classList.remove('jolt'); void st.offsetWidth; st.classList.add('jolt'); say('Caught you'); } else { me -= o.hurt * .2; say('Too slow'); }
+          me = Math.max(0, me); him = Math.max(0, him); g.react(good); show(); next = t + .22; if (me <= 0 || him <= 0 || i >= beats.length) over(); };
+        st.onpointerdown = (e) => { const el = e.target.closest('.spot-hit'); if (!el || el !== cur?.el) return; const q = el.getBoundingClientRect(), d = e.clientX || e.clientY ? Math.hypot(e.clientX - q.left - q.width / 2, e.clientY - q.top - q.height / 2) / (q.width / 2) : 0; close(true, 1 - .5 * Math.max(0, Math.min(1, d) - .3)); };
+        st.onclick = (e) => { if (!e.detail) st.onpointerdown(e); };
+        peek.step = () => cur?.el;
+        g.clock(beats.length * (Math.max(o.open, o.warn) + .3) + 1, (dt, now) => { t = now;
+          if (!cur && i < beats.length && t >= next) { const bad = beats[i++], el = document.createElement('button'), [x, y] = bad ? [R() < .5 ? 10 : 90, 46] : pick(OPEN); el.className = 'spot-hit' + (bad ? ' bad' : ''); el.setAttribute('aria-label', bad ? 'Slip this punch' : 'Opening'); el.innerHTML = bad ? 'Slip' : ''; el.style.left = x + '%'; el.style.top = y + '%'; rival.append(el); cur = { el, bad, end: t + (bad ? o.warn : o.open) }; }
+          if (cur && t >= cur.end) close(false);
+        }).then(over);
+      });
+    }
+    peek.step = null; say(him <= 0 ? 'Down and out' : me <= 0 ? 'You are down' : 'To the judges'); rival.classList.toggle('out', him <= 0); await g.wait(1100);
+    return him <= 0 ? .95 : me <= 0 ? .05 : me >= him ? .5 + Math.min(.35, (me - him) / 200) : .49 - Math.min(.35, (him - me) / 200);
   },
   sort(g) {
     const d = SORT[g.theme], N = 10; let i = 0, right = 0, cur, deck = d.list ? P.shuffle(R, d.list) : null;

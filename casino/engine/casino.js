@@ -94,7 +94,7 @@ export function pairPays([a, b]) {
 /** Your first two cards and the dealer's face-up card in a row, ace high or low, pays 25. */
 export function straightPays(cards) {
   const run = (v) => { v.sort((a, b) => a - b); return v[1] === v[0] + 1 && v[2] === v[1] + 1; }, r = cards.map(rankOf);
-  return run([...r]) || run(r.map((x) => x || 13)) ? [25, 'Straight'] : [0, 'No straight'];
+  return run([...r]) || run(r.map((x) => x || 13)) ? [29, 'Straight'] : [0, 'No straight'];
 }
 export function bjDeal(s, bet, sides = {}) {
   if (s.casino.bj && !s.casino.bj.over) fail('Hand in progress.');

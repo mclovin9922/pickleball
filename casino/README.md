@@ -14,6 +14,7 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 | `engine/trade.js`, `ui/trade.js` | Drug business upgrades, the room that shows them, arrested runners |
 | `engine/biz.js`, `ui/biz.js` | Running a company: sliders, forecast, upgrades, decisions, books |
 | `engine/turf.js`, `ui/turf.js` | Rival crews, districts, raids, the compound |
+| `engine/box.js`, `ui/box.js` | Boxing: training, contracts, the ladder, the belt |
 | `engine/page.js` | Posts, followers, sponsors |
 | `engine/politics.js` | Influence, laws, gifts, the criminal record, the election |
 | `engine/world.js` | The presidency: orders, allies, clients, wars, revolts |
@@ -42,6 +43,7 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 
 - Motion is status: homes and 19 things to buy (a suit up to a foundation) add it, and a night being seen adds a temporary buzz of up to 20%.
 - Ten levels. Each lowers loan interest (2% down to 0.5% a week), multiplies the casino limit (up to 20,000 times), and discounts status buys and companies (up to 25%). Resale is always below the best discount, so flipping never pays.
+- The food truck needs no Motion and is the one business you can own before quitting, and only one of it.
 - Eleven kinds of company, five of each, averaging about 14% of their price a week before tax. Each kind needs a Motion level, so status is a required purchase, not decoration.
 - Credit runs up to 40% of what your companies cost. Miss the interest and it grows; past 70% the bank seizes the smallest.
 - Milestones from $100,000 to $1T.
@@ -52,15 +54,24 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 - Every game leans to the player by about half a percent (roulette, slots, baccarat, blackjack played well; war about 1%). On zero, other roulette bets come back plus 20%, and zero itself pays 36 to 1. Blackjacks pay 7 to 4. Baccarat pays 1.04 on player, 0.98 on banker, 9.5 on a tie (about even). Winning a war pays both bets.
 - Rakeback: 20% of a losing week at the tables is paid in clean cash on Monday. Wins and losses in the week are netted first.
 - Roulette spins full screen; the ball lands in the number the engine drew.
-- Blackjack side bets have their own limit, half the table limit each, outside the round's limit, and need a main bet. Pairs, on your first two cards: 25 to 1 for the same rank and suit, 13 for the same colour, 7 for the rest (about even). A flat 25 on any pair would pay the player 92% a hand. Straight, on your two and the dealer's first: 25 to 1 (14% edge).
+- Blackjack side bets have their own limit, half the table limit each, outside the round's limit, and need a main bet. Pairs, on your first two cards: 25 to 1 for the same rank and suit, 13 for the same colour, 7 for the rest (about even). A flat 25 on any pair would pay the player 92% a hand. Straight, on your two and the dealer's first: 29 to 1 (about even).
 
 ## Your page
 
 - One post a day, from home. Safe: 3 to 8 followers. Risky needs a crime running: 15 to 25, with a 10% chance of going viral. Viral is even odds of 500 to 1,000 followers or a bust, which closes one operation, takes its cash, and puts its fine on the next two Sundays' bills.
 - Sponsors sign at 100, 1,000, 2,500, 5,000 and 10,000 followers: a bonus of $1,000, $5,000, then $10,000 each, and $100 to $500 a week. At 100,000 it is $1M and $50,000 a week; at 1,000,000, $50M and $2M a week.
-- Past 10,000 followers, what a post gains scales with the audience.
+- Every post also gains a share of the followers you already have: 0.3 to 0.6% safe, 0.5 to 0.8% risky, 3 to 6% viral. Fights add followers too.
 - The weekly fee replaces the last one.
-- A post a day reaches 1,000 followers in about 26 weeks playing safe, or under 3 taking risks; 10,000 in about 26 weeks of risky posts and nine busts.
+- A post a day reaches 1,000 / 10,000 / 100,000 / 1,000,000 followers in about 20 / 72 / 142 / 215 weeks playing safe, or 3 / 16 / 50 / 88 taking risks, with about 28 busts on the way.
+
+## Boxing
+
+- One drill a night, one hour: mitts (speed), heavy bag (power) or slip line (guard). Tap each pad as its ring closes, near the middle. Better work adds more; gains slow towards 100. Your rating is the average of the three.
+- After the first session a contract arrives every Saturday: fight it by hand, go on the odds, or turn it down. Half pay for a loss, 20% extra for a knockout. Being knocked out costs the next Saturday.
+- Six rungs of three wins, then the title. A loss sets you back a win. Purses run from $300 to $1M, and a following adds up to half again. As champion every Saturday is a defence: $500,000, 7% more each time, against better and better opponents. Losing the belt means winning it back.
+- The career adds Motion (1 up to 85, then 3 a defence to 160), followers with every fight, and 1 influence a week while you hold the belt.
+- After quitting, a camp trains you every day for $300. There is no boxing in office, and a career ends with its boxer.
+- In simulation a dedicated boxer wins the title around week 37 to 48, and reaches politics around week 83 to 92 instead of 122.
 
 ## People
 

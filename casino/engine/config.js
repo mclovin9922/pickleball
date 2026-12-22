@@ -51,7 +51,7 @@ export const RESALE = { thing: .6, firm: .7 }; // below the best discount, so bu
 // Companies open once you quit, each at a Motion level. weekly is an average week's profit.
 const co = (name, level, cost, weekly, line) => ({ name, level, cost, weekly, line });
 export const FIRMS = {
-  truck: co('Food truck', 1, 20000, 2800, 'Lunch crowds, cash and cold drinks.'), barber: co('Barbershops', 1, 75000, 10500, 'Six chairs a shop, never empty.'),
+  truck: { ...co('Food truck', 0, 20000, 2800, 'Lunch crowds, cash and cold drinks.'), early: true }, barber: co('Barbershops', 1, 75000, 10500, 'Six chairs a shop, never empty.'),
   club: co('Nightclub', 2, 300000, 42000, 'Your name on the list, permanently.'), build: co('Builders', 3, 1.2e6, 168000, 'Half of Midtown has your boards up.'),
   hotel: co('Hotel group', 4, 6e6, 840000, 'Four hundred keys.'), studio: co('Film studio', 5, 3.5e7, 4900000, 'Two flops, one franchise.'),
   air: co('Airline', 5, 2e8, 28000000, 'Ninety aircraft.'), pharma: co('Drug maker', 6, 1.2e9, 168000000, 'The legal kind.'),
@@ -215,7 +215,8 @@ export const EVENTS = {
 export const PET_COST = 12;
 /** Followers gained per post, and sponsors. Each deal pays its bonus once and replaces the last weekly fee. */
 export const PAGE = {
-  safe: [3, 8], risky: [15, 25], boom: [500, 1000], viral: .1, caught: .5, grow: 10000, // past `grow` followers, gains scale with the audience
+  safe: [3, 8], risky: [15, 25], boom: [500, 1000], viral: .1, caught: .5, max: 1e9,
+  share: { safe: [.003, .006], risky: [.005, .008], boom: [.03, .06] }, // on top of the flat gain, a share of the followers you already have
   fineWeeks: 2, // the operation's fine lands on this many Sundays
   deals: [
     { at: 100, bonus: 1000, weekly: 100, brand: 'Nightshift Energy' }, { at: 1000, bonus: 5000, weekly: 200, brand: 'Corvo Denim' }, { at: 2500, bonus: 10000, weekly: 300, brand: 'Halden Audio' },
@@ -226,6 +227,16 @@ export const PAGE = {
     safe: ['Coffee, black. Street, empty. Good morning.', 'Same walk home, better light.', 'Cooked something. It was nearly good.', 'New shoes, old pavement.', 'Rain on the window, record on low.', 'Leg day. Send help.', 'Found a diner that still does pie.', 'Sunday face on a weekday.'],
     risky: ['Counting all night. Do not ask.', 'Office views tonight.', 'They said get a real job.', 'Cash only.', 'Three phones and none of them for you.', 'Big delivery. Say nothing.'],
   },
+};
+
+// Boxing. `str` is an opponent's rating, against the average of your three (0 to 100). `fans` and `purse` are for a points win.
+const rung = (name, wins, str, purse, fans, motion) => ({ name, wins, str, purse, fans, motion });
+export const BOX = {
+  start: 8, gain: 1.15, hours: 1, camp: { cost: 300, score: .6 },
+  drills: { speed: { name: 'Mitts', stat: 'Speed', play: ['spar', 'mitts'] }, power: { name: 'Heavy bag', stat: 'Power', play: ['spar', 'bag'] }, guard: { name: 'Slip line', stat: 'Guard', play: ['spar', 'slip'] } },
+  tiers: [rung('Back rooms', 3, [6, 13], 300, 15, 1), rung('Amateur card', 3, [13, 23], 600, 50, 3), rung('Club pro', 3, [24, 34], 1800, 150, 6), rung('Regional', 3, [35, 45], 6000, 500, 12), rung('National', 3, [46, 56], 25000, 1500, 24), rung('World top ten', 3, [57, 67], 100000, 5000, 42), rung('Title shot', 1, [74, 74], 1e6, 25000, 60)],
+  champ: { str: 74, rise: .5, purse: 5e5, grow: 1.07, fans: 10000, motion: 85, per: 3, max: 75 }, // each defence: a better opponent, a bigger purse
+  names: ['Dutch Varga', 'Silas Orne', 'Bishop Kade', 'Manny Roque', 'Tull Brannigan', 'Ezra Pike', 'Iron Lou Castell', 'Teo Marchetti', 'Gus Halloran', 'Niko Brandt', 'Quill Osei', 'Rafe Dumont', 'Sonny Achterberg', 'Cass Obuya', 'Milo Trask', 'Big Wen Sorrel'],
 };
 
 // The tables lean about half a percent to the player. `zero`: when roulette lands on 0, every other bet comes back times this.

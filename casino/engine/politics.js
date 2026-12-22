@@ -98,7 +98,7 @@ function gift(s) {
 // ---- time, and things that need an answer
 export function politicsMonday(s) {
   if (!s.pol || s.era) return;
-  if (!s.office) { if (s.page.followers >= P.fame) sway(s, 1); vote(s); raceWeek(s); }
+  if (!s.office) { if (s.page.followers >= P.fame) sway(s, 1); if (s.box.belt) sway(s, 1); vote(s); raceWeek(s); }
   if (!s.office) gift(s);
   if (!s.matter && (s.record || s.past) && rand(s) < P.accuse.chance * (law(s, 'press') ? .5 : 1)) accuse(s);
 }

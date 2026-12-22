@@ -14,6 +14,7 @@ import * as Er from '../engine/era.js';
 import * as B from '../engine/trade.js';
 import * as Tf from '../engine/turf.js';
 import * as Z from '../engine/biz.js';
+import * as X from '../engine/box.js';
 import * as P from '../engine/puzzles.js';
 import { simulate, botDay } from '../engine/bots.js';
 
@@ -117,7 +118,7 @@ test('every company tier can be reached with only the Motion on sale before it',
   near(C.FIRM_WEEKS.reduce((t, w) => t + w.p, 0), 1, 1e-9, 'weeks'); near(C.DEAL.ends.reduce((t, w) => t + w.p, 0), 1, 1e-9, 'deals');
 });
 test('companies, credit and deals settle to the dollar', () => {
-  const s = life({ clean: 1e6, quit: false, things: ['suit', 'diver', 'coupe'] }); assert.throws(() => E.buyFirm(s, 'truck'), /Quit/); s.quit = true; assert.throws(() => E.buyFirm(s, 'club'), /Motion/);
+  const s = life({ clean: 1e6, quit: false, things: ['suit', 'diver', 'coupe'] }); assert.throws(() => E.buyFirm(s, 'barber'), /Quit/); s.quit = true; assert.throws(() => E.buyFirm(s, 'club'), /Motion/);
   const w = L.netWorth(s), pay = E.priceOf(s, C.FIRMS.truck); for (let i = 0; i < 5; i++) E.buyFirm(s, 'truck'); assert.throws(() => E.buyFirm(s, 'truck')); assert.equal(L.netWorth(s), w + 5 * (C.FIRMS.truck.cost - pay));
   assert.equal(E.creditRoom(s), 40000); assert.throws(() => E.takeCredit(s, 40001)); E.takeCredit(s, 40000); const c = s.clean; E.sellFirm(s, 'truck'); assert.equal(s.credit, 32000); assert.equal(s.clean, c + 6000); E.payCredit(s, 1e9); assert.equal(s.credit, 0);
   s.offer = { name: 'a test', stake: 5000 }; const n = L.netWorth(s); E.answerDeal(s, true); assert.equal(L.netWorth(s), n); assert.equal(s.offer, null); s.day = s.deals[0].due; E.empireMonday(s); assert.equal(s.deals.length, 0);
@@ -173,13 +174,13 @@ test('a child inherits the estate, less 40% of the cash, and starts clean', () =
 const at = (rank, suit) => suit * 13 + rank;
 test('blackjack side bets: what pays, their own limit, and the house edge', () => {
   assert.equal(K.pairPays([at(4, 0), at(4, 0)])[0], 25); assert.equal(K.pairPays([at(4, 0), at(4, 2)])[0], 13); assert.equal(K.pairPays([at(4, 0), at(4, 1)])[0], 7); assert.equal(K.pairPays([at(10, 0), at(11, 0)])[0], 0);
-  for (const [r, w] of [[[0, 1, 2], 25], [[12, 0, 11], 25], [[12, 0, 1], 0], [[5, 3, 4], 25], [[3, 3, 4], 0]]) assert.equal(K.straightPays(r.map((x, i) => at(x, i)))[0], w, String(r));
+  for (const [r, w] of [[[0, 1, 2], 29], [[12, 0, 11], 29], [[12, 0, 1], 0], [[5, 3, 4], 29], [[3, 3, 4], 0]]) assert.equal(K.straightPays(r.map((x, i) => at(x, i)))[0], w, String(r));
   const s = life({ clean: 1e6 }), max = K.maxBet(s), side = K.sideMax(s); K.enter(s); assert.equal(side, max / 2);
   assert.throws(() => K.bjDeal(s, max, { pair: side + 1 }), /limit/); assert.throws(() => K.bjDeal(s, 0, { pair: 5 }), /main bet/); assert.equal(K.bankroll(s), 1e6);
   const g = K.bjDeal(s, max, { pair: side, straight: side }); assert.equal(g.staked, max); assert.equal(K.bankroll(s), L.r2(1e6 - 2 * max + g.side.pair.back + g.side.straight.back + g.back));
   const N = 400000, sum = { pair: 0, straight: 0 }, q = life({ clean: 1e12, quiet: true }); K.enter(q);
   for (let i = 0; i < N; i++) { q.casino.bj = null; const h = K.bjDeal(q, 1, { pair: 100, straight: 100 }); sum.pair += h.side.pair.back; sum.straight += h.side.straight.back; }
-  near(1 - sum.pair / N / 100, .003, .03, 'pairs'); near(1 - sum.straight / N / 100, .140, .03, 'straight');
+  near(1 - sum.pair / N / 100, .003, .03, 'pairs'); near(1 - sum.straight / N / 100, .008, .03, 'straight');
 });
 test('posting: once a day, the right gains, viral odds, a bust, and a fine that lasts two Sundays', () => {
   const s = life({ clean: 0 }); const r = Pg.post(s, false); assert.ok(r.gain >= 3 && r.gain <= 8); assert.throws(() => Pg.post(s, false), /One post/); assert.throws(() => Pg.post(life(), true), /nothing risky/);
@@ -199,7 +200,7 @@ test('sponsors sign at each milestone, pay a bonus once, and the weekly fee step
     assert.equal(s.clean, bonus); assert.equal(s.alert.weekly, weekly); Pg.pageMonday(s); assert.equal(s.clean, bonus + weekly); s.day++; Pg.post(s, false); assert.equal(s.clean, bonus + weekly);
   }
   const s = life({ clean: 0, page: { followers: 2499, last: 0, deal: 0, posts: [] } }); Pg.post(s, false); assert.equal(s.clean, 16000); assert.equal(s.page.deal, 3);
-  assert.deepEqual(Pg.reach(life(), 'safe'), [3, 8]); const big = life({ page: { followers: 50000, last: 0, deal: 5, posts: [] } }); assert.deepEqual(Pg.reach(big, 'risky'), [75, 125]);
+  assert.deepEqual(Pg.reach(life(), 'safe'), [3, 8]); const big = life({ page: { followers: 50000, last: 0, deal: 5, posts: [] } }); assert.deepEqual(Pg.reach(big, 'risky'), [265, 425]); assert.deepEqual(Pg.reach(big, 'safe'), [153, 308]);
   const old = life(); delete old.page; delete old.fines; L.upgrade(old); Pg.post(old, false);
 });
 
@@ -370,4 +371,33 @@ test('companies: Mondays pay the forecast, move the market, and ask for decision
   near(good / 400, .7, .07, 'plain weeks'); near(asks / 400, C.BIZ.ask, .07, 'asks');
   const s = owner(); s.bizq = { id: 'truck', key: 'rival' }; s.rng = 5; Z.askMonday(s); assert.ok(s.biz.truck.trend < .8); for (const q of Object.values(C.BIZ.asks)) assert.equal(q.b[1], 0);
   const old = owner(); delete old.biz; delete old.bizq; L.upgrade(old); assert.ok(L.netWorth(old) > 0); E.empireMonday(old); assert.ok(old.biz.truck.last); old.bizq = { id: 'truck', key: 'critic' }; Z.dropFirm(old, 'truck'); assert.equal(old.bizq, null);
+});
+
+const boxer = (over = {}, b = {}) => { const s = life(over); Object.assign(s.box, { joined: true }, b); return s; };
+test('the food truck is the one business you can run around a job, and only one of it', () => {
+  const s = life({ clean: 1e6 }); E.buyFirm(s, 'truck'); assert.equal(s.clean, 980000); assert.throws(() => E.buyFirm(s, 'truck'), /around a job/); assert.throws(() => E.buyFirm(s, 'barber'), /Quit first/);
+  const c = s.clean; E.empireMonday(s); assert.ok(s.clean > c); Z.improveBiz(s, 'truck', 'cap'); L.quitJob(s); E.buyFirm(s, 'truck'); assert.equal(s.firms.truck, 2);
+});
+test('boxing: one drill a night, better work adds more, and it slows near the top', () => {
+  const s = life(); assert.equal(E.motion(s), 0); const g = X.drill(s, 'speed', 1); assert.ok(g > 1 && s.box.joined && s.hours === 1); assert.equal(E.motion(s), 1); assert.throws(() => X.drill(s, 'power', 1), /night/); s.day++; assert.throws(() => X.drill(s, 'luck', 1));
+  assert.ok(X.gain(s, 'speed', 0) > 0 && X.gain(s, 'speed', 0) < X.gain(s, 'speed', 1) / 2); s.box.speed = 99.9; assert.ok(X.gain(s, 'speed', 1) <= .1); s.hours = 3; assert.throws(() => X.drill(s, 'power', 1), /late/);
+  assert.throws(() => X.setCamp(s, true), /Quit/); const q = boxer({ quit: true, clean: 1000 }); X.setCamp(q, true); X.campNight(q); X.campNight(q); assert.equal(q.clean, 700); assert.ok(X.rating(q) > C.BOX.start);
+});
+test('boxing: a contract every Saturday once you train, never before, and it must be answered', () => {
+  const s = life({ roll: 0, clean: 1e4, day: 5 }); L.sleep(s); assert.equal(s.box.card, null);
+  const b = boxer({ roll: 0, clean: 1e4, day: 5 }); L.sleep(b); assert.ok(b.box.card); b.event = null; assert.throws(() => L.sleep(b), /contract/); X.decline(b); L.sleep(b); assert.equal(b.box.card, null);
+  const h = boxer({ day: 6 }, { hurt: 9 }); X.fightDay(h); assert.equal(h.box.card, null); const o = boxer({ day: 6, office: true }); X.fightDay(o); assert.equal(o.box.card, null);
+  const old = life({ day: 6 }); delete old.box; L.upgrade(old); X.fightDay(old); assert.equal(old.box.card, null); assert.equal(E.motion(old), 0);
+});
+test('boxing: wins climb to the belt, defences pay more, and a loss takes it back', () => {
+  const s = boxer({ day: 6 }); let n = 0, purse = 0, motion = 0;
+  const bout = (score) => { X.fightDay(s); const p = s.box.card.purse, r = X.settleFight(s, score); s.day += 7; n++; return [p, r]; };
+  while (!s.box.belt) { const [p, r] = bout(.7); assert.ok(r.win && p >= purse * .99, 'purse'); purse = p; assert.ok(E.motionBase(s) >= motion); motion = E.motionBase(s); assert.ok(n < 40); }
+  assert.equal(n, C.BOX.tiers.reduce((t, x) => t + x.wins, 0)); assert.equal(s.box.w, n); assert.ok(s.page.followers > 4e4 && s.page.deal >= 5);
+  const [a] = bout(.95), [b, r] = bout(.7); assert.ok(b > a); assert.ok(r.motion > 0); assert.equal(s.box.def, 2); assert.equal(s.box.ko, 1);
+  const c = s.clean, m = E.motionBase(s), [p, l] = bout(.05); assert.ok(l.lost && l.ko && !s.box.belt); assert.equal(s.clean - c, Math.round(p / 2)); assert.ok(E.motionBase(s) < m); X.fightDay(s); assert.equal(s.box.card, null, 'hurt'); s.day += 7; X.fightDay(s); assert.ok(s.box.card);
+});
+test('boxing: the odds are the odds', () => {
+  assert.ok(Math.abs(X.winOdds(boxer({}, { speed: 40, power: 40, guard: 40 }), 40) - .5) < 1e-9); let w = 0; const N = 4000, s = boxer({ quiet: true }, { speed: 40, power: 40, guard: 40 });
+  for (let i = 0; i < N; i++) { s.box.card = { name: 'x', face: 1, str: 45, purse: 1, last: false }; s.over = false; w += X.settleFight(s).win; s.alert = null; } near(w / N, X.winOdds(s, 45), .03, 'odds');
 });

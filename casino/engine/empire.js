@@ -4,10 +4,11 @@ import { taxShare, incomeBoost, mingle } from './family.js';
 import { liquidate, ruin } from './fate.js';
 import { law } from './politics.js';
 import { forecast, bizWeek, askMonday, dropFirm, unitCost, spent } from './biz.js';
+import { boxMotion } from './box.js';
 import { spend, r2, usd, rand, note, need, away, fail, feel, week } from './life.js';
 
-// ---- Motion: what your home and things say about you, plus buzz from being seen
-export const motionBase = (s) => C.HOMES[s.home].motion + s.things.reduce((t, id) => t + C.THINGS[id].motion, 0);
+// ---- Motion: what your home, things and boxing career say about you, plus buzz from being seen
+export const motionBase = (s) => C.HOMES[s.home].motion + s.things.reduce((t, id) => t + C.THINGS[id].motion, 0) + boxMotion(s);
 export const motion = (s) => Math.floor(motionBase(s) * (1 + s.buzz) + 1e-9);
 export const level = (s) => { const m = motion(s); let i = 0; while (C.MOTION[i + 1] && m >= C.MOTION[i + 1].need) i++; return i; };
 export const perks = (s) => { const p = C.MOTION[level(s)]; return law(s, 'credit') ? { ...p, loan: p.loan / 2 } : p; };
@@ -24,7 +25,7 @@ export function sellThing(s, id) {
   const back = Math.round(C.THINGS[id].cost * C.RESALE.thing); s.things = s.things.filter((x) => x !== id); s.clean = r2(s.clean + back);
   note(s, `Sold: ${C.THINGS[id].name.toLowerCase()}.`, back, 'asset');
 }
-function rise(s, before) { const now = level(s); if (now > before) note(s, `Your Motion rose. People now call you: ${C.MOTION[now].name}.`, 0, 'good'); }
+export function rise(s, before) { const now = level(s); if (now > before) note(s, `Your Motion rose. People now call you: ${C.MOTION[now].name}.`, 0, 'good'); }
 export const seenCost = (s) => perks(s).seen;
 /** An evening in public: costs more the bigger you are, and lifts Motion for a few weeks. */
 export function beSeen(s) {
@@ -42,11 +43,13 @@ export const firmNet = (s) => firmIncome(s) * incomeBoost(s) * (1 - firmTax(s) *
 export const firmIncome = (s) => Object.keys(s.firms).reduce((t, id) => t + forecast(s, id).profit, 0);
 export const firmTax = (s) => (law(s, 'tax') ? C.FIRM_TAX / 2 : C.FIRM_TAX);
 export const firmMax = (s) => (law(s, 'trust') ? C.FIRM_MAX * 2 : C.FIRM_MAX);
+/** The food truck is the one business you can run around a job, and only one of it. */
+export const canOwn = (s, id) => s.quit || !!C.FIRMS[id].early;
+export const roomFor = (s, id) => (s.quit ? firmMax(s) : C.FIRMS[id].early ? 1 : 0);
 export function buyFirm(s, id) {
   away(s);
-  const f = C.FIRMS[id] || fail('No such company.'); if (!s.quit) fail('A company needs all of you. Quit first.');
+  const f = C.FIRMS[id] || fail('No such company.'); if (!canOwn(s, id)) fail('A company needs all of you. Quit first.'); if (firmCount(s, id) >= roomFor(s, id)) fail(s.quit ? `You own all ${firmMax(s)} there are.` : 'One truck is all you can run around a job.');
   if (level(s) < f.level) fail(`Nobody will sell you one until your Motion says ${C.MOTION[f.level].name}.`);
-  if (firmCount(s, id) >= firmMax(s)) fail(`You own all ${firmMax(s)} there are.`);
   const cost = priceOf(s, f); need(s, cost); s.clean = r2(s.clean - cost); s.firms[id] = firmCount(s, id) + 1; note(s, `Bought a company: ${f.name.toLowerCase()}.`, -cost, 'asset');
 }
 export function sellFirm(s, id) {
