@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../engine/config.js';
 import * as L from '../engine/life.js';
+import * as E from '../engine/empire.js';
 import * as K from '../engine/casino.js';
 import * as P from '../engine/puzzles.js';
 import { simulate, botDay } from '../engine/bots.js';
@@ -11,9 +12,9 @@ const life = (over = {}) => Object.assign(L.newLife(7), { clean: 0, roll: 18, ma
 const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) < tol, `${m}: ${a} vs ${b}`);
 const R = (seed) => { const r = { rng: seed }; return () => L.rand(r); };
 
-test('jobs: 36, rising pay, every roll reachable, 0 is jobless with the market open', () => {
+test('jobs: 36, rising pay, every roll reachable', () => {
   assert.equal(C.JOBS.length, 36); C.JOBS.forEach((j, i) => { assert.ok(!i || j.gross >= C.JOBS[i - 1].gross); assert.ok(j.play.length); });
-  const seen = new Set(); for (let i = 0; i < 2000; i++) { const s = L.newLife(i * 7919); seen.add(s.roll); assert.equal(s.clean, s.roll ? 800 : 2000); assert.equal(!!s.market, !s.roll); } assert.equal(seen.size, 37);
+  const seen = new Set(); for (let i = 0; i < 2000; i++) { const s = L.newLife(i * 7919); seen.add(s.roll); assert.equal(s.clean, s.roll ? 800 : 2000); assert.equal(s.market, null); } assert.equal(seen.size, 37);
 });
 test('a mail carrier keeps $200 to $300 of a solid week', () => {
   const s = life(); let kept = 0;
@@ -49,9 +50,20 @@ test('property: rent, breakage until repaired, loan interest and seizure', () =>
   go(); assert.equal(s.clean, 9000 - 180 + 280); s.props[0].broken = true; const c = s.clean; go(); assert.equal(s.clean, c - 180);
   L.repair(s, 1); assert.equal(s.clean, c - 180 - 800); s.clean = 100; go(); assert.equal(s.props.length, 0); assert.equal(s.clean, 100);
 });
-test('market needs no job; quitting pays out the week and cuts the bills', () => {
-  const s = life({ roll: 36, earned: 1000 }), before = L.billsTotal(s); assert.throws(() => L.buyStock(s, 'GRID', 1)); L.quitJob(s); assert.equal(s.clean, 830); assert.ok(L.billsTotal(s) < before / 5); L.buyStock(s, 'GRID', 830); L.sellStock(s, 'GRID', Infinity); assert.equal(s.clean, 830);
+test('quitting needs $100,000 clean; then the market opens, shifts stop and a crew makes the runs', () => {
+  const s = life({ clean: 99999, ops: { drug: { tier: 'weed', start: 1 }, gun: null } }); assert.throws(() => L.quitJob(s)); assert.throws(() => L.buyStock(s, 'GRID', 1)); assert.throws(() => L.sleep(s));
+  s.clean = 100000; L.quitJob(s); assert.deepEqual(L.tasks(s), []); L.buyStock(s, 'GRID', 500); L.sellStock(s, 'GRID', Infinity); assert.equal(s.clean, 100000); L.sleep(s); assert.equal(s.dirty.drug, 48);
+  const u = life({ roll: 0, clean: 100000 }); assert.throws(() => L.buyStock(u, 'GRID', 1)); L.quitJob(u); L.buyStock(u, 'GRID', 1);
   for (const c of Object.values(C.STOCK_CLASSES)) near(c.table.reduce((t, [, p]) => t + p, 0), 1, 1e-9, 'odds');
+});
+test('homes: trade up, higher bills and limits, sell back, foreclosure instead of eviction', () => {
+  const s = life({ clean: 30000 }), rent = L.bills(s)[0].amount; assert.throws(() => L.moveHome(s, 2)); L.moveHome(s, 1); assert.equal(s.clean, 10000); assert.equal(L.bills(s)[0].amount, rent + 60); assert.equal(L.netWorth(s), 30000);
+  s.clean = 60000; L.moveHome(s, 2); assert.equal(s.clean, 0); L.moveHome(s, 0); assert.equal(s.clean, 80000);
+  s.home = 1; s.clean = 0; for (const d of [7, 14, 21]) { s.day = d; L.payPart(s); } assert.ok(!s.over); assert.equal(s.home, 0); assert.equal(s.owed, 0);
+});
+test('house limit applies to every game, in every district', () => {
+  C.HOMES.forEach((h, i) => { const s = life({ clean: 1e7, home: i, quiet: true }), lim = (s.home = i, K.maxBet(s)), over = lim + 1; assert.ok(lim >= h.max); K.enter(s);
+    for (const f of [() => K.roulette(s, { red: lim, n1: 1 }), () => K.bjDeal(s, over), () => K.baccarat(s, { player: lim, tie: 1 }), () => K.slots(s, over), () => K.war(s, over)]) assert.throws(f, /limit/); assert.equal(K.bankroll(s), 1e7); K.roulette(s, { red: lim }); });
 });
 test('evenings and events: one evening a day, choices change cash, mood and pets', () => {
   const s = life({ clean: 100, mood: 50 }); L.evening(s, 'out'); assert.equal(s.clean, 55); assert.equal(s.mood, 68); assert.throws(() => L.evening(s, 'rest'));
@@ -74,9 +86,38 @@ test('every puzzle can be solved', () => {
   }
 });
 test('every job and crime names a game, and lives replay from their seed', () => {
-  for (let roll = 0; roll <= 36; roll++) { const s = life({ roll }); if (!roll) s.quit = true; s.quiet = true; for (let d = 0; d < 60 && !s.over; d++) botDay(s, 'crime', .8); }
+  for (let roll = 0; roll <= 36; roll++) { const s = life({ roll }); s.quiet = true; for (let d = 0; d < 60 && !s.over; d++) botDay(s, 'crime', .8); }
   assert.deepEqual(simulate('both', 20, 5, 3), simulate('both', 20, 5, 3));
 });
 test('job alone stalls, crime grows', () => {
   const a = simulate('clock', 40, 60).at(-1), b = simulate('crime', 40, 60).at(-1); assert.ok(b.mid > 3 * a.mid, `${a.mid} ${b.mid}`);
+});
+
+test('Motion: things raise it, levels bring cheaper loans, higher limits and discounts, selling never profits', () => {
+  const s = life({ clean: 1e13, quit: true }), base = K.maxBet(s); assert.equal(E.level(s), 0);
+  for (const id in C.THINGS) { const cost = E.priceOf(s, C.THINGS[id]); assert.ok(cost > C.THINGS[id].cost * C.RESALE.thing, id); const m = E.motion(s); E.buyThing(s, id); assert.ok(E.motion(s) > m); assert.throws(() => E.buyThing(s, id)); }
+  s.home = 4; assert.equal(E.level(s), 9); assert.ok(K.maxBet(s) > base * 1e6); assert.equal(L.loanRate(s), .005); assert.ok(L.bills(s).some((b) => b.amount === E.upkeep(s)));
+  C.MOTION.forEach((m, i) => { const p = C.MOTION[i - 1]; if (p) assert.ok(m.need > p.need && m.loan < p.loan && m.limit > p.limit && m.discount > p.discount); });
+  assert.ok(C.RESALE.firm < 1 - C.MOTION[9].discount);
+  E.sellThing(s, 'cure'); E.beSeen(s); assert.ok(s.buzz > 0 && s.evening);
+});
+test('every company tier can be reached with only the Motion on sale before it', () => {
+  const max = C.HOMES.at(-1).motion, things = Object.values(C.THINGS).sort((a, b) => a.cost - b.cost);
+  for (const f of Object.values(C.FIRMS)) { let m = max, i = 0; while (m < C.MOTION[f.level].need) { assert.ok(things[i], f.name); m += things[i++].motion; } assert.ok(!i || things[i - 1].cost <= f.cost * 6, `${f.name} needs ${things[i - 1]?.name}`); }
+  assert.ok(Object.values(C.FIRMS).reduce((t, f) => t + f.cost, 0) * C.FIRM_MAX > 1e12);
+  near(C.FIRM_WEEKS.reduce((t, w) => t + w.p, 0), 1, 1e-9, 'weeks'); near(C.DEAL.ends.reduce((t, w) => t + w.p, 0), 1, 1e-9, 'deals');
+});
+test('companies, credit and deals settle to the dollar', () => {
+  const s = life({ clean: 1e6, quit: false, things: ['suit', 'diver', 'coupe'] }); assert.throws(() => E.buyFirm(s, 'truck'), /Quit/); s.quit = true; assert.throws(() => E.buyFirm(s, 'club'), /Motion/);
+  const w = L.netWorth(s), pay = E.priceOf(s, C.FIRMS.truck); for (let i = 0; i < 5; i++) E.buyFirm(s, 'truck'); assert.throws(() => E.buyFirm(s, 'truck')); assert.equal(L.netWorth(s), w + 5 * (C.FIRMS.truck.cost - pay));
+  assert.equal(E.creditRoom(s), 40000); assert.throws(() => E.takeCredit(s, 40001)); E.takeCredit(s, 40000); const c = s.clean; E.sellFirm(s, 'truck'); assert.equal(s.credit, 32000); assert.equal(s.clean, c + 6000); E.payCredit(s, 1e9); assert.equal(s.credit, 0);
+  s.offer = { name: 'a test', stake: 5000 }; const n = L.netWorth(s); E.answerDeal(s, true); assert.equal(L.netWorth(s), n); assert.equal(s.offer, null); s.day = s.deals[0].due; E.empireMonday(s); assert.equal(s.deals.length, 0);
+  s.credit = 1e6; s.clean = 0; E.empireMonday(s); assert.ok(!Object.keys(s.firms).length); // unpayable credit takes the companies, never a crash
+});
+test('milestones fire once each, up to a trillion, and big money reads short', () => {
+  const s = life({ clean: 5e6 }); assert.equal(L.milestone(s)[1], 'Millionaire'); assert.equal(L.milestone(s), null); s.clean = 1.5e12; assert.equal(L.milestone(s)[1], 'Trillionaire'); assert.equal(L.milestone(s), null);
+  assert.equal(L.usd(9999999), '$9,999,999'); assert.equal(L.usd(12500000), '$12.5M'); assert.equal(L.usd(-3.42e9), '-$3.42B'); assert.equal(L.usd(999999999999), '$999.99B'); assert.equal(L.usd(1e12), '$1T');
+});
+test('a life saved before homes and Motion still loads and plays on', () => {
+  const s = life({}); for (const k of ['home', 'things', 'buzz', 'firms', 'credit', 'offer', 'deals', 'mark']) delete s[k]; L.upgrade(s); assert.equal(typeof L.netWorth(s), 'number'); for (const t of L.tasks(s)) t === 'job' ? L.work(s, 1) : L.runOp(s, t, 1); L.sleep(s); assert.equal(s.day, 2);
 });

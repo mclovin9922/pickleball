@@ -1,23 +1,25 @@
 // The casino floor. Each game has a view (HTML) and actions; money only ever moves in engine/casino.js.
 import * as K from '../engine/casino.js';
-import { SLOT } from '../engine/config.js';
+import { SLOT, HOMES } from '../engine/config.js';
 import { usd, r2, dirtyTotal } from '../engine/life.js';
 import { wheel, angleFor, cards, symbol } from './art.js';
 
 const T = { game: 'roulette', chip: 10, bets: {}, last: {}, n: null, res: null, side: 'banker', reels: ['cherry', 'seven', 'bell'], busy: false };
-const CHIPS = [1, 5, 25, 100, 500, 1000];
+/** Six chip sizes, ending at the table's limit. */
+const chips = (max) => { const o = []; for (let k = 1; k <= max; k *= 10) o.push(k, k * 2.5, k * 5); return [...o.filter((x) => x < max && x !== 2.5).slice(-5), max]; };
+const short = (x) => { const [n, u] = [[1e9, 'B'], [1e6, 'M'], [1e3, 'k'], [1, '']].find(([m]) => x >= m) || [1, '']; return +(x / n).toFixed(x / n < 10 ? 1 : 0) + u; };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const total = () => r2(Object.values(T.bets).reduce((a, b) => a + b, 0));
 const GAMES = { roulette: 'Roulette', blackjack: 'Blackjack', baccarat: 'Baccarat', slots: 'Slots', war: 'War' };
 export const locked = (s) => (T.busy || (s.casino.bj && !s.casino.bj.over) || s.casino.war);
 
 const outcome = (r, text) => `<div class="result" aria-live="polite">${r ? `<span class="big">${r.back > r.total ? `+${usd(r2(r.back - r.total))}` : r.back === r.total ? 'Push' : `-${usd(r2(r.total - r.back))}`}</span><span>${text}</span>` : text || ''}</div>`;
-const amount = (s, off) => `${CHIPS.map((c) => `<button class="chip" data-act="chip" data-v="${c}" aria-pressed="${T.chip === c}" ${off ? 'disabled' : ''}>${c >= 1000 ? c / 1000 + 'k' : c}</button>`).join('')}
+const amount = (s, off) => `${chips(K.maxBet(s)).map((c) => `<button class="chip" data-act="chip" data-v="${c}" aria-pressed="${T.chip === c}" ${off ? 'disabled' : ''}>${short(c)}</button>`).join('')}
   <label><span>Bet</span><input id="bet" inputmode="decimal" value="${T.chip}" ${off ? 'disabled' : ''}></label>
-  <button data-act="allin" ${off ? 'disabled' : ''}>${dirtyTotal(s) ? 'All dirty' : 'All in'}</button>`;
+  <button data-act="allin" ${off ? 'disabled' : ''}>${(dirtyTotal(s) || K.bankroll(s)) > K.maxBet(s) ? 'Max' : dirtyTotal(s) ? 'All dirty' : 'All in'}</button>`;
 
 function roulette(s) {
-  const cell = (k, cls, label, st = '') => `<button class="${cls} ${T.n !== null && /^n/.test(k) && +k.slice(1) === T.n ? 'hit' : ''}" style="${st}" data-act="place" data-v="${k}" aria-label="Bet on ${label}">${label}${T.bets[k] ? `<span class="placed">${T.bets[k] >= 1000 ? +(T.bets[k] / 1000).toFixed(1) + 'k' : T.bets[k]}</span>` : ''}</button>`;
+  const cell = (k, cls, label, st = '') => `<button class="${cls} ${T.n !== null && /^n/.test(k) && +k.slice(1) === T.n ? 'hit' : ''}" style="${st}" data-act="place" data-v="${k}" aria-label="Bet on ${label}">${label}${T.bets[k] ? `<span class="placed">${short(T.bets[k])}</span>` : ''}</button>`;
   let b = cell('n0', 'z', '0');
   for (let n = 1; n <= 36; n++) b += cell('n' + n, 'n ' + (K.colour(n) === 'red' ? 'r' : 'k'), n, `--r:${Math.floor((n - 1) / 3)};--c:${(n - 1) % 3}`);
   for (let i = 0; i < 3; i++) b += cell('d' + (i + 1), 'o d', ['1st 12', '2nd 12', '3rd 12'][i], `--i:${i}`) + cell('c' + (i + 1), 'o c', '2:1', `--i:${i}`);
@@ -60,11 +62,11 @@ const VIEW = { roulette, blackjack, baccarat, slots: slotsView, war: warView };
 
 export function floor(s) {
   if (s.casino.bj && !s.casino.bj.over) T.game = 'blackjack'; if (s.casino.war) T.game = 'war';
-  const d = dirtyTotal(s), next = d ? 'Bets come from your dirty cash first.' : s.casino.chips ? 'Dirty cash is gone. Bets now come from your chips.' : 'Bets now come from your clean cash.';
-  return `<div class="floor"><header class="hud"><div class="cash"><div class="dirt"><span>Dirty</span><b class="big num">${usd(d)}</b></div><div><span>Chips</span><b class="big num">${usd(s.casino.chips)}</b></div><div><span>Clean</span><b class="big num">${usd(s.clean)}</b></div></div>
+  const d = dirtyTotal(s), h = HOMES[s.home];
+  return `<div class="floor d${s.home}"><header class="hud"><div class="cash"><div class="dirt"><span>Dirty</span><b class="big num">${usd(d)}</b></div><div><span>Chips</span><b class="big num">${usd(s.casino.chips)}</b></div><div><span>Clean</span><b class="big num">${usd(s.clean)}</b></div></div>
    <button class="red" data-act="leave" ${locked(s) ? 'disabled' : ''}>Cash out</button></header>
    <nav aria-label="Games">${Object.entries(GAMES).map(([k, n]) => `<button data-act="game" data-v="${k}" ${T.game === k ? 'aria-current="page"' : ''} ${locked(s) && T.game !== k ? 'disabled' : ''}>${n}</button>`).join('')}</nav>
-   <p class="hint">${next} Chips are clean once you leave.</p><div class="felt t-${T.game}">${VIEW[T.game](s)}</div></div>`;
+   <p class="hint"><b>${h.casino}</b> ${usd(K.maxBet(s))} limit. ${d ? 'Dirty cash is bet first and leaves clean.' : 'Betting your own money.'}</p><div class="felt t-${T.game}">${VIEW[T.game](s)}</div></div>`;
 }
 
 const setChip = (x) => { const v = r2(+String(x).replace(/[$,]/g, '')); if (!(v > 0)) throw new Error('Enter a bet above zero.'); return (T.chip = v); };
@@ -76,8 +78,8 @@ export async function act(s, name, v, draw, save) {
   switch (name) {
     case 'game': T.game = v; T.res = null; break;
     case 'chip': T.chip = +v; break;
-    case 'allin': T.chip = dirtyTotal(s) || K.bankroll(s); if (T.chip > 0 && T.game === 'roulette') T.bets = {}; break;
-    case 'place': { const x = bet(); if (total() + x > K.bankroll(s)) throw new Error(`You only have ${usd(K.bankroll(s))} to play with.`); T.bets[v] = r2((T.bets[v] || 0) + x); break; }
+    case 'allin': T.chip = Math.min(K.maxBet(s), dirtyTotal(s) || K.bankroll(s)); if (T.chip > 0 && T.game === 'roulette') T.bets = {}; break;
+    case 'place': { const x = bet(); if (total() + x > K.bankroll(s)) throw new Error(`You only have ${usd(K.bankroll(s))} to play with.`); if (total() + x > K.maxBet(s)) throw new Error(`The limit here is ${usd(K.maxBet(s))} a round.`); T.bets[v] = r2((T.bets[v] || 0) + x); break; }
     case 'clear': T.bets = {}; break;
     case 'rebet': T.bets = { ...T.last }; break;
     case 'spin': {

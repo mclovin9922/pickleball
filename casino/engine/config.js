@@ -9,6 +9,62 @@ export const TAX = [[700, .12], [1200, .17], [2000, .22], [3500, .27], [Infinity
 // Bills are sized so a full week of solid work leaves `left` dollars, then creep up every week.
 export const BILLS = { left: (roll) => 150 + 7 * roll, creep: 0.015, creepCap: 0.6, lateFee: 0.1, strikes: 3 };
 
+// Clean cash needed to quit for good. From then on the market is open, there are no shift games, and a crew
+// makes any crime runs, at the pay a run scored `crew` would earn.
+export const FREEDOM = { cash: 100000, crew: 0.5 };
+
+// Where you live. Each district has its own casino, and the casino's limit is the most you can put on one round.
+// `down` comes back when you move or sell; `extra` is added to the weekly rent line.
+export const HOMES = [
+  { name: 'Rented walk-up', motion: 0, area: 'The Flats', casino: 'Lucky’s', value: 0, down: 0, extra: 0, max: 100, mood: 0, line: 'Thin walls, good locks.' },
+  { name: 'City condo', motion: 4, area: 'Midtown', casino: 'The Monarch', value: 100000, down: 20000, extra: 60, max: 500, mood: 1, line: 'A doorman who knows your name.' },
+  { name: 'Brownstone', motion: 10, area: 'Riverside', casino: 'The Palisade', value: 400000, down: 80000, extra: 250, max: 2500, mood: 2, line: 'Four floors, one front door, all yours.' },
+  { name: 'Hillside villa', motion: 18, area: 'The Heights', casino: 'Belvedere', value: 1500000, down: 300000, extra: 900, max: 10000, mood: 3, line: 'The whole city, lit up below the pool.' },
+  { name: 'Penthouse', motion: 30, area: 'Crown Point', casino: 'The Aurelia', value: 6000000, down: 1200000, extra: 3500, max: 50000, mood: 4, line: 'The lift opens straight into your living room.' },
+];
+
+// Motion is status. Your home and your things add it up; `need` is the Motion each level takes.
+// loan: weekly interest. limit: multiplies the casino's limit. discount: off status buys and companies. seen: price of a night in public.
+const lv = (name, need, loan, limit, discount, seen) => ({ name, need, loan, limit, discount, seen });
+export const MOTION = [
+  lv('Nobody', 0, .02, 1, 0, 200), lv('Local face', 10, .019, 1.5, .03, 600), lv('Regular', 25, .0175, 2, .05, 2000),
+  lv('Connected', 50, .016, 3, .08, 8000), lv('Big spender', 90, .014, 6, .1, 40000), lv('Heavyweight', 150, .012, 20, .12, 250000),
+  lv('Household name', 240, .01, 100, .15, 1500000), lv('Mogul', 370, .008, 500, .18, 1e7), lv('Icon', 550, .0065, 3000, .22, 8e7), lv('Legend', 800, .005, 20000, .25, 5e8),
+];
+export const BUZZ = { night: .04, max: .2, fade: .05 }; // a share added on top of Motion
+const th = (name, kind, cost, motion, line) => ({ name, kind, cost, motion, line });
+export const THINGS = {
+  suit: th('Tailored suit', 'Style', 2500, 3, 'Cut for you and nobody else.'), diver: th('Steel dive watch', 'Watch', 4000, 4, 'Quiet, heavy, noticed by the right people.'),
+  coupe: th('Black coupe', 'Car', 12000, 5, 'Second-hand. First-rate.'), chrono: th('Gold chronograph', 'Watch', 35000, 8, 'It says you are not in a hurry.'),
+  saloon: th('V8 saloon', 'Car', 90000, 10, 'Tinted, silent, and very quick.'), canvas: th('Gallery canvas', 'Art', 250000, 10, 'Six feet of grey. It was in a magazine.'),
+  super: th('Italian supercar', 'Car', 400000, 14, 'The street hears you coming.'), skeleton: th('Skeleton tourbillon', 'Watch', 1200000, 14, 'One of nine.'),
+  yacht: th('Harbour yacht', 'Travel', 5e6, 22, 'Berth 1. Naturally.'), stable: th('Racing stable', 'Sport', 1.2e7, 18, 'Eleven horses and one good trainer.'),
+  heli: th('Private helicopter', 'Travel', 3e7, 24, 'Traffic is for other people.'), jet: th('Long-range jet', 'Travel', 8e7, 30, 'Dinner in another country.'),
+  master: th('Old master', 'Art', 2.5e8, 35, 'Four museums asked to borrow it.'), club: th('Football club', 'Sport', 9e8, 50, 'Sixty thousand people sing about you.'),
+  island: th('Private island', 'Travel', 3e9, 50, 'Not on most maps.'), tower: th('Tower with your name on it', 'Legacy', 1e10, 60, 'Visible from every district.'),
+  news: th('Global news network', 'Legacy', 3e10, 85, 'Now you choose the headline.'), orbit: th('Orbital station', 'Legacy', 9e10, 110, 'The view settles most arguments.'),
+  cure: th('Foundation that ends a disease', 'Legacy', 2.5e11, 250, 'The one they will remember.'),
+};
+export const UPKEEP = .0005; // weekly, on what your things cost
+export const RESALE = { thing: .6, firm: .7 }; // below the best discount, so buying and selling never pays
+
+// Companies open once you quit, each at a Motion level. weekly is an average week's profit.
+const co = (name, level, cost, weekly, line) => ({ name, level, cost, weekly, line });
+export const FIRMS = {
+  truck: co('Food truck', 1, 20000, 2400, 'Lunch crowds, cash and cold drinks.'), barber: co('Barbershops', 1, 75000, 9000, 'Six chairs a shop, never empty.'),
+  club: co('Nightclub', 2, 300000, 36000, 'Your name on the list, permanently.'), build: co('Builders', 3, 1.2e6, 144000, 'Half of Midtown has your boards up.'),
+  hotel: co('Hotel group', 4, 6e6, 720000, 'Four hundred keys.'), studio: co('Film studio', 5, 3.5e7, 4200000, 'Two flops, one franchise.'),
+  air: co('Airline', 5, 2e8, 24000000, 'Ninety aircraft.'), pharma: co('Drug maker', 6, 1.2e9, 144000000, 'The legal kind.'),
+  chips: co('Chip foundry', 7, 7e9, 840000000, 'Every phone has a piece of you in it.'), energy: co('Energy giant', 8, 4e10, 4800000000, 'You keep three countries lit.'),
+  space: co('Space line', 9, 2e11, 24000000000, 'There is nobody left to compete with.'),
+};
+export const FIRM_MAX = 5, CREDIT = .4;
+export const FIRM_WEEKS = [{ p: .12, x: 1.8, say: 'a record week' }, { p: .7, x: 1 }, { p: .13, x: .4, say: 'a slow week' }, { p: .05, x: -.6, say: 'a strike, and a loss' }];
+export const DEAL = { chance: .4, share: .1, min: 5000, names: [
+    ['a friend’s bar', 'a boxing card', 'a debut record'], ['a nightlife app', 'a fashion label', 'a crime film'], ['a port expansion', 'a fight-night broadcast', 'a hotel on the coast'], ['a satellite launch', 'a battery patent', 'a rival’s debt'], ['a fusion pilot plant', 'a city built from scratch', 'a sovereign bond rescue']],
+  ends: [{ p: .3, x: 2.2, say: 'a hit.' }, { p: .35, x: 1.25, say: 'a solid return.' }, { p: .25, x: .5, say: 'it limped home.' }, { p: .1, x: 0, say: 'gone, all of it.' }] };
+export const MARKS = [[1e5, 'Six figures'], [1e6, 'Millionaire'], [1e7, 'Eight figures'], [1e8, 'Nine figures'], [1e9, 'Billionaire'], [1e10, 'Ten billion'], [1e11, 'A hundred billion'], [1e12, 'Trillionaire']];
+
 export const OPS = { // delay: days until the first run. fine: added to Sunday's bills on a bust.
   weed:    { name: 'Weed',    slot: 'drug', cost: 1200,  daily: 60,  bust: 0.03, delay: 0, fine: 150,  play: [['weigh', 'weed'], ['route', 'drop']] },
   acid:    { name: 'Acid',    slot: 'drug', cost: 2500,  daily: 110, bust: 0.04, delay: 1, fine: 250,  play: [['timing', 'drip'], ['route', 'drop']] },
@@ -26,7 +82,7 @@ export const PROPS = {
   duplex:   { name: 'Duplex',      value: 600000,  down: 120000, rent: 2300, upkeep: 250, breaks: 0.04, repair: 5000 },
   building: { name: 'Apartments',  value: 1500000, down: 300000, rent: 6200, upkeep: 800, breaks: 0.03, repair: 12000 },
 };
-export const LOAN = { ltv: 0.6, weekly: 0.02 };
+export const LOAN = { ltv: 0.6 }; // the weekly rate comes from MOTION
 
 // Weekly [change, probability]. div is paid weekly on the position's value.
 export const STOCK_CLASSES = {
@@ -43,24 +99,28 @@ export const STOCKS = {
 // Mood runs 0 to 100 and drifts down daily. One evening activity a day.
 export const MOOD = { start: 60, drift: 6, high: 70, bonus: 0.05, low: 25, penalty: 0.15 };
 export const EVENINGS = {
-  rest: { name: 'Night in', cost: 0, mood: 5, line: 'Couch, blanket, bad television.' },
-  call: { name: 'Call home', cost: 0, mood: 12, weekly: true, line: 'Mum talked for an hour. It helped.' },
-  gym:  { name: 'Gym', cost: 12, mood: 10, line: 'Sore, but proud.' },
-  out:  { name: 'Night out', cost: 45, mood: 18, line: 'Good food, better friends.' },
-  pet:  { name: 'Play with pet', cost: 0, mood: 9, pet: true, line: 'Twenty minutes of fetch and chaos.' },
+  rest: { name: 'Night in', cost: 0, mood: 5, line: 'A whisky, an old film, asleep by eleven.' },
+  call: { name: 'Call family', cost: 0, mood: 12, weekly: true, line: 'An hour on the phone with family. It helped.' },
+  gym:  { name: 'Gym', cost: 12, mood: 10, line: 'An hour with the heavy bag. Head clear.' },
+  out:  { name: 'Night out', cost: 45, mood: 18, line: 'Two drinks became four. Worth it.' },
+  pet:  { name: 'Play with pet', cost: 0, mood: 9, pet: true, line: 'Good company, no questions asked.' },
 };
 // Things that happen. Each choice: label, cash, mood, and optionally pet or need (cash you must hold).
 export const EVENTS = {
   cat:      { once: true, noPet: true, text: 'A scruffy cat has followed you home three nights running. It is on the step again.', a: ['Let it in', 0, 15, { pet: 'cat' }], b: ['Shut the door', 0, -6] },
   dog:      { once: true, noPet: true, text: 'The shelter is full. One old dog has been there a year, and it is looking at you.', a: ['Adopt it for $60', -60, 18, { pet: 'dog' }], b: ['Walk on', 0, -5] },
-  friend:   { text: 'Your oldest friend is short on rent and hates asking.', a: ['Lend $100', -100, 12], b: ['Say you can’t', 0, -8] },
-  wallet:   { text: 'There is a wallet on the bus seat with $140 in it, and an address.', a: ['Return it', 20, 10], b: ['Keep the cash', 140, -12] },
-  tyre:     { text: 'Flat tyre, pouring rain, no spare.', a: ['Pay for a tow, $85', -85, 0], b: ['Fix it yourself', -15, -12] },
-  birthday: { once: true, text: 'It is your birthday, and nobody at work has noticed.', a: ['Throw a small party, $70', -70, 20], b: ['Cake for one', -6, 3] },
-  tooth:    { text: 'That tooth is not going to fix itself.', a: ['Dentist, $120', -120, 4], b: ['Chew on the other side', 0, -14] },
+  friend:   { max: 3, text: 'Your oldest friend is short on rent and hates asking.', a: ['Lend $100', -100, 12], b: ['Say you can’t', 0, -8] },
+  wallet:   { max: 3, text: 'There is a wallet on the bus seat with $140 in it, and an address.', a: ['Return it', 20, 10], b: ['Keep the cash', 140, -12] },
+  tyre:     { max: 3, text: 'Flat tyre, pouring rain, no spare.', a: ['Pay for a tow, $85', -85, 0], b: ['Fix it yourself', -15, -12] },
+  birthday: { once: true, text: 'Another birthday. Nobody at work has noticed.', a: ['Dinner with friends, $70', -70, 20], b: ['One drink, alone', -6, 3] },
+  tooth:    { max: 3, text: 'That tooth is not going to fix itself.', a: ['Dentist, $120', -120, 4], b: ['Chew on the other side', 0, -14] },
   busker:   { text: 'A busker is playing the song from your first summer in this town.', a: ['Drop in $5', -5, 9], b: ['Keep walking', 0, -1] },
-  overtime: { text: 'Someone needs a sofa carried up four floors, cash in hand.', a: ['Do it for $60', 60, -6], b: ['Rest instead', 0, 5] },
-  phone:    { text: 'You dropped your phone. The screen is a spider web.', a: ['Repair it, $90', -90, 2], b: ['Live with it', 0, -9] },
+  overtime: { max: 3, text: 'Someone needs a sofa carried up four floors, cash in hand.', a: ['Do it for $60', 60, -6], b: ['Rest instead', 0, 5] },
+  phone:    { max: 3, text: 'You dropped your phone. The screen is a spider web.', a: ['Repair it, $90', -90, 2], b: ['Live with it', 0, -9] },
+  cover:    { min: 3, text: 'A magazine wants you on its cover. The writer has a reputation.', a: ['Do the shoot', 0, 8, { buzz: .06 }], b: ['Stay private', 0, 3] },
+  coworker: { min: 2, text: 'Someone from your first job is two tables over, pretending not to have seen you.', a: ['Pick up their bill, $400', -400, 12], b: ['Nod, and leave it', 0, -6] },
+  roof:     { min: 3, text: 'The school on your old street needs a new roof before winter.', a: ['Pay for it, $50,000', -50000, 15, { buzz: .06 }], b: ['Send your regrets', 0, -6] },
+  rumour:   { min: 4, text: 'A columnist is asking where your first hundred thousand came from.', a: ['Take them to lunch', -900, -2, { buzz: .04 }], b: ['Say nothing', 0, -10] },
 };
 export const PET_COST = 12;
 

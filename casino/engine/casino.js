@@ -1,6 +1,7 @@
 // Casino games and the laundering rule. Stakes leave the state when a bet is made; whatever a game
 // returns lands in `chips`, which turn into clean cash on the way out the door.
-import { SLOT } from './config.js';
+import { perks } from './empire.js';
+import { SLOT, HOMES } from './config.js';
 import { r2, rand, dirtyTotal, note, usd } from './life.js';
 
 const fail = (m) => { throw new Error(m); };
@@ -16,6 +17,9 @@ export function leave(s) {
   note(s, () => `Left the casino ${diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(diff))}.`, out, 'casino');
   return { out, diff };
 }
+/** The house limit: the most you may put on one round. Doubling and splitting may go past it. */
+export const maxBet = (s) => Math.round(HOMES[s.home].max * perks(s).limit);
+const limit = (s, x) => { if (x > maxBet(s)) fail(`The limit at ${HOMES[s.home].casino} is ${usd(maxBet(s))} a round.`); };
 /** Dirty money goes first, then chips already won, then clean cash. */
 export function stake(s, amount) {
   amount = r2(amount);
@@ -53,7 +57,7 @@ export function covers(key, n) {
 export const oddsOf = (key) => (/^n\d/.test(key) ? 35 : /^[dc]\d/.test(key) ? 2 : 1);
 export function roulette(s, bets) {
   const list = Object.entries(bets).filter(([, a]) => a > 0), total = r2(list.reduce((t, [, a]) => t + a, 0));
-  stake(s, total);
+  limit(s, total); stake(s, total);
   const n = Math.floor(rand(s) * 37);
   const back = r2(list.reduce((t, [k, a]) => t + (covers(k, n) ? a * (oddsOf(k) + 1) : 0), 0));
   pay(s, back);
@@ -71,7 +75,7 @@ export function handValue(cards) {
 const natural = (cards) => cards.length === 2 && handValue(cards).total === 21;
 export function bjDeal(s, bet) {
   if (s.casino.bj && !s.casino.bj.over) fail('Hand in progress.');
-  bet = r2(bet); stake(s, bet);
+  bet = r2(bet); limit(s, bet); stake(s, bet);
   const used = [], c = () => draw(s, used, 6);
   const p1 = c(), d1 = c(), p2 = c(), d2 = c();
   const g = s.casino.bj = { used, dealer: [d1, d2], hands: [{ cards: [p1, p2], bet, done: false }], at: 0, over: false, staked: bet, back: 0 };
@@ -125,7 +129,7 @@ function settle(s, g) {
 const pts = (cards) => cards.reduce((t, c) => t + (rankOf(c) < 9 ? rankOf(c) + 1 : 0), 0) % 10;
 export function baccarat(s, bets) { // { player, banker, tie }
   const { player = 0, banker = 0, tie = 0 } = bets, total = r2(player + banker + tie);
-  stake(s, total);
+  limit(s, total); stake(s, total);
   const used = [], c = () => draw(s, used, 8);
   const p = [c()], b = [c()]; p.push(c()); b.push(c());
   if (pts(p) < 8 && pts(b) < 8) {
@@ -150,7 +154,7 @@ export function slotMultiple(r) {
   return r.filter((x) => x === 'cherry').length === 2 ? SLOT.twoCherries : 0;
 }
 export function slots(s, bet) {
-  stake(s, bet);
+  limit(s, bet); stake(s, bet);
   const reels = [0, 0, 0].map(() => REEL[Math.floor(rand(s) * REEL.length)]);
   const back = r2(bet * slotMultiple(reels)); pay(s, back);
   return { reels, total: bet, back };
@@ -160,7 +164,7 @@ export function slots(s, bet) {
 const high = (c) => (rankOf(c) + 12) % 13;
 export function war(s, bet) {
   if (s.casino.war) fail('Settle the tie first.');
-  bet = r2(bet); stake(s, bet);
+  bet = r2(bet); limit(s, bet); stake(s, bet);
   const used = [], p = draw(s, used, 6), d = draw(s, used, 6);
   if (high(p) === high(d)) { s.casino.war = { used, p, d, bet }; return { p, d, tie: true, total: bet, back: 0 }; }
   const back = high(p) > high(d) ? bet * 2 : 0; pay(s, back);

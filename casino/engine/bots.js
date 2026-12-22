@@ -1,12 +1,13 @@
 // Scripted players for economy testing. They finish every shift at a fixed skill, then act by strategy.
 import * as C from './config.js';
 import * as L from './life.js';
+import * as E from './empire.js';
 import * as K from './casino.js';
 
-/** Bets every dirty dollar once on baccarat banker, in 20 equal hands. */
+/** Bets every dirty dollar once on baccarat banker, in equal hands within the house limit. */
 export function launder(s) {
   let left = L.dirtyTotal(s); if (left < 1) return;
-  K.enter(s); const unit = L.r2(left / 20);
+  K.enter(s); const unit = Math.min(K.maxBet(s), Math.max(1, L.r2(left / 20)));
   while ((left = L.dirtyTotal(s)) > 0) K.baccarat(s, { banker: Math.min(unit, left) });
   K.leave(s);
 }
@@ -23,11 +24,23 @@ export const BOTS = {
   crime: { name: 'Job plus crime', day: crime },
   landlord: { name: 'Job plus property', day: property },
   both: { name: 'Crime, then property', day(s) { crime(s); if (s.ops.drug?.tier === 'cocaine' || s.ops.drug?.tier === 'meth') property(s); } },
-  trader: { name: 'Quits with $15,000, steady stocks', day(s) { if (L.job(s) && s.clean >= 15000) L.quitJob(s); if (s.market && spare(s) > 50) L.buyStock(s, 'RENT', L.r2(spare(s))); } },
+  mogul: { name: 'Crime, quits, then Motion and companies', day(s) {
+    if (!s.quit) { crime(s); if (L.canQuit(s)) L.quitJob(s); return; }
+    if (L.weekday(s) === 6) launder(s);
+    if (L.weekday(s) !== 0) return;
+    const can = Object.entries(C.FIRMS).filter(([id, f]) => f.level <= E.level(s) && E.firmCount(s, id) < C.FIRM_MAX);
+    const things = Object.entries(C.THINGS).filter(([id]) => !s.things.includes(id)), cheap = things[0], grown = (id) => E.firmCount(s, id) >= C.FIRM_MAX;
+    // status first when it is small change, or when there is no company left worth buying
+    while (things.length && spare(s) > E.priceOf(s, things[0][1]) && (E.priceOf(s, things[0][1]) < L.netWorth(s) * .12 || can.every(([id]) => grown(id)))) E.buyThing(s, things.shift()[0]);
+    for (const [id, f] of can.reverse()) while (!grown(id) && spare(s) >= E.priceOf(s, f)) E.buyFirm(s, id);
+    for (let h = C.HOMES.length - 1; h > s.home; h--) if (spare(s) > (C.HOMES[h].down) * 5) L.moveHome(s, h);
+  } },
+  free: { name: 'Crime, quits at $100,000, steady stocks', day(s) { crime(s); if (L.canQuit(s)) L.quitJob(s); if (s.market && spare(s) > 50) L.buyStock(s, 'RENT', L.r2(spare(s))); } },
 };
 /** One day for a bot: work, live, act, settle up, sleep. Returns false once the life is over. */
 export function botDay(s, bot, skill) {
-  if (s.event) L.answer(s, s.clean > 400 || C.EVENTS[s.event].a[1] >= 0 ? /* can afford it */ 'a' : 'b');
+  if (s.offer) E.answerDeal(s, true);
+  if (s.event) L.answer(s, s.clean > 400 - C.EVENTS[s.event].a[1] || C.EVENTS[s.event].a[1] >= 0 ? /* can afford it */ 'a' : 'b');
   const task = () => { for (const t of L.tasks(s)) t === 'job' ? L.work(s, skill) : L.runOp(s, t, skill); };
   task(); BOTS[bot].day(s); task();
   if (!s.evening) L.evening(s, s.called !== L.week(s) ? 'call' : s.pet ? 'pet' : spare(s) > 100 ? 'gym' : 'rest');

@@ -1,8 +1,11 @@
 // The life sim: a plain JSON state plus functions that change it. No DOM, no Math.random.
 import * as C from './config.js';
+import { firmValue, dealValue, empireMonday, upkeep, level, perks } from './empire.js';
 
 export const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
-export const usd = (x) => (x < 0 ? '-$' : '$') + Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const BIG = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M']];
+/** Exact dollars up to ten million, then three or four figures: $12.5M, $3.42B. */
+export const usd = (x) => Math.abs(x) >= 1e7 ? (x < 0 ? '-$' : '$') + BIG.filter(([n]) => Math.abs(x) >= n).map(([n, u]) => (Math.floor(Math.abs(x) / n * 100 + 1e-8) / 100).toLocaleString('en-US') + u)[0] : (x < 0 ? '-$' : '$') + Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2 });
 const pct = (x) => +(x * 100).toFixed(1) + '%';
 
 /** Seeded generator (mulberry32). Its position is saved in the state. */
@@ -19,13 +22,12 @@ export function newLife(seed, who = {}) {
     v: 2, seed: seed >>> 0, rng: seed | 0, day: 1, who, clean: 0, roll: 0, quit: false, earned: 0,
     mood: C.MOOD.start, pet: null, evening: false, called: 0, event: null, seen: [],
     done: {}, dirty: { drug: 0, gun: 0, loose: 0 }, ops: { drug: null, gun: null }, heat: { drug: 0, gun: 0 }, court: 0,
-    paidWeek: 0, owed: 0, strikes: 0, over: false,
-    props: [], nextId: 1, market: null, casino: { inside: false, chips: 0, bj: null, war: null },
+    home: 0, paidWeek: 0, owed: 0, strikes: 0, over: false,
+    things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0, props: [], nextId: 1, market: null, casino: { inside: false, chips: 0, bj: null, war: null },
     stats: { shifts: 0, perfect: 0, best: 0 }, log: [], quiet: false,
   };
   s.roll = Math.floor(rand(s) * 37);
   s.clean = s.roll ? C.START.employed : C.START.unemployed;
-  if (!s.roll) openMarket(s);
   note(s, s.roll ? `First day as a ${job(s).title.toLowerCase()}. ${usd(s.clean)} in the bank.` : `No job, ${usd(s.clean)} in the bank, and a plan forming.`);
   return s;
 }
@@ -43,7 +45,9 @@ export const dirtyTotal = (s) => r2(s.dirty.drug + s.dirty.gun + s.dirty.loose);
 export const debt = (s) => r2(s.props.reduce((t, p) => t + p.loan, 0));
 export const propValue = (s) => s.props.reduce((t, p) => t + C.PROPS[p.type].down, 0);
 export const stockValue = (s) => (s.market ? r2(Object.entries(s.market.pos).reduce((t, [k, p]) => t + p.shares * s.market.price[k], 0)) : 0);
-export const netWorth = (s) => r2(s.clean + s.casino.chips + propValue(s) + stockValue(s) - debt(s) - s.owed);
+export const netWorth = (s) => r2(s.clean + s.casino.chips + propValue(s) + C.HOMES[s.home].down + stockValue(s) + firmValue(s) + thingValue(s) + dealValue(s) - s.credit - debt(s) - s.owed);
+const thingValue = (s) => s.things.reduce((t, id) => t + C.THINGS[id].cost * C.RESALE.thing, 0);
+export const loanRate = (s) => perks(s).loan;
 export const maxLoan = (p) => C.PROPS[p.type].down * C.LOAN.ltv;
 export const opReady = (s, op) => s.day >= op.start + C.OPS[op.tier].delay;
 export const taxRate = (gross) => C.TAX.find(([top]) => gross <= top)[1];
@@ -51,6 +55,7 @@ export const bustChance = (s, slot) => C.OPS[s.ops[slot].tier].bust + s.heat[slo
 
 /** What still has to be done before bed: any of 'job', 'drug', 'gun'. */
 export function tasks(s) {
+  if (s.quit) return []; // free: no shifts, and a crew makes the runs
   const t = [];
   if (job(s) && weekday(s) < 5 && !s.done.job) t.push('job');
   for (const slot of ['drug', 'gun']) if (s.ops[slot] && opReady(s, s.ops[slot]) && !s.done[slot]) t.push(slot);
@@ -63,9 +68,11 @@ export const gameFor = (s, task) => { const list = task === 'job' ? job(s).play 
 export function bills(s, w = week(s)) {
   const roll = s.quit || !s.roll ? 1 : s.roll, gross = C.JOBS[roll - 1].gross; // out of work, you live as cheaply as the lowest job
   const base = gross * (1 - taxRate(gross)) - C.BILLS.left(roll), up = 1 + Math.min(C.BILLS.creepCap, C.BILLS.creep * (w - 1));
-  const degree = roll === 23 || (roll >= 26 && roll !== 29);
-  const parts = [[roll < 10 ? 'Rent, shared flat' : roll < 27 ? 'Rent' : 'Mortgage', .46], ['Groceries', .16], [roll < 10 ? 'Bus pass' : 'Car and fuel', .14], ['Power and water', .08], ['Phone and internet', .05], [degree ? 'Student loan' : 'Health insurance', .11]];
+  const home = C.HOMES[s.home], degree = roll === 23 || (roll >= 26 && roll !== 29);
+  const parts = [[s.home ? 'Mortgage and upkeep' : roll < 10 ? 'Rent, shared flat' : 'Rent', .46], ['Groceries', .16], [roll < 10 ? 'Bus pass' : 'Car and fuel', .14], ['Power and water', .08], ['Phone and internet', .05], [degree ? 'Student loan' : 'Health insurance', .11]];
   const out = parts.map(([name, share]) => ({ name, amount: Math.round(base * share * up) }));
+  out[0].amount += Math.round(home.extra * up);
+  if (s.things.length) out.push({ name: 'Garage, insurance, staff', amount: upkeep(s) });
   if (s.pet) out.push({ name: s.pet === 'cat' ? 'Cat food' : 'Dog food', amount: C.PET_COST });
   if (s.court) out.push({ name: 'Court fine', amount: s.court });
   if (s.owed) out.push({ name: 'Past due, with late fee', amount: s.owed });
@@ -74,10 +81,10 @@ export function bills(s, w = week(s)) {
 export const billsTotal = (s) => (s.paidWeek >= week(s) ? 0 : r2(bills(s).reduce((t, b) => t + b.amount, 0)));
 export const billsNight = (s) => weekday(s) === 6 && billsTotal(s) > 0;
 
-const fail = (msg) => { throw new Error(msg); };
-const need = (s, amount) => { if (!(amount > 0)) fail('Enter an amount above zero.'); if (amount > s.clean) fail(`That needs ${usd(amount)} in clean cash.`); };
-const away = (s) => { if (s.over) fail('This life is over.'); if (s.casino.inside) fail('Leave the casino first.'); };
-const feel = (s, d) => { s.mood = Math.max(0, Math.min(100, s.mood + d)); };
+export const fail = (msg) => { throw new Error(msg); };
+export const need = (s, amount) => { if (!(amount > 0)) fail('Enter an amount above zero.'); if (amount > s.clean) fail(`That needs ${usd(amount)} in clean cash.`); };
+export const away = (s) => { if (s.over) fail('This life is over.'); if (s.casino.inside) fail('Leave the casino first.'); };
+export const feel = (s, d) => { s.mood = Math.max(0, Math.min(100, s.mood + d)); };
 
 // ---- work
 const quality = (score) => C.PAY.floor + (1 - C.PAY.floor) * Math.max(0, Math.min(1, score));
@@ -109,13 +116,24 @@ export function runOp(s, slot, score) {
   note(s, `${o.name} run ${sloppy ? 'went badly. People noticed.' : 'done.'}`, pay, 'dirty');
   return pay;
 }
+export const canQuit = (s) => !s.quit && s.clean >= C.FREEDOM.cash;
 export function quitJob(s) {
   away(s);
-  const j = job(s) || fail('You have no job to quit.');
-  payday(s); s.quit = true; feel(s, 10); openMarket(s);
-  note(s, `Quit as a ${j.title.toLowerCase()} and moved somewhere cheaper. The stock market is open to you.`, 0, 'stock');
+  if (s.quit) fail('You are already free.');
+  if (!canQuit(s)) fail(`You need ${usd(C.FREEDOM.cash)} clean in the bank first.`);
+  const j = job(s); payday(s); s.quit = true; feel(s, 25); openMarket(s);
+  note(s, `${j ? `Walked out on the ${j.title.toLowerCase()} job for good.` : 'No boss, and now no need of one.'} The market is open and the days are yours.`, 0, 'stock');
 }
 function openMarket(s) { const price = {}; for (const k in C.STOCKS) price[k] = C.STOCKS[k].start; s.market = { price, last: {}, pos: {} }; }
+
+/** Move to a better or cheaper home. The current one's down payment goes towards it. */
+export function moveHome(s, to) {
+  away(s);
+  const from = C.HOMES[s.home], h = C.HOMES[to] || fail('No such home.'); if (to === s.home) fail('You already live there.');
+  const cost = h.down - from.down; if (cost > 0) need(s, cost);
+  s.clean = r2(s.clean - cost); feel(s, to > s.home ? 20 : -15); s.home = to;
+  note(s, `Moved to ${h.area}. ${h.line}`, -cost, 'home');
+}
 
 export function startOp(s, tier) {
   away(s);
@@ -148,7 +166,7 @@ export function answer(s, side) {
   const e = C.EVENTS[s.event] || fail('Nothing to answer.'), [label, cash, mood, extra] = e[side];
   if (side === 'a' && -cash > s.clean) fail(`You don't have ${usd(-cash)}.`);
   s.clean = Math.max(0, r2(s.clean + cash)); // b is always possible, so being broke never blocks the day
- feel(s, mood); if (extra?.pet) s.pet = extra.pet;
+ feel(s, mood); if (extra?.pet) s.pet = extra.pet; if (extra?.buzz) s.buzz = Math.min(C.BUZZ.max, r2(s.buzz + extra.buzz));
   note(s, `${label}.`, cash, 'home'); s.event = null;
 }
 
@@ -165,7 +183,9 @@ export function payPart(s) {
   if (s.clean >= due) return payBills(s);
   const paid = s.clean, rest = r2((due - paid) * (1 + C.BILLS.lateFee));
   s.clean = 0; s.paidWeek = week(s); s.owed = rest; s.court = 0; s.strikes++; feel(s, -15);
-  if (s.strikes >= C.BILLS.strikes) { s.over = true; note(s, `Third week behind on the bills. Evicted in week ${week(s)}.`, -paid, 'bad'); }
+  if (s.strikes >= C.BILLS.strikes && s.home) { // owners lose the house, not the life
+    note(s, `Third week behind. The bank took the ${C.HOMES[s.home].name.toLowerCase()} and cleared what you owed.`, -paid, 'bad'); s.home = 0; s.owed = 0; s.strikes = 0; feel(s, -25);
+  } else if (s.strikes >= C.BILLS.strikes) { s.over = true; note(s, `Third week behind on the bills. Evicted in week ${week(s)}.`, -paid, 'bad'); }
   else note(s, () => `Short on bills. ${usd(rest)} rolls into next week. Notice ${s.strikes} of ${C.BILLS.strikes}.`, -paid, 'bad');
 }
 
@@ -200,7 +220,7 @@ export function repay(s, id, amount) {
   const p = findProp(s, id); amount = r2(Math.min(amount, p.loan)); need(s, amount);
   p.loan = r2(p.loan - amount); s.clean = r2(s.clean - amount); note(s, `Paid down the ${C.PROPS[p.type].name.toLowerCase()} loan.`, -amount, 'loan');
 }
-const market = (s) => s.market || fail('Trading is a full-time job. Quit yours to start.');
+const market = (s) => s.market || fail(`The market opens once you quit, with ${usd(C.FREEDOM.cash)} in the bank.`);
 export function buyStock(s, k, amount) {
   away(s);
   const m = market(s); amount = r2(amount); need(s, amount);
@@ -222,16 +242,25 @@ export function sleep(s) {
   away(s);
   if (tasks(s).length) fail('There is still work to do today.');
   if (s.event) fail('Something is waiting for an answer.');
+  if (s.offer) fail('There is an offer to answer.');
   if (billsNight(s)) fail('The bills are due tonight.');
-  s.day++; s.done = {}; s.evening = false; feel(s, -C.MOOD.drift);
+  if (s.quit) for (const slot of ['drug', 'gun']) if (s.ops[slot] && opReady(s, s.ops[slot])) {
+    const o = C.OPS[s.ops[slot].tier], pay = r2(o.daily * quality(C.FREEDOM.crew)); s.dirty[slot] = r2(s.dirty[slot] + pay); note(s, `Your crew made the ${o.name.toLowerCase()} run.`, pay, 'dirty');
+  }
+  s.day++; s.done = {}; s.evening = false; feel(s, C.HOMES[s.home].mood - C.MOOD.drift);
   s.stats.best = Math.max(s.stats.best, netWorth(s));
   if (weekday(s) === 0) monday(s);
   if ((weekday(s) === 2 || weekday(s) === 5) && rand(s) < 0.65) {
-    const ids = Object.keys(C.EVENTS).filter((k) => { const e = C.EVENTS[k]; return !(e.once && s.seen.includes(k)) && !(e.noPet && s.pet) && s.seen.at(-1) !== k; });
-    s.event = ids[Math.floor(rand(s) * ids.length)]; s.seen.push(s.event); if (s.seen.length > 40) s.seen = [...new Set(s.seen)];
+    const ids = Object.keys(C.EVENTS).filter((k) => { const e = C.EVENTS[k]; return !(e.once && s.seen.includes(k)) && !(e.noPet && s.pet) && level(s) >= (e.min || 0) && level(s) <= (e.max ?? 99) && s.seen.at(-1) !== k; });
+    s.event = ids[Math.floor(rand(s) * ids.length)] || null; if (s.event) s.seen.push(s.event); if (s.seen.length > 40) s.seen = [...new Set(s.seen)];
   }
 }
+/** The next net worth milestone reached, if any, as its name. Call after money moves; each is reported once. */
+export function milestone(s) { let hit = null; const n = netWorth(s); while (C.MARKS[s.mark] && n >= C.MARKS[s.mark][0]) hit = C.MARKS[s.mark++]; if (hit) note(s, `Worth ${usd(hit[0])}. ${hit[1]}.`, 0, 'good'); return hit; }
+/** Brings a saved life from an older version up to date. */
+export function upgrade(s) { for (const [k, v] of Object.entries({ home: 0, things: [], buzz: 0, firms: {}, credit: 0, offer: null, deals: [], mark: 0 })) s[k] ??= v; return s; }
 function monday(s) {
+  empireMonday(s);
   for (const slot of ['drug', 'gun']) {
     const op = s.ops[slot]; if (!op) continue;
     const o = C.OPS[op.tier], chance = bustChance(s, slot);
@@ -242,7 +271,7 @@ function monday(s) {
     s.heat[slot] = 0;
   }
   for (const p of [...s.props]) {
-    const d = C.PROPS[p.type], due = r2(p.loan * C.LOAN.weekly);
+    const d = C.PROPS[p.type], due = r2(p.loan * loanRate(s));
     if (!due) continue;
     if (s.clean >= due) { s.clean = r2(s.clean - due); note(s, `Interest on the ${d.name.toLowerCase()} loan.`, -due, 'loan'); }
     else { s.props = s.props.filter((x) => x !== p); feel(s, -15); note(s, `Missed the interest. The bank took the ${d.name.toLowerCase()}.`, 0, 'bad'); }
