@@ -16,11 +16,11 @@ export const FREEDOM = { cash: 100000, crew: 0.5 };
 // Where you live. Each district has its own casino, and the casino's limit is the most you can put on one round.
 // `down` comes back when you move or sell; `extra` is added to the weekly rent line.
 export const HOMES = [
-  { name: 'Rented walk-up', motion: 0, area: 'The Flats', casino: 'Lucky’s', value: 0, down: 0, extra: 0, max: 100, mood: 0, line: 'Thin walls, good locks.' },
-  { name: 'City condo', motion: 4, area: 'Midtown', casino: 'The Monarch', value: 100000, down: 20000, extra: 60, max: 500, mood: 1, line: 'A doorman who knows your name.' },
-  { name: 'Brownstone', motion: 10, area: 'Riverside', casino: 'The Palisade', value: 400000, down: 80000, extra: 250, max: 2500, mood: 2, line: 'Four floors, one front door, all yours.' },
-  { name: 'Hillside villa', motion: 18, area: 'The Heights', casino: 'Belvedere', value: 1500000, down: 300000, extra: 900, max: 10000, mood: 3, line: 'The whole city, lit up below the pool.' },
-  { name: 'Penthouse', motion: 30, area: 'Crown Point', casino: 'The Aurelia', value: 6000000, down: 1200000, extra: 3500, max: 50000, mood: 4, line: 'The lift opens straight into your living room.' },
+  { name: 'Rented walk-up', motion: 0, area: 'The Flats', casino: 'Lucky’s', value: 0, down: 0, extra: 0, max: 500, mood: 0, line: 'Thin walls, good locks.' },
+  { name: 'City condo', motion: 4, area: 'Midtown', casino: 'The Monarch', value: 100000, down: 20000, extra: 60, max: 2500, mood: 1, line: 'A doorman who knows your name.' },
+  { name: 'Brownstone', motion: 10, area: 'Riverside', casino: 'The Palisade', value: 400000, down: 80000, extra: 250, max: 12500, mood: 2, line: 'Four floors, one front door, all yours.' },
+  { name: 'Hillside villa', motion: 18, area: 'The Heights', casino: 'Belvedere', value: 1500000, down: 300000, extra: 900, max: 50000, mood: 3, line: 'The whole city, lit up below the pool.' },
+  { name: 'Penthouse', motion: 30, area: 'Crown Point', casino: 'The Aurelia', value: 6000000, down: 1200000, extra: 3500, max: 250000, mood: 4, line: 'The lift opens straight into your living room.' },
 ];
 
 // Motion is status. Your home and your things add it up; `need` is the Motion each level takes.
@@ -67,11 +67,11 @@ export const DEAL = { chance: .4, share: .1, min: 5000, names: [
 export const MARKS = [[1e5, 'Six figures'], [1e6, 'Millionaire'], [1e7, 'Eight figures'], [1e8, 'Nine figures'], [1e9, 'Billionaire'], [1e10, 'Ten billion'], [1e11, 'A hundred billion'], [1e12, 'Trillionaire']];
 
 export const OPS = { // delay: days until the first run. fine: added to Sunday's bills on a bust.
-  weed:    { name: 'Weed',    slot: 'drug', cost: 1200,  daily: 60,  bust: 0.03, delay: 0, fine: 150,  play: [['weigh', 'weed'], ['route', 'drop']] },
-  acid:    { name: 'Acid',    slot: 'drug', cost: 2500,  daily: 110, bust: 0.04, delay: 1, fine: 250,  play: [['timing', 'drip'], ['route', 'drop']] },
-  ecstasy: { name: 'Ecstasy', slot: 'drug', cost: 5000,  daily: 200, bust: 0.05, delay: 2, fine: 400,  play: [['sort', 'candy'], ['route', 'drop']] },
-  cocaine: { name: 'Cocaine', slot: 'drug', cost: 10000, daily: 340, bust: 0.07, delay: 3, fine: 700,  play: [['route', 'drop']] },
-  meth:    { name: 'Meth',    slot: 'drug', cost: 20000, daily: 520, bust: 0.09, delay: 5, fine: 1200, play: [['hold', 'heat'], ['route', 'drop']] },
+  weed:    { name: 'Weed',    slot: 'drug', cost: 1200,  daily: 120,  bust: 0.03, delay: 0, fine: 150,  play: [['weigh', 'weed'], ['route', 'drop']] },
+  acid:    { name: 'Acid',    slot: 'drug', cost: 2500,  daily: 220, bust: 0.04, delay: 1, fine: 250,  play: [['timing', 'drip'], ['route', 'drop']] },
+  ecstasy: { name: 'Ecstasy', slot: 'drug', cost: 5000,  daily: 400, bust: 0.05, delay: 2, fine: 400,  play: [['sort', 'candy'], ['route', 'drop']] },
+  cocaine: { name: 'Cocaine', slot: 'drug', cost: 10000, daily: 680, bust: 0.07, delay: 3, fine: 700,  play: [['route', 'drop']] },
+  meth:    { name: 'Meth',    slot: 'drug', cost: 20000, daily: 1040, bust: 0.09, delay: 5, fine: 1200, play: [['hold', 'heat'], ['route', 'drop']] },
   guns:    { name: 'Guns',    slot: 'gun',  cost: 35000, daily: 800, bust: 0.12, delay: 7, fine: 1750, play: [['order', 'crate'], ['route', 'drop']] },
 };
 export const SLOPPY = { below: 0.4, heat: 0.02 }; // each run scored under this raises Monday's bust chance

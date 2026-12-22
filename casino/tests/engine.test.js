@@ -26,7 +26,7 @@ test('a mail carrier keeps $200 to $300 of a solid week', () => {
 });
 test('no sleep until the shift and the run are done; weekends are off', () => {
   const s = life({ clean: 1200 }); L.startOp(s, 'weed'); assert.deepEqual(L.tasks(s), ['job', 'drug']); assert.throws(() => L.sleep(s));
-  L.work(s, .5); assert.throws(() => L.sleep(s)); L.runOp(s, 'drug', 1); assert.equal(L.dirtyTotal(s), 60); assert.throws(() => L.work(s, 1)); L.sleep(s); assert.equal(s.day, 2);
+  L.work(s, .5); assert.throws(() => L.sleep(s)); L.runOp(s, 'drug', 1); assert.equal(L.dirtyTotal(s), 120); assert.throws(() => L.work(s, 1)); L.sleep(s); assert.equal(s.day, 2);
   assert.deepEqual(L.tasks(life({ day: 6 })), []);
 });
 test('better work pays more, and pay lands on Friday after tax', () => {
@@ -54,7 +54,7 @@ test('property: rent, breakage until repaired, loan interest and seizure', () =>
 });
 test('quitting needs $100,000 clean; then the market opens, shifts stop and a crew makes the runs', () => {
   const s = life({ clean: 99999, ops: { drug: { tier: 'weed', start: 1 }, gun: null } }); assert.throws(() => L.quitJob(s)); assert.throws(() => L.buyStock(s, 'GRID', 1)); assert.throws(() => L.sleep(s));
-  s.clean = 100000; L.quitJob(s); assert.deepEqual(L.tasks(s), []); L.buyStock(s, 'GRID', 500); L.sellStock(s, 'GRID', Infinity); assert.equal(s.clean, 100000); L.sleep(s); assert.equal(s.dirty.drug, 48);
+  s.clean = 100000; L.quitJob(s); assert.deepEqual(L.tasks(s), []); L.buyStock(s, 'GRID', 500); L.sellStock(s, 'GRID', Infinity); assert.equal(s.clean, 100000); L.sleep(s); assert.equal(s.dirty.drug, 96);
   const u = life({ roll: 0, clean: 100000 }); assert.throws(() => L.buyStock(u, 'GRID', 1)); L.quitJob(u); L.buyStock(u, 'GRID', 1);
   for (const c of Object.values(C.STOCK_CLASSES)) near(c.table.reduce((t, [, p]) => t + p, 0), 1, 1e-9, 'odds');
 });

@@ -24,7 +24,7 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 
 ## Homes and the casino
 
-Five homes, each in its own district with its own casino. The home sets the most you can bet on one round: $100, $500, $2,500, $10,000, $50,000. The down payment comes back when you move. Dirty money only comes clean by being bet, so the limit also paces laundering.
+Five homes, each in its own district with its own casino. The home sets the most you can bet on one round: $500, $2,500, $12,500, $50,000, $250,000. The down payment comes back when you move. Dirty money only comes clean by being bet, so the limit also paces laundering.
 
 ## Freedom
 
@@ -54,6 +54,6 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 
 Company profits are taxed at 20%, so marriage still matters after quitting.
 
-A scripted player in `engine/bots.js` (`mogul`) is free around week 60 and a trillionaire about 200 weeks after that. It takes every deal, and never uses credit or gambles beyond washing cash.
+A scripted player in `engine/bots.js` (`mogul`) is free around week 35 and a trillionaire about 200 weeks after that. It takes every deal, and never uses credit or gambles beyond washing cash.
 
 This replaces the V1 spec's economy.
