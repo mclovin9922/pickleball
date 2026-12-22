@@ -74,7 +74,7 @@ const IDS = SLOT.symbols.map((x) => x.id), near = (id, d) => IDS[(IDS.indexOf(id
 function slotsView(s) {
   const r = T.res, win = r?.back && !T.busy && !sum(bets());
   return `<div class="slot"><div class="cab"><div class="marquee">${HOMES[s.home].casino}</div><div class="reels ${win ? 'win' : ''}" id="reels">${T.reels.map((x) => `<div class="reel"><div class="strip">${sym(near(x, -1))}${sym(x)}${sym(near(x, 1))}</div></div>`).join('')}<i class="line"></i></div><div class="meter"><span>Bet</span><b>${usd(sum(bets()) || sum(T.last.slots))}</b><span>Win</span><b class="${win ? 'lit' : ''}">${usd(win ? r.back : 0)}</b></div></div>
-   <div class="pays">${SLOT.symbols.map((x) => `<span class="${win && r.reels.every((y) => y === x.id) ? 'lit' : ''}"><i>${symbol(x.id).repeat(3)}</i><b>${x.pay}x</b></span>`).join('')}<span class="${win && !r.reels.every((y) => y === r.reels[0]) ? 'lit' : ''}"><i>${symbol('cherry').repeat(2)}</i><b>${SLOT.twoCherries}x</b></span></div></div>${message(s, sum(bets()) ? 'Ready to pull.' : 'Tap chips to set your bet.')}${rail(s)}`;
+   <div class="pays">${[3, 2].map((n) => SLOT.symbols.map((x) => { const v = n === 3 ? x.pay : x.pair; return `<span class="${win && r.reels.filter((y) => y === x.id).length === n ? 'lit' : ''} ${v ? '' : 'none'}"><i>${symbol(x.id).repeat(n)}</i><b>${v ? v + 'x' : 'No pay'}</b></span>`; }).join('')).join('')}</div></div>${message(s, sum(bets()) ? 'Ready to pull.' : 'Tap chips to set your bet.')}${rail(s)}`;
 }
 function warView(s) {
   const w = s.casino.war, r = T.res, c = w || (r?.p !== undefined && !sum(bets()) ? r : null), side = (k, name, x, d) => `<div class="seat"><h3>${name}</h3>${c ? hand(k, [x], false, () => d) : '<div class="cards empty"><div class="card slot"></div></div>'}</div>`;

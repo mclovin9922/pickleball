@@ -245,12 +245,11 @@ export const BOX = {
 // The tables lean 2.5 to 3% to the player (war about 1%). `zero`: when roulette lands on 0, every other bet comes back times this.
 // `natural`, `player`, `banker`, `tie`: total returned per $1. `rakeback`: share of a losing week paid back on Monday.
 export const ODDS = { zero: 2, natural: 3.25, player: 2.09, banker: 2.03, tie: 10.8, rakeback: .2 };
-export const SLOT = { // weights per 20-stop reel; pay is the total returned per $1. Returns 102.5%.
+export const SLOT = { // weights per 20-stop reel; `pay` (three alike) and `pair` (exactly two, anywhere) are the total returned per $1. Returns 102.6%, and 37% of spins win.
   symbols: [
-    { id: 'seven', weight: 1, pay: 420 }, { id: 'bar', weight: 2, pay: 110 }, { id: 'bell', weight: 3, pay: 37 },
-    { id: 'plum', weight: 4, pay: 18 }, { id: 'lemon', weight: 5, pay: 12 }, { id: 'cherry', weight: 5, pay: 8 },
+    { id: 'seven', weight: 1, pay: 450, pair: 5 }, { id: 'bar', weight: 2, pay: 75, pair: 3 }, { id: 'bell', weight: 3, pay: 26, pair: 2 },
+    { id: 'plum', weight: 4, pay: 10, pair: 1.5 }, { id: 'lemon', weight: 5, pay: 5, pair: 0 }, { id: 'cherry', weight: 5, pay: 4, pair: 1.5 },
   ],
-  twoCherries: 2,
 };
 
 // ---- power. Politics opens at `worth` and Motion `level`, and stays open. Costs are a share of what you are worth, never under `floor`.

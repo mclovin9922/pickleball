@@ -175,10 +175,10 @@ export function baccarat(s, bets) { // { player, banker, tie }
 
 // ---- slots
 const REEL = SLOT.symbols.flatMap((x) => Array(x.weight).fill(x.id));
-const PAYS = Object.fromEntries(SLOT.symbols.map((x) => [x.id, x.pay]));
+const PAYS = Object.fromEntries(SLOT.symbols.map((x) => [x.id, x]));
 export function slotMultiple(r) {
-  if (r[0] === r[1] && r[1] === r[2]) return PAYS[r[0]];
-  return r.filter((x) => x === 'cherry').length === 2 ? SLOT.twoCherries : 0;
+  if (r[0] === r[1] && r[1] === r[2]) return PAYS[r[0]].pay;
+  const two = r.find((x, i) => r.indexOf(x) !== i); return two ? PAYS[two].pair : 0;
 }
 export function slots(s, bet) {
   limit(s, bet); stake(s, bet);
