@@ -21,6 +21,8 @@
   #bal { position:fixed; left:50%; bottom:calc(172px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(340px,70vw); height:14px; background:rgba(13,27,42,.6); border-radius:8px; }
   #bal i { position:absolute; top:-3px; width:6px; height:20px; border-radius:3px; background:#fff; left:50%; margin-left:-3px; }
   #bal::before { content:""; position:absolute; left:calc(50% - 22px); width:44px; top:0; bottom:0; background:rgba(46,196,182,.45); border-radius:6px; }
+  .stick { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); width:150px; height:150px; border-radius:75px; background:rgba(13,27,42,.5); border:2px solid rgba(255,255,255,.35); }
+  .stick i { position:absolute; left:50%; top:50%; width:64px; height:64px; margin:-32px 0 0 -32px; border-radius:32px; background:var(--a); opacity:.9; }
   .pad { position:fixed; bottom:calc(16px + env(safe-area-inset-bottom)); display:flex; gap:10px; }
   .pad.l { left:14px; } .pad.r { right:14px; }
   button { font:inherit; color:#fff; border:0; border-radius:20px; background:rgba(13,27,42,.78); padding:0; }
@@ -28,7 +30,7 @@
   .lean { width:84px; height:84px; font-size:34px; }
   .loft { width:64px; height:64px; font-size:24px; align-self:flex-end; }
   .go { width:150px; height:110px; font-size:22px; font-weight:900; background:var(--b); color:var(--ink); }
-  #hgt { position:fixed; right:calc(180px + 14px); bottom:calc(22px + env(safe-area-inset-bottom)); width:10px; height:96px; background:rgba(13,27,42,.6); border-radius:6px; }
+  #hgt { position:fixed; right:calc(196px + 14px); bottom:calc(22px + env(safe-area-inset-bottom)); width:10px; height:96px; background:rgba(13,27,42,.6); border-radius:6px; }
   #hgt i { position:absolute; left:-4px; width:18px; height:6px; border-radius:3px; background:var(--b); bottom:50%; }
   .vs { text-align:center; } .vs b { font-size:28px; }
   .go:active, .go.on { background:#ffd166; }
@@ -49,15 +51,15 @@
   <div class="card" style="text-align:right"><small>CPU</small><b id="sC">0</b></div>
 </div>
 <div id="msg"></div>
-<div class="pad l hide" id="padL"><button class="lean" id="bB">◀</button><button class="lean" id="bF">▶</button></div>
+<div class="stick hide" id="stL" style="left:18px"><i></i></div>
 <div id="hgt" class="hide"><i></i></div>
-<div class="pad r hide" id="padR"><div style="display:flex;flex-direction:column;gap:8px"><button class="loft" id="bU">▲</button><button class="loft" id="bD">▼</button></div><div style="display:flex;flex-direction:column;gap:8px"><button class="loft" id="bP" style="width:150px;height:50px;font-size:16px;font-weight:800">PARRY</button><button class="go" id="bGo" style="height:52px">LUNGE</button></div></div>
+<div class="pad r hide" id="padR"><div style="display:flex;flex-direction:column;gap:8px"><button class="loft" id="bU">▲</button><button class="loft" id="bD">▼</button></div><div style="display:flex;flex-direction:column;gap:8px"><button class="loft" id="bP" style="width:150px;height:50px;font-size:16px;font-weight:800">PARRY</button><button class="go" id="bGo" style="height:52px">STRIKE</button></div></div>
 <div id="menu">
   <h1>Fencing</h1>
-  <p>First to five touches. Step in, lunge, parry. Lunging throws you off balance, so catch yourself with your feet.</p>
+  <p>First to five touches in a round arena. Circle your opponent, strike, parry, and sidestep their thrusts. Striking throws you off balance, so catch yourself with your feet.</p>
   <button id="mStart">Start bout</button>
   <div class="row"><button data-lvl="0.3" class="on">Easy</button><button data-lvl="0.6">Medium</button><button data-lvl="0.9">Pro</button></div>
-  <p>◀ ▶ walk. ▲▼ blade height. LUNGE attacks (watch the wind-up on theirs). Hold PARRY at their blade height to block, then hit back.</p>
+  <p>Left stick: step toward them, back off, or circle. STRIKE lunges the way you face, so sidestep theirs. Hold PARRY at their blade height (▲▼) to block, then hit back.</p>
   <a href="./index.html" style="color:#fff;opacity:.7">Back to pickleball</a>
 </div>
 <script type="module" src="./src/fencing/fencing.js"></script>

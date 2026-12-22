@@ -9,5 +9,5 @@ export const fencing = {
   createReferee: (seed) => new Bout(seed),
   createCpu: (bout, who, skill, seed) => new FenceBot(bout, who, skill, seed),
   createArena: () => { throw new Error('arena lives in src/fencing/fencing.js for now'); },
-  controls: { stick: 'footwork', buttons: ['lunge', 'parry'], pad: 'blade height' },
+  controls: { stick: 'footwork (toward, back, circle)', buttons: ['strike', 'parry'], pad: 'blade height' },
 };

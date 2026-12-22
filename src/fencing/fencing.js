@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Ragdoll } from '../ragdoll.js';
 import { makeCrowd, stands, updateCrowd } from '../gfx.js';
-import { Bout, FENCE } from '../sports/fencing/bout.js';
+import { Bout, FENCE, dirOf, rightOf } from '../sports/fencing/bout.js';
 import { FenceBot } from '../sports/fencing/bot.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,7 +16,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1d2433);
-scene.fog = new THREE.Fog(0x1d2433, 30, 80);
+scene.fog = new THREE.Fog(0x1d2433, 28, 70);
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 150);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x445066, 1.1));
 const spot = new THREE.DirectionalLight(0xfff4dd, 2.4);
@@ -24,29 +24,29 @@ spot.position.set(-3, 9, 6); spot.castShadow = true; spot.shadow.mapSize.set(102
 Object.assign(spot.shadow.camera, { left: -9, right: 9, top: 6, bottom: -6, near: 1, far: 30 });
 spot.shadow.bias = -0.0005; scene.add(spot, spot.target);
 
-// the hall: wooden floor, a metal piste with its lines, and stands behind and at the ends
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 60), new THREE.MeshStandardMaterial({ color: 0xb98a5a, roughness: 0.8 }));
+// the hall: a wooden floor, a round metal fencing ring, and stands on all four sides
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: 0xb98a5a, roughness: 0.8 }));
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-const piste = new THREE.Mesh(new THREE.PlaneGeometry(2 * FENCE.END + 1, 1.7), new THREE.MeshStandardMaterial({ color: 0x6f7b8a, metalness: 0.4, roughness: 0.45 }));
-piste.rotation.x = -Math.PI / 2; piste.position.y = 0.01; piste.receiveShadow = true; scene.add(piste);
-const white = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const line = (x, w = 0.05) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.7), white); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02, 0); scene.add(m); };
-line(0); line(-FENCE.START, 0.04); line(FENCE.START, 0.04); line(-FENCE.END, 0.08); line(FENCE.END, 0.08);
-const edge = (z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2 * FENCE.END + 1, 0.05), white); m.rotation.x = -Math.PI / 2; m.position.set(0, 0.02, z); scene.add(m); };
-edge(0.85); edge(-0.85);
+const ring = new THREE.Mesh(new THREE.CircleGeometry(FENCE.RADIUS + 0.4, 64), new THREE.MeshStandardMaterial({ color: 0x6f7b8a, metalness: 0.4, roughness: 0.45 }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.01; ring.receiveShadow = true; scene.add(ring);
+const white = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+const rim = new THREE.Mesh(new THREE.RingGeometry(FENCE.RADIUS + 0.4, FENCE.RADIUS + 0.5, 64), white);
+rim.rotation.x = -Math.PI / 2; rim.position.y = 0.02; scene.add(rim);
+const mid = new THREE.Mesh(new THREE.RingGeometry(0.9, 0.96, 48), white); mid.rotation.x = -Math.PI / 2; mid.position.y = 0.02; scene.add(mid);
+for (const x of [-FENCE.START, FENCE.START]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.12, 16), white); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02, 0); scene.add(m); }
 
 const seats = [];
 {
   const g = new THREE.Group(); scene.add(g);
   const mats = { step: new THREE.MeshStandardMaterial({ color: 0x8a94a2, roughness: 0.9 }), seat: new THREE.MeshStandardMaterial({ color: 0xc2383d, roughness: 0.7 }), rail: new THREE.MeshStandardMaterial({ color: 0xaab2bd }) };
-  const batches = [];
-  const add = (o, ry) => { const a = seats.length; stands(g, seats, mats, { rows: 6, rowH: 0.6, rowD: 0.9, ...o }); batches.push([a, seats.length, ry]); };
-  add({ cx: 0, cz: -7, along: 'x', len: 52, dir: -1 }, 0);
-  add({ cx: -13, cz: 0, along: 'z', len: 24, dir: -1 }, Math.PI / 2);
-  add({ cx: 13, cz: 0, along: 'z', len: 24, dir: 1 }, -Math.PI / 2);
-  for (const [a, b, ry] of batches) for (let i = a; i < b; i++) seats[i].ry = ry;
+  const R = FENCE.RADIUS + 4.5;
+  const add = (o) => stands(g, seats, mats, { rows: 6, rowH: 0.6, rowD: 0.9, ...o });
+  add({ cx: 0, cz: -R, along: 'x', len: 30, dir: -1 });
+  add({ cx: 0, cz: R, along: 'x', len: 30, dir: 1 });
+  add({ cx: -R, cz: 0, along: 'z', len: 30, dir: -1 });
+  add({ cx: R, cz: 0, along: 'z', len: 30, dir: 1 });
 }
-const crowd = makeCrowd(scene, seats);
+const crowd = makeCrowd(scene, seats); // the crowd faces the middle of the ring
 
 const TEAM = [
   { shirt: 0xf4f4f4, shorts: 0xf4f4f4, skin: 0xe0b48f, paddle: 0x2ec4b6, number: '1', avatar: 'pro' },
@@ -70,8 +70,8 @@ const swords = [0, 1].map((i) => {
 
 // ---------- game ----------
 const S = { mode: 'menu', level: 0.3, bout: null, bot: null, seen: null, msgT: 0, parryFlash: 0 };
-const inp = { move: 0, lunge: false, parry: false, height: 0.5 };
-const ui = { b: false, f: false, u: false, d: false, p: false, go: false }, keys = { b: false, f: false, u: false, d: false, p: false, go: false };
+const inp = { fwd: 0, side: 0, lunge: false, parry: false, height: 0.5 };
+const ui = { u: false, d: false, p: false, go: false }, keys = { w: false, s: false, a: false, d: false, u: false, dn: false, p: false, go: false };
 let tNow = 0, excite = 0, last = null, acc = 0;
 const camGoal = new THREE.Vector3(), lookGoal = new THREE.Vector3(), look = new THREE.Vector3();
 
@@ -80,13 +80,13 @@ function begin() {
   S.bout = new Bout(seed); S.bot = new FenceBot(S.bout, 1, S.level, seed);
   S.mode = 'bout'; S.seen = null; inp.height = 0.5;
   $('menu').classList.add('hide');
-  for (const id of ['padL', 'padR', 'hgt']) $(id).classList.remove('hide');
+  for (const id of ['stL', 'padR', 'hgt']) $(id).classList.remove('hide');
   $('sY').textContent = $('sC').textContent = '0';
   snapCamera();
 }
 function over() {
   S.mode = 'menu';
-  for (const id of ['padL', 'padR', 'hgt']) $(id).classList.add('hide');
+  for (const id of ['stL', 'padR', 'hgt']) $(id).classList.add('hide');
   const w = S.bout.winner, b = S.bout;
   $('menu').classList.remove('hide');
   $('menu').querySelector('h1').textContent = w === 0 ? 'You win!' : 'CPU wins';
@@ -94,12 +94,32 @@ function over() {
   $('mStart').textContent = 'Fence again';
 }
 
+class Stick {
+  constructor(el) {
+    this.el = el; this.knob = el.querySelector('i'); this.x = 0; this.y = 0; this.on = false; this.id = null;
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); this.id = e.pointerId; el.setPointerCapture?.(e.pointerId); this.on = true; this.move(e); });
+    el.addEventListener('pointermove', (e) => { if (e.pointerId === this.id) this.move(e); });
+    const up = (e) => { if (e.pointerId === this.id) this.reset(); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+  }
+  move(e) {
+    const r = this.el.getBoundingClientRect(), R = r.width / 2 - 8;
+    let x = (e.clientX - r.left - r.width / 2) / R, y = -(e.clientY - r.top - r.height / 2) / R;
+    const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+    this.x = x; this.y = y; this.draw();
+  }
+  reset() { this.x = this.y = 0; this.on = false; this.id = null; this.draw(); }
+  draw() { this.knob.style.transform = `translate(${(this.x * (this.el.clientWidth / 2 - 8)).toFixed(0)}px, ${(-this.y * (this.el.clientHeight / 2 - 8)).toFixed(0)}px)`; }
+}
+const stick = new Stick($('stL'));
+
 function readInput(dt) {
-  const f = keys.f || ui.f, bk = keys.b || ui.b;
-  inp.move = (f ? 1 : 0) - (bk ? 1 : 0);
+  // left stick: up steps toward them, down backs off, sideways circles them
+  const kf = (keys.w ? 1 : 0) - (keys.s ? 1 : 0), ks = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+  inp.fwd = clamp(stick.y + kf, -1, 1); inp.side = clamp(stick.x + ks, -1, 1);
   inp.parry = keys.p || ui.p;
   inp.lunge = keys.go || ui.go;
-  const du = (keys.u || ui.u ? 1 : 0) - (keys.d || ui.d ? 1 : 0);
+  const du = (keys.u || ui.u ? 1 : 0) - (keys.dn || ui.d ? 1 : 0);
   inp.height = clamp(inp.height + du * 1.4 * dt, 0, 1);
   $('hgt').firstElementChild.style.bottom = `calc(${(inp.height * 100).toFixed(0)}% - 3px)`;
   $('bGo').classList.toggle('on', inp.lunge); $('bP').classList.toggle('on', inp.parry);
@@ -124,31 +144,33 @@ function pose() {
   const b = S.bout;
   b.f.forEach((f, i) => {
     const body = bodies[i], A = (pose.A ||= [{}, {}].map(() => ({ side: 1, pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, acc: { x: 0, y: 0, z: 0 }, paddle: { p: { x: 0, y: 1, z: 0 }, n: { x: 0, y: 1, z: 0 } }, speed: () => 0, lv: new THREE.Vector3() })))[i];
-    const bal = b.bal[i];
-    A.yaw = f.d > 0 ? Math.PI / 2 : -Math.PI / 2;
-    A.pos.x = f.pos; A.pos.z = 0;
-    A.vel.x = f.vel; A.acc.x = f.st === 'lunge' ? -f.d * 40 : 0;
-    A.speed = () => Math.abs(f.vel);
-    A.leanVec = A.lv.set(f.d * bal.lam * 0.7, 0, 0);
+    const bal = b.bal[i], d = b.bladeDir(f), r = rightOf(f), face = dirOf(f);
+    A.yaw = Math.atan2(face.x, -face.z);
+    A.pos.x = f.pos.x; A.pos.z = f.pos.z;
+    A.vel.x = f.vel.x; A.vel.z = f.vel.z;
+    A.acc.x = f.st === 'lunge' ? -face.x * 40 : 0; A.acc.z = f.st === 'lunge' ? -face.z * 40 : 0;
+    A.speed = () => Math.hypot(f.vel.x, f.vel.z);
+    A.leanVec = A.lv.set(face.x * bal.lam * 0.7, 0, face.z * bal.lam * 0.7);
     const reach = 0.3 + 0.55 * f.e + (f.st === 'parry' ? 0.12 : 0);
-    const hy = 0.85 + 0.7 * f.hgt;
-    A.paddle.p.x = f.pos + f.d * (reach + 0.1); A.paddle.p.z = 0.18; A.paddle.p.y = hy;
+    A.paddle.p.x = f.pos.x + d.x * (reach + 0.1) + r.x * 0.18; A.paddle.p.z = f.pos.z + d.z * (reach + 0.1) + r.z * 0.18; A.paddle.p.y = 0.85 + 0.7 * f.hgt;
     body.update(DT * 2, A);
     // the sword sits in the hand and points toward the height the blade is aimed at
     const sw = swords[i], hand = new THREE.Vector3(A.paddle.p.x, A.paddle.p.y, A.paddle.p.z).addScaledVector(body.handle, 0.22);
     const tipY = FENCE.H_LOW + (FENCE.H_HIGH - FENCE.H_LOW) * f.hgt + 0.35 * bal.lam;
-    const dir = new THREE.Vector3(f.d * 0.9, clamp((tipY - hand.y) / 0.9, -0.6, 0.6) + (f.st === 'parry' ? 0.15 : 0), 0).normalize();
+    const dir = new THREE.Vector3(d.x * 0.9, clamp((tipY - hand.y) / 0.9, -0.6, 0.6) + (f.st === 'parry' ? 0.15 : 0), d.z * 0.9).normalize();
     sw.position.copy(hand);
     sw.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
   });
 }
 
-function aim(dt) {
-  const b = S.bout, mid = (b.f[0].pos + b.f[1].pos) / 2, gap = b.gap();
-  camGoal.set(mid, 1.5 + 0.1 * gap, 5.2 + 0.6 * gap);
-  lookGoal.set(mid, 1.05, 0);
+// over-the-shoulder camera behind you, looking at the middle of the two of you
+function aim() {
+  const b = S.bout, me = b.f[0], op = b.f[1], d = dirOf(me), r = rightOf(me);
+  const gap = b.gap(), back = 4.4 + 0.4 * gap;
+  camGoal.set(me.pos.x - d.x * back + r.x * 0.9, 2.4 + 0.15 * gap, me.pos.z - d.z * back + r.z * 1.1);
+  lookGoal.set((me.pos.x + op.pos.x) / 2 + d.x * 0.5, 1.05, (me.pos.z + op.pos.z) / 2 + d.z * 0.5);
 }
-function snapCamera() { aim(0); camera.position.copy(camGoal); look.copy(lookGoal); camera.lookAt(look); }
+function snapCamera() { aim(); camera.position.copy(camGoal); look.copy(lookGoal); camera.lookAt(look); }
 
 function tick(dt) {
   tNow += dt;
@@ -166,9 +188,9 @@ function tick(dt) {
     if (S.bout.phase === 'done') { S.mode = 'ending'; S.endT = 0; }
   } else if (S.mode === 'ending') { S.endT += dt; if (S.endT > 2.2) over(); }
   if (S.bout) pose();
-  aim(dt);
-  camera.position.lerp(camGoal, 1 - Math.exp(-dt * 3)); look.lerp(lookGoal, 1 - Math.exp(-dt * 5)); camera.lookAt(look);
-  spot.position.set(camera.position.x - 3, 9, 6); spot.target.position.set(look.x, 0, 0);
+  if (S.bout) aim();
+  camera.position.lerp(camGoal, 1 - Math.exp(-dt * 4)); look.lerp(lookGoal, 1 - Math.exp(-dt * 5)); camera.lookAt(look);
+  spot.position.set(look.x - 3, 9, look.z + 6); spot.target.position.set(look.x, 0, look.z);
   excite = Math.max(0, excite - dt * 0.3);
   updateCrowd(crowd, tNow, excite);
   renderer.render(scene, camera);
@@ -184,12 +206,12 @@ function hold(id, key) {
   const off = (e) => { e.preventDefault(); ui[key] = false; };
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
 }
-hold('bB', 'b'); hold('bF', 'f'); hold('bU', 'u'); hold('bD', 'd'); hold('bP', 'p'); hold('bGo', 'go');
-const MAP = { ArrowLeft: 'b', a: 'b', ArrowRight: 'f', d: 'f', ArrowUp: 'u', w: 'u', ArrowDown: 'd', s: 'd', ' ': 'go', Shift: 'p', p: 'p' };
+hold('bU', 'u'); hold('bD', 'd'); hold('bP', 'p'); hold('bGo', 'go');
+const MAP = { ArrowLeft: 'a', a: 'a', ArrowRight: 'd', d: 'd', ArrowUp: 'w', w: 'w', ArrowDown: 's', s: 's', ' ': 'go', Shift: 'p', p: 'p', e: 'u', q: 'dn' };
 addEventListener('keydown', (e) => { const k = MAP[e.key]; if (k) { keys[k] = true; e.preventDefault(); } });
 addEventListener('keyup', (e) => { const k = MAP[e.key]; if (k) keys[k] = false; });
 $('mStart').onclick = begin;
 for (const x of document.querySelectorAll('[data-lvl]')) x.onclick = () => { S.level = +x.dataset.lvl; document.querySelectorAll('[data-lvl]').forEach((y) => y.classList.toggle('on', y === x)); };
 
-window.__fence = { S, inp, ui, keys, begin, tick, bodies, camera, renderer };
+window.__fence = { S, inp, ui, keys, begin, tick, bodies, camera, renderer, stick };
 if (!manual) requestAnimationFrame(frame);
