@@ -3,9 +3,10 @@ import * as C from './config.js';
 import { r2, rand, note, away, need, fail, feel, usd, weekday, hoursLeft, spend } from './life.js';
 import { level, rise } from './empire.js';
 import { follow } from './page.js';
+import { caught } from './fate.js';
 
 const X = C.BOX;
-export const newBox = () => ({ speed: X.start, power: X.start, guard: X.start, joined: false, last: 0, tier: 0, up: 0, belt: false, def: 0, w: 0, l: 0, ko: 0, hurt: 0, card: null, camp: false });
+export const newBox = () => ({ speed: X.start, power: X.start, guard: X.start, joined: false, last: 0, tier: 0, up: 0, belt: false, def: 0, w: 0, l: 0, ko: 0, hurt: 0, ban: 0, card: null, camp: false });
 export const rating = (s) => (s.box.speed + s.box.power + s.box.guard) / 3;
 export const tierOf = (s) => X.tiers[s.box.tier];
 /** What the career adds to Motion. It falls with the belt, so it has to be kept. */
@@ -35,12 +36,21 @@ export const nextPurse = (s) => { const b = s.box; return Math.round((b.belt ? X
 export const draw = (s) => 1 + Math.min(.5, Math.log10(1 + s.page.followers) / 12);
 export const winOdds = (s, str = s.box.card?.str) => Math.max(.03, Math.min(.97, 1 / (1 + 10 ** ((str - rating(s)) / 18))));
 export function fightDay(s) {
-  const b = s.box; b.card = null; if (weekday(s) !== 5 || !b.joined || s.office || s.over || s.day < b.hurt) return;
+  const b = s.box; b.card = null; if (weekday(s) !== 5 || !b.joined || s.office || s.over || s.day < Math.max(b.hurt, b.ban || 0)) return;
   const t = tierOf(s), last = b.belt || b.up >= t.wins - 1, [lo, hi] = b.belt ? [X.champ.str, X.champ.str + 4] : t.str;
   const str = Math.min(98, Math.round(b.belt ? lo + b.def * X.champ.rise + rand(s) * 4 : last ? hi : lo + rand(s) * (hi - lo))), n = Math.floor(rand(s) * X.names.length);
   b.card = { name: X.names[n], face: Math.floor(rand(s) * 997), str, purse: nextPurse(s), last };
+  if ((b.belt || b.tier >= X.fix.tier) && rand(s) < X.fix.chance) b.card.fix = Math.round(b.card.purse * X.fix.pay);
 }
 export function decline(s) { const c = s.box.card || fail('No contract.'); s.box.card = null; note(s, `Turned down ${c.name}. There is another card next Saturday.`); }
+export function refuseFix(s) { const c = s.box.card; if (!c?.fix) fail('Nobody is offering.'); delete c.fix; note(s, 'A man by the lockers offered you money to lose. You told him no.'); }
+/** Loses tonight's fight on purpose, for dirty cash. The commission sometimes notices, and that goes on your record. */
+export function throwFight(s) {
+  away(s); const fix = s.box.card?.fix || fail('Nobody is offering.'), R = settleFight(s, .3); R.fix = fix; R.caught = rand(s) < X.fix.caught;
+  s.dirty.loose = r2(s.dirty.loose + fix); note(s, 'A bag in your locker, for a fight you lost.', fix, 'dirty');
+  if (R.caught) { R.fine = Math.round(fix * X.fix.fine); s.court = r2(s.court + R.fine); s.box.ban = s.day + 7 * X.fix.ban + 1; caught(s); note(s, `The commission watched the tape. ${X.fix.ban} weeks out, a ${usd(R.fine)} fine on Sunday's bills, and it goes on your record.`, 0, 'bad'); }
+  return R;
+}
 /** Settles tonight's fight. `score` comes from the ring: under .1 you were knocked out, .5 and up you won, .9 and up by knockout. Leave it out to go on the odds. */
 export function settleFight(s, score = null) {
   away(s); const b = s.box, c = b.card || fail('No contract.'), t = tierOf(s), was = boxMotion(s), before = level(s);

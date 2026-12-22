@@ -340,6 +340,14 @@ async function raid() {
 /** Saturday's contract: fight it by hand, go on the odds, or pass. */
 async function contract() {
   const c = s.box.card, b = s.box, odds = X.winOdds(s), stake = b.belt ? 'Your belt is on the line.' : c.last ? (C.BOX.tiers[b.tier + 1] ? `Win and you move up to ${C.BOX.tiers[b.tier + 1].name.toLowerCase()}.` : 'This is for the championship of the world.') : `${b.up} of ${X.tierOf(s).wins} wins so far.`;
+  if (c.fix) {
+    const F = C.BOX.fix, back = b.belt ? 'You lose the belt.' : b.up ? 'It counts as a loss and sets you back a win.' : 'It goes down as a loss.';
+    if (await ask(`<div class="stand night-in">${bust(who(c.face + 3), { mood: 45, suit: true })}</div><h2>A man by the lockers</h2><p>${usd(c.fix)} in a bag if ${c.name} wins tonight. The honest purse is ${usd(c.purse)}.</p><p>${back} The cash is dirty, and there is a ${pc(F.caught)} chance the commission notices: a ${usd(Math.round(c.fix * F.fine))} fine, ${F.ban} weeks out, a lot of stress and a mark on your record.</p>`, [['fix', 'Lose on purpose', 'red'], ['n', 'Tell him no', 'pale']], 'start') === 'fix') {
+      const x = X.throwFight(s); save(); draw(); me = PLACE.box; paint();
+      await ask(`<div class="stand wide">${poster(s, c, x.caught ? 5 : 40)}</div><h2>${x.caught ? 'They watched the tape' : 'You made it look good'}</h2><p>${usd(x.fix)} in dirty cash, and ${usd(x.pay)} clean for losing.${x.lost ? ' The belt is gone.' : ''}</p><p>${x.caught ? `The commission saw it. A ${usd(x.fine)} fine lands on Sunday’s bills, you are out for ${F.ban} weeks, and it is on your record.` : 'Nobody said a word. The money still needs washing.'}</p>`, [['ok', 'Continue']], 'start'); return;
+    }
+    X.refuseFix(s); save();
+  }
   const v = await ask(`<div class="stand wide">${poster(s, c, 45)}</div><h2>${esc(s.who.name)} against ${c.name}</h2><p>${usd(c.purse)} to win, half to lose, a fifth more for a knockout. ${stake}</p><p>You rate <b>${Math.round(X.rating(s))}</b>, they rate <b>${c.str}</b>. Left to your training, you win about ${Math.round(odds * 100)}% of the time.</p>`, [['y', 'Fight it yourself', 'red'], ['odds', 'Trust your training'], ['n', 'Turn it down', 'pale']], 'start three');
   if (v === 'n') return X.decline(s);
   let score = null; if (v === 'y') { const d = X.rating(s) - c.str, f = (x, n) => Math.exp(Math.max(-40, Math.min(40, x)) / n); panel = null; score = await play(app, ['fight', 'ring'], (m) => portrait(s.who, look({ mood: m, box: '#8c2a22' })), { hit: 5 * f(b.power - c.str, 45), hurt: 11 / f(b.guard - c.str, 40), open: 1.05 * f(b.speed - c.str, 70), warn: 1 * f(d, 80), art: foeArt(c), name: c.name }); }

@@ -401,3 +401,10 @@ test('boxing: the odds are the odds', () => {
   assert.ok(Math.abs(X.winOdds(boxer({}, { speed: 40, power: 40, guard: 40 }), 40) - .5) < 1e-9); let w = 0; const N = 4000, s = boxer({ quiet: true }, { speed: 40, power: 40, guard: 40 });
   for (let i = 0; i < N; i++) { s.box.card = { name: 'x', face: 1, str: 45, purse: 1, last: false }; s.over = false; w += X.settleFight(s).win; s.alert = null; } near(w / N, X.winOdds(s, 45), .03, 'odds');
 });
+test('boxing: a fixer pays dirty cash to lose, and sometimes the commission notices', () => {
+  let offers = 0, seen = 0; const N = 3000; for (let i = 0; i < N; i++) { const s = boxer({ day: 6, rng: i * 991, clean: 10, page: { followers: 0, last: 0, deal: 7, posts: [] } }, { tier: 3, up: 2 }); X.fightDay(s); const c = s.box.card; if (!c.fix) { assert.throws(() => X.throwFight(s)); continue; }
+    offers++; assert.equal(c.fix, c.purse * 3); const r = X.throwFight(s); assert.ok(!r.win && !r.ko); assert.equal(L.dirtyTotal(s), c.fix); assert.equal(s.clean, 10 + Math.round(c.purse / 2)); assert.equal(s.box.up, 1); assert.equal(s.record, r.caught ? 1 : 0); assert.equal(s.court, r.caught ? Math.round(c.fix / 2) : 0);
+    s.day = 34; X.fightDay(s); assert.equal(!!s.box.card, !r.caught); s.day = 41; X.fightDay(s); assert.ok(s.box.card); seen += r.caught; }
+  near(offers / N, .2, .03, 'offers'); near(seen / offers, .12, .05, 'caught');
+  const s = boxer({ day: 6 }, { tier: 1 }); for (let i = 0; i < 100; i++) { X.fightDay(s); assert.ok(!s.box.card.fix); } s.box.card.fix = 5; X.refuseFix(s); assert.ok(s.box.card && !s.box.card.fix); assert.equal(L.dirtyTotal(s), 0);
+});
