@@ -8,8 +8,7 @@
  ],
  "models": {
   "still": "gemini_image3_pro",
-  "draft": "kling_4_flash",
-  "final": "kling_4"
+  "video": "kling_4_5"
  },
  "references": {
   "crew_a": {
@@ -50,7 +49,7 @@
    "id": "1b",
    "start": 4,
    "end": 7,
-   "generate_seconds": 5,
+   "generate_seconds": 4,
    "refs": [
     "crew_a",
     "crew_b"
@@ -63,7 +62,7 @@
    "id": "1c",
    "start": 7,
    "end": 10,
-   "generate_seconds": 5,
+   "generate_seconds": 4,
    "refs": [
     "crew_a"
    ],
@@ -79,7 +78,7 @@
    "id": "2a",
    "start": 10,
    "end": 12,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [
     "sub"
    ],
@@ -90,7 +89,7 @@
    "id": "2b",
    "start": 12,
    "end": 15,
-   "generate_seconds": 5,
+   "generate_seconds": 4,
    "refs": [
     "crew_b"
    ],
@@ -101,7 +100,7 @@
    "id": "2c",
    "start": 15,
    "end": 20,
-   "generate_seconds": 5,
+   "generate_seconds": 6,
    "refs": [
     "crew_b"
    ],
@@ -117,7 +116,7 @@
    "id": "3a",
    "start": 20,
    "end": 22,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [
     "beast"
    ],
@@ -128,7 +127,7 @@
    "id": "3b",
    "start": 22,
    "end": 24,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [],
    "still_prompt": "Low handheld view across wet sand of a canvas camp tent with three glowing amber lanterns hanging from it. Black jungle behind on the left. Photorealistic live-action film still, near night, warm amber lantern light against cold teal shadow, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
    "video_prompt": "Violent low handheld shot. Something huge tears through the tent from left to right and it collapses. Lanterns fall and go out one by one until it is almost dark. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music."
@@ -137,7 +136,7 @@
    "id": "3c",
    "start": 24,
    "end": 26,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [
     "crew_a",
     "crew_b"
@@ -166,7 +165,7 @@
    "id": "4a",
    "start": 30,
    "end": 32,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [
     "crew_a"
    ],
@@ -178,7 +177,7 @@
    "id": "4b",
    "start": 32,
    "end": 35,
-   "generate_seconds": 5,
+   "generate_seconds": 4,
    "refs": [
     "crew_a",
     "beast"
@@ -191,7 +190,7 @@
    "id": "4c",
    "start": 35,
    "end": 38,
-   "generate_seconds": 5,
+   "generate_seconds": 4,
    "refs": [
     "crew_a",
     "beast"
@@ -204,7 +203,7 @@
    "id": "4d",
    "start": 38,
    "end": 40,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [
     "beast"
    ],
@@ -215,7 +214,7 @@
    "id": "5a",
    "start": 40,
    "end": 42,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [
     "crew_a"
    ],
@@ -226,7 +225,7 @@
    "id": "5b",
    "start": 42,
    "end": 44,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [
     "crew_a",
     "sub"
@@ -238,7 +237,7 @@
    "id": "5c",
    "start": 44,
    "end": 46,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [],
    "still_prompt": "Directly overhead, looking straight down through dark clear water. Three tiny swimmers in red, navy and yellow move right, just reaching a hard edge where pale seabed drops into absolute black. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
    "video_prompt": "Locked overhead shot. The three tiny swimmers cross the hard line from pale seabed to pure black. Orange firelight flickers from the left. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music."
@@ -247,7 +246,7 @@
    "id": "5d",
    "start": 46,
    "end": 48,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [
     "crew_a"
    ],
@@ -262,7 +261,7 @@
    "id": "5e",
    "start": 48,
    "end": 50,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [],
    "still_prompt": "Underwater from far below, looking up at three small swimmer silhouettes against a faint orange surface. Everything beneath them is black. Nothing else is visible. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
    "video_prompt": "Almost still. Far below the swimmers, a vast shape slightly darker than the water slides slowly across the frame, barely perceptible. The swimmers do not notice. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
@@ -272,7 +271,7 @@
    "id": "6a",
    "start": 50,
    "end": 52,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [
     "crew_a",
     "sub"
@@ -285,7 +284,7 @@
    "id": "6b",
    "start": 52,
    "end": 54,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [
     "crew_a"
    ],
@@ -300,7 +299,7 @@
    "id": "6c",
    "start": 54,
    "end": 57,
-   "generate_seconds": 5,
+   "generate_seconds": 4,
    "refs": [
     "beast"
    ],
@@ -312,7 +311,7 @@
    "id": "6d",
    "start": 57,
    "end": 58,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [
     "beast"
    ],
@@ -323,7 +322,7 @@
    "id": "6e",
    "start": 58,
    "end": 60,
-   "generate_seconds": 5,
+   "generate_seconds": 3,
    "refs": [
     "sub"
    ],

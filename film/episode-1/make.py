@@ -3,12 +3,12 @@
 
   python make.py refs   [ids..]        character, creature and submersible references
   python make.py stills [ids..]        first frame of every shot
-  python make.py draft  [ids..]        cheap 720p motion test
-  python make.py final  [ids..]        1080p render
+  python make.py draft  [ids..]        cheap 480p version of every shot
+  python make.py final  [ids..]        the chosen drafts, re-rendered at 1080p
   python make.py cut    [--draft]      edit, grade and mix to work/episode-1.mp4
 
 --redo makes a new take (the old one is kept). --max-credits N stops a run before
-it starts another task once N credits are committed (default 600, 1 credit = $0.01).
+it starts another task once N credits are committed (default 700, 1 credit = $0.01).
 Authentication: the session proxy injects the key, or set RUNWAYML_API_SECRET.
 """
 import argparse, base64, json, os, pathlib, subprocess, sys, time, urllib.error, urllib.request
@@ -97,12 +97,16 @@ def still_body(prompt, ratio, refs):
 
 
 def video_body(s, tier):
-    body = dict(model=SPEC["models"][tier], promptImage=data_uri(need("stills", s["id"])),
-                promptText=s["video_prompt"], duration=s["generate_seconds"],
-                ratio="auto_720p" if tier == "draft" else "auto_1080p")
-    if s["refs"]:
-        body["references"] = [dict(uri=data_uri(need("refs", r))) for r in s["refs"]]
-    return "/image_to_video", body
+    model = SPEC["models"]["video"]
+    if tier == "draft":
+        return "/image_to_video", dict(
+            model=model, promptImage=data_uri(need("stills", s["id"])), promptText=s["video_prompt"],
+            duration=s["generate_seconds"], draft=True, ratio="auto_480p")
+    # A final is the approved draft enhanced to 1080p with the same content. Drafts last 14 days.
+    take = int(need("draft", s["id"]).stem.split("_t")[1])
+    task = [r["task"] for r in ledger() if r["event"] == "submitted" and r["kind"] == "draft"
+            and r["id"] == s["id"] and r["take"] == take][-1]
+    return "/text_to_video", dict(model=model, draftTaskId=task)
 
 
 def run(kind, jobs, ext, redo, cap):
@@ -200,7 +204,7 @@ def main():
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--redo", action="store_true")
     ap.add_argument("--draft", action="store_true")
-    ap.add_argument("--max-credits", type=float, default=600)
+    ap.add_argument("--max-credits", type=float, default=700)
     o = ap.parse_args()
     WORK.mkdir(exist_ok=True)
     if o.step == "cut":

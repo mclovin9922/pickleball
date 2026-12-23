@@ -35,7 +35,7 @@ refs = {
 
 shots = []
 def shot(id, start, end, light, refs_, still, motion, check="", say=None):
-    s = dict(id=id, start=start, end=end, generate_seconds=5, refs=refs_,
+    s = dict(id=id, start=start, end=end, generate_seconds=max(3, end - start + 1), refs=refs_,
              still_prompt=still + " " + LOOK.format(light=L[light]),
              video_prompt=motion + (f' {say[0]} says: "{say[1]}"' if say else " No dialogue.") + " " + MOVE)
     if check: s["check"] = check
@@ -138,8 +138,12 @@ shot("6e", 58, 60, "dark", ["sub"],
 out = pathlib.Path(__file__).with_name("shots.json")
 out.write_text(json.dumps(dict(
     title="Episode 1: The Shore", seconds=60, fps=24, size=[1920, 1080],
-    models=dict(still="gemini_image3_pro", draft="kling_4_flash", final="kling_4"),
+    models=dict(still="gemini_image3_pro", video="kling_4_5"),
     references=refs, shots=shots), indent=1, ensure_ascii=False) + "\n")
 assert shots[0]["start"] == 0 and shots[-1]["end"] == 60
 assert all(a["end"] == b["start"] for a, b in zip(shots, shots[1:]))
 print(len(shots), "shots,", sum(s["generate_seconds"] for s in shots), "seconds to generate")
+stills = 20 * (len(refs) + len(shots))
+draft = sum(-(-66 * s["generate_seconds"] // 10) for s in shots)
+final = sum(-(-246 * s["generate_seconds"] // 10) for s in shots)
+print(f"one pass: images {stills} + drafts {draft} + finals {final} = {stills + draft + final} credits")
