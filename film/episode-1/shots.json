@@ -24,7 +24,7 @@
   "beast": {
    "subject": "object",
    "ratio": "2752:1536",
-   "prompt": "Photorealistic live-action film still, full body, night, heavy rain, black volcanic beach. The creature: a 12-foot giant that was once human, more than twice a person's height, with a huge branching crown of black coral growing from its long noseless skull and hung with weed, enormous pearl-white eyes, an unhinged jaw of long curved glass fangs, translucent pale deep-sea skin, cold green light pulsing inside its ribcage and throat, arms so long they reach the ground, five-fingered hands with black hooked claws, torn fins hanging from its arms and back like a ragged cloak, and a corroded brass diving-helmet ring grown into its neck. Lit by its own green glow and a red flare, practical creature-effects realism, wet translucent skin, visible pores, anamorphic lens, no blood, no text."
+   "prompt": "Photorealistic full-body creature reference, on all fours, side view, plain dark grey background, soft overhead studio light. A creature that was once a deep-sea diver: starved, drowned grey-white skin with veins, every rib and spine bone showing, torn fin membranes along its back, barnacles, hairless skull, huge milky eyes that flash green, gaping jaws of needle teeth streaming seawater, very long forelimbs, five-fingered hands with black claws, with a corroded green brass diving-helmet collar grown into its neck. Practical creature-effects realism, visible pores, wet highlights, 50mm lens, sharp focus, no text."
   },
   "sub": {
    "subject": "object",
@@ -48,8 +48,8 @@
     "crew_b"
    ],
    "still_prompt": "Wide view from behind five researchers standing frozen on a grey beach among crates and amber lanterns, all facing a black jungle treeline on the left. Jackets from left to right: orange, green, red, navy, yellow. The treeline is completely dark. Photorealistic live-action film still, near night, warm amber lantern light against cold teal shadow, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "Slow push in past their shoulders. Nobody moves. High among the black trees, a cold green light pulses once behind the bars of a huge ribcage, like a slow heartbeat, then two enormous pale eyes open far above it. What looked like bare branches is its crown, and it tilts. The woman in yellow, very quietly, says: \"Nobody move.\" Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
-   "check": "Exactly five people; eyes far above head height; crown reads as branches at first.",
+   "video_prompt": "Slow push in past their shoulders. Nobody moves. One pair of eyes opens in the dark and flashes green. Then another. Then a dozen, low to the ground and high in the branches. The woman in yellow, very quietly, says: \"Nobody move.\" Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "check": "Exactly five people; the eyes appear one pair at a time.",
    "dialogue": {
     "who": "The woman in yellow, very quietly,",
     "line": "Nobody move."
@@ -63,8 +63,9 @@
    "refs": [
     "beast"
    ],
-   "still_prompt": "Low view of a black jungle treeline with wet leaves lit by lanterns. A cold green glow pulses deep between the trunks, with a crown of black coral branches just visible above it. Photorealistic live-action film still, night, near darkness, a single weak light source, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "Explosive. The giant coral-crowned creature bursts out of the trees, snapping trunks, at full speed and charges straight over the camera, leaves and wet sand flying. The camera is knocked backward. Heavy motion blur. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music."
+   "still_prompt": "Low long-lens view of a black jungle treeline. a creature that was once a deep-sea diver: starved, drowned grey-white skin with veins, every rib and spine bone showing, torn fin membranes along its back, barnacles, hairless skull, huge milky eyes that flash green, gaping jaws of needle teeth streaming seawater, very long forelimbs, five-fingered hands with black claws, with a corroded green brass diving-helmet collar grown into its neck, bursts out at the front of a pack of these creatures, each the same species but a different size, each with a different corroded piece of diving gear grown into its flesh: harness, air hose, lead weight belt, cracked half-helmet, all sprinting on all fours toward camera. Photorealistic live-action film still, night, near darkness, a single weak light source, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "Explosive. The whole pack pours out of the trees, climbing over each other, and floods past and over the camera. Sand and leaves fly. Heavy motion blur. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "check": "At least five creatures, all matching."
   },
   {
    "id": "1c",
@@ -75,8 +76,8 @@
     "beast",
     "crew_a"
    ],
-   "still_prompt": "Low handheld view of a canvas camp tent hung with glowing lanterns. the creature: a 12-foot giant that was once human, more than twice a person's height, with a huge branching crown of black coral growing from its long noseless skull and hung with weed, enormous pearl-white eyes, an unhinged jaw of long curved glass fangs, translucent pale deep-sea skin, cold green light pulsing inside its ribcage and throat, arms so long they reach the ground, five-fingered hands with black hooked claws, torn fins hanging from its arms and back like a ragged cloak, and a corroded brass diving-helmet ring grown into its neck is in mid-charge at its left side, one long arm raised. Photorealistic live-action film still, near night, warm amber lantern light against cold teal shadow, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "The creature tears straight through the tent from left to right. Canvas, poles and lanterns fly across frame as people in red, navy and yellow jackets dive out of its path. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music."
+   "still_prompt": "Low handheld view of a canvas camp tent hung with glowing lanterns. Three starved grey-white creatures are hitting it at once from the left; people in red, navy and yellow jackets are turning to run. Photorealistic live-action film still, near night, warm amber lantern light against cold teal shadow, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "The creatures rip straight through the tent. Canvas, poles and lanterns fly across frame as the people dive out of the way. One creature skids, turns and comes back. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music."
   },
   {
    "id": "1d",
@@ -87,9 +88,9 @@
     "crew_b",
     "beast"
    ],
-   "still_prompt": "Side view on the beach. Wes (man, mid 50s, white moustache, weathered face, orange waterproof jacket), furious and unafraid, swings a long steel boathook with both hands from the right. the creature: a 12-foot giant that was once human, more than twice a person's height, with a huge branching crown of black coral growing from its long noseless skull and hung with weed, enormous pearl-white eyes, an unhinged jaw of long curved glass fangs, translucent pale deep-sea skin, cold green light pulsing inside its ribcage and throat, arms so long they reach the ground, five-fingered hands with black hooked claws, torn fins hanging from its arms and back like a ragged cloak, and a corroded brass diving-helmet ring grown into its neck towers over him on the left, claws spread. Photorealistic live-action film still, near night, warm amber lantern light against cold teal shadow, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "He roars and slams the boathook into the creature's shoulder with full bodyweight. It staggers sideways, sand spraying. He steps forward and swings again. Handheld, fast, brutal weight. The man, shouting, says: \"Come on, then!\" Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
-   "check": "The hit has real impact; no blood.",
+   "still_prompt": "Side view on the beach. Wes (man, mid 50s, white moustache, weathered face, orange waterproof jacket), furious and unafraid, swings a long steel boathook with both hands from the right at a creature that was once a deep-sea diver: starved, drowned grey-white skin with veins, every rib and spine bone showing, torn fin membranes along its back, barnacles, hairless skull, huge milky eyes that flash green, gaping jaws of needle teeth streaming seawater, very long forelimbs, five-fingered hands with black claws, leaping at him from the left. Photorealistic live-action film still, near night, warm amber lantern light against cold teal shadow, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "He roars and smashes the leaping creature out of the air. It rolls through the sand. He spins and hits a second one in the jaw, teeth scattering. Handheld, fast, brutal weight. Behind him a third is circling. The man, shouting, says: \"Come on, then!\" Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "check": "Hits have real impact.",
    "dialogue": {
     "who": "The man, shouting,",
     "line": "Come on, then!"
@@ -101,10 +102,12 @@
    "end": 12,
    "generate_seconds": 3,
    "refs": [
+    "crew_b",
     "beast"
    ],
-   "still_prompt": "Close view of the creature: a 12-foot giant that was once human, more than twice a person's height, with a huge branching crown of black coral growing from its long noseless skull and hung with weed, enormous pearl-white eyes, an unhinged jaw of long curved glass fangs, translucent pale deep-sea skin, cold green light pulsing inside its ribcage and throat, arms so long they reach the ground, five-fingered hands with black hooked claws, torn fins hanging from its arms and back like a ragged cloak, and a corroded brass diving-helmet ring grown into its neck, its five-fingered clawed hand clamped around the steel shaft of a boathook, stopped dead in mid-swing. Photorealistic live-action film still, near night, warm amber lantern light against cold teal shadow, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "The creature holds the boathook perfectly still, then bends the steel shaft in one hand until it snaps. Its head turns slowly toward the camera. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music."
+   "still_prompt": "Side view: Wes (man, mid 50s, white moustache, weathered face, orange waterproof jacket) with his right arm outstretched, the jaws of a creature that was once a deep-sea diver: starved, drowned grey-white skin with veins, every rib and spine bone showing, torn fin membranes along its back, barnacles, hairless skull, huge milky eyes that flash green, gaping jaws of needle teeth streaming seawater, very long forelimbs, five-fingered hands with black claws, with a corroded green brass diving-helmet collar grown into its neck, clamped on his orange sleeve at the shoulder. Lantern light behind, mostly silhouette. Photorealistic live-action film still, near night, warm amber lantern light against cold teal shadow, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "The creature wrenches its head and tears the arm away at the shoulder in one violent pull. Dark blood sprays in the rain. He staggers back, staring at the empty sleeve. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "check": "GORE 1: quick, mostly silhouette, horror-film practical effect."
   },
   {
    "id": "1f",
@@ -112,11 +115,12 @@
    "end": 14,
    "generate_seconds": 3,
    "refs": [
-    "crew_b"
+    "crew_b",
+    "beast"
    ],
-   "still_prompt": "Near silhouettes against one last lantern: Wes (man, mid 50s, white moustache, weathered face, orange waterproof jacket) holds half a broken steel pole, facing a tall thin shadow on the left. Photorealistic live-action film still, night, near darkness, a single weak light source, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "A long pale arm sweeps out of the dark and drags the man backward out of frame to the left in an instant. The lantern goes out. Silhouettes only, nothing graphic. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
-   "check": "No visible injury."
+   "still_prompt": "Near silhouettes against one last lantern: Wes (man, mid 50s, white moustache, weathered face, orange waterproof jacket) on his knees as four crouched creatures close in around him. Photorealistic live-action film still, night, near darkness, a single weak light source, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "All four leap at once and he disappears beneath them. The lantern goes out. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "check": "The swarm hides everything."
   },
   {
    "id": "2a",
@@ -137,9 +141,9 @@
    "refs": [
     "beast"
    ],
-   "still_prompt": "Low angle, lit entirely by harsh burning red flare light and drifting smoke: the creature: a 12-foot giant that was once human, more than twice a person's height, with a huge branching crown of black coral growing from its long noseless skull and hung with weed, enormous pearl-white eyes, an unhinged jaw of long curved glass fangs, translucent pale deep-sea skin, cold green light pulsing inside its ribcage and throat, arms so long they reach the ground, five-fingered hands with black hooked claws, torn fins hanging from its arms and back like a ragged cloak, and a corroded brass diving-helmet ring grown into its neck rears up to its full twelve feet, arms spread, head turned aside from the light. Photorealistic live-action film still, night, near darkness, a single weak light source, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "A burning red flare strikes its chest and showers sparks. It recoils, then its head snaps back to camera. Green light floods up its throat and seawater pours between glass fangs as its jaw drops unnaturally low, to its collarbone, and it screams. Fast push in. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
-   "check": "HERO SHOT. First clear look: face matches reference, brass ring visible, five fingers, no blood."
+   "still_prompt": "Low angle, lit entirely by burning red flare light and drifting smoke: a creature that was once a deep-sea diver: starved, drowned grey-white skin with veins, every rib and spine bone showing, torn fin membranes along its back, barnacles, hairless skull, huge milky eyes that flash green, gaping jaws of needle teeth streaming seawater, very long forelimbs, five-fingered hands with black claws, with a corroded green brass diving-helmet collar grown into its neck, crouches facing camera with more of the pack behind it, heads turned from the light. Blood on its jaw. Photorealistic live-action film still, night, near darkness, a single weak light source, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "The red flare strikes one of the pack, which thrashes away burning. The leader does not flinch. It crawls forward, rises, and its jaw drops unnaturally low as it screams at the camera. The whole pack screams with it. Fast push in. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "check": "HERO SHOT. Face and brass collar match the reference; the pack is visible behind."
   },
   {
    "id": "2c",
@@ -150,7 +154,7 @@
     "crew_a"
    ],
    "still_prompt": "Side view: Eli (man, mid 20s, dark brown skin, curly black hair, red waterproof jacket) hurls a red fuel can with both hands toward the left. A burning flare lies on the sand near where it will land. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "The can bursts on the burning flare and a wall of fire rips across the beach from front to back. He throws up an arm against the heat and stumbles back. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music."
+   "video_prompt": "The can bursts on the burning flare and a wall of fire rips across the beach. He throws up an arm against the heat and stumbles back. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music."
   },
   {
    "id": "2d",
@@ -160,8 +164,8 @@
    "refs": [
     "beast"
    ],
-   "still_prompt": "A tall wall of roaring orange fire across a dark beach, seen from the front, heat haze and sparks. A huge thin shadow with a branching crown stands motionless behind the flames, green light pulsing in its chest. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "A beat of stillness. Then the creature: a 12-foot giant that was once human, more than twice a person's height, with a huge branching crown of black coral growing from its long noseless skull and hung with weed, enormous pearl-white eyes, an unhinged jaw of long curved glass fangs, translucent pale deep-sea skin, cold green light pulsing inside its ribcage and throat, arms so long they reach the ground, five-fingered hands with black hooked claws, torn fins hanging from its arms and back like a ragged cloak, and a corroded brass diving-helmet ring grown into its neck leaps straight through the wall of fire toward the camera, trailing flame and steam, and lands on all fours with enormous weight. Slow motion as it breaks through, full speed on landing. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music."
+   "still_prompt": "A tall wall of roaring orange fire across a dark beach, seen from the front. A row of thin crouched shadows paces behind the flames. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "The shadows pace, stop, and all turn at once. Then they leap through the wall of fire one after another toward the camera, trailing flame and steam, landing on all fours at a run. Slow motion as the first breaks through, then full speed. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music."
   },
   {
    "id": "2e",
@@ -169,14 +173,15 @@
    "end": 26,
    "generate_seconds": 3,
    "refs": [
-    "crew_b"
+    "crew_b",
+    "beast"
    ],
-   "still_prompt": "Priya (woman, early 30s, brown skin, short black hair, thin glasses, green waterproof jacket), firelit, has just thrown an orange flare gun to the right, arm still outstretched. A tall clawed shadow is falling across her from the left. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "The flare gun spins away to the right. The shadow swallows her completely and the frame goes dark. She is never touched on screen. The woman, shouting, says: \"Ines!\" Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
-   "check": "Shadow only.",
+   "still_prompt": "Firelit, low angle: Priya (woman, early 30s, brown skin, short black hair, thin glasses, green waterproof jacket) is knocked onto her back on the sand, throwing an orange flare gun away to the right. a creature that was once a deep-sea diver: starved, drowned grey-white skin with veins, every rib and spine bone showing, torn fin membranes along its back, barnacles, hairless skull, huge milky eyes that flash green, gaping jaws of needle teeth streaming seawater, very long forelimbs, five-fingered hands with black claws is on top of her, seen from behind, its hairless skull between the camera and her face. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "The flare gun spins away to the right. The creature's jaws close over her face and it feeds, its skull hiding the wound. Her hand claws at the sand, then goes still. Its milky eye rolls up to the camera. The woman, screaming, says: \"Ines! Run!\" Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "check": "GORE 2: the bite is hidden behind the skull; blood on the sand only.",
    "dialogue": {
-    "who": "The woman, shouting,",
-    "line": "Ines!"
+    "who": "The woman, screaming,",
+    "line": "Ines! Run!"
    }
   },
   {
@@ -188,7 +193,7 @@
     "crew_a"
    ],
    "still_prompt": "Low side-tracking view at ankle height: three pairs of work boots sprinting left to right through wet sand, hems of navy, red and yellow jackets at the top of frame, fire behind. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "Very fast low tracking shot racing alongside. A hand in a yellow sleeve snatches an orange flare gun off the sand without slowing. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "video_prompt": "Very fast low tracking shot racing alongside. A hand in a yellow sleeve snatches an orange flare gun off the sand without slowing. Clawed hands pound into frame just behind. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
    "check": "Movement is left to right."
   },
   {
@@ -200,9 +205,9 @@
     "crew_a",
     "beast"
    ],
-   "still_prompt": "Long-lens view of Eli (man, mid 20s, dark brown skin, curly black hair, red waterproof jacket), Tomas (heavy-set man, late 40s, short grey beard, navy waterproof jacket) and Ines (woman, mid 30s, dark braided hair, yellow waterproof jacket) sprinting toward camera along a wet beach. Behind them, huge and close, the creature: a 12-foot giant that was once human, more than twice a person's height, with a huge branching crown of black coral growing from its long noseless skull and hung with weed, enormous pearl-white eyes, an unhinged jaw of long curved glass fangs, translucent pale deep-sea skin, cold green light pulsing inside its ribcage and throat, arms so long they reach the ground, five-fingered hands with black hooked claws, torn fins hanging from its arms and back like a ragged cloak, and a corroded brass diving-helmet ring grown into its neck gallops on all fours, skin smoking. Fire behind it. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "The camera races backward ahead of them. The creature gallops with a heavy lurching stride, swiping at them, smashing crates aside, closing to arm's length. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
-   "check": "Real weight; it is gaining."
+   "still_prompt": "Long-lens view of Eli (man, mid 20s, dark brown skin, curly black hair, red waterproof jacket), Tomas (heavy-set man, late 40s, short grey beard, navy waterproof jacket) and Ines (woman, mid 30s, dark braided hair, yellow waterproof jacket) sprinting toward camera along a beach. Behind them, close, a pack of these creatures, each the same species but a different size, each with a different corroded piece of diving gear grown into its flesh: harness, air hose, lead weight belt, cracked half-helmet gallops on all fours, some smoking. Fire behind. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "The camera races backward ahead of them. The pack fans out to both sides like wolves, cutting off the beach. One lunges and its claws tear the back of the red jacket. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "check": "The pack hunts together; they are gaining."
   },
   {
    "id": "3c",
@@ -214,8 +219,8 @@
     "beast",
     "crane_boat"
    ],
-   "still_prompt": "Side view of the deck of the research boat. Tomas (heavy-set man, late 40s, short grey beard, navy waterproof jacket) on the right hauls a lever on a small deck crane. A heavy steel crate hangs from its cable. On the left the creature: a 12-foot giant that was once human, more than twice a person's height, with a huge branching crown of black coral growing from its long noseless skull and hung with weed, enormous pearl-white eyes, an unhinged jaw of long curved glass fangs, translucent pale deep-sea skin, cold green light pulsing inside its ribcage and throat, arms so long they reach the ground, five-fingered hands with black hooked claws, torn fins hanging from its arms and back like a ragged cloak, and a corroded brass diving-helmet ring grown into its neck is leaping from the beach toward the deck, claws out. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "He yanks the lever. The steel crate swings across the deck and smashes into the creature in mid-air, hammering it sideways into the cabin wall. The whole boat rocks and glass bursts. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "still_prompt": "Side view of the deck of the research boat. Tomas (heavy-set man, late 40s, short grey beard, navy waterproof jacket) on the right hauls a lever on a small deck crane, a heavy steel crate hanging from its cable. On the left three starved grey-white creatures are leaping from the beach onto the deck. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "He yanks the lever. The steel crate swings across the deck and smashes two creatures in mid-air through the cabin window. The third lands and keeps coming. The whole boat rocks. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
    "check": "The crate connects; the boat reacts to the weight."
   },
   {
@@ -227,9 +232,9 @@
     "crew_a",
     "beast"
    ],
-   "still_prompt": "Tight handheld view on a tilting boat deck in rain. Ines (woman, mid 30s, dark braided hair, yellow waterproof jacket) is on her back against the rail on the right, holding a steel cable hook. the creature: a 12-foot giant that was once human, more than twice a person's height, with a huge branching crown of black coral growing from its long noseless skull and hung with weed, enormous pearl-white eyes, an unhinged jaw of long curved glass fangs, translucent pale deep-sea skin, cold green light pulsing inside its ribcage and throat, arms so long they reach the ground, five-fingered hands with black hooked claws, torn fins hanging from its arms and back like a ragged cloak, and a corroded brass diving-helmet ring grown into its neck crouches over her, its face close to hers, seawater dripping. The corroded brass ring in its neck is inches from the hook. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "It snaps at her and she wrenches aside. She lunges up and slams the cable hook through the brass ring in its neck. It locks with a jolt and the creature freezes. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
-   "check": "Hook goes through the brass ring."
+   "still_prompt": "Tight handheld view on a tilting boat deck in rain. Ines (woman, mid 30s, dark braided hair, yellow waterproof jacket) is on her back against the rail on the right, holding a steel cable hook. a creature that was once a deep-sea diver: starved, drowned grey-white skin with veins, every rib and spine bone showing, torn fin membranes along its back, barnacles, hairless skull, huge milky eyes that flash green, gaping jaws of needle teeth streaming seawater, very long forelimbs, five-fingered hands with black claws, with a corroded green brass diving-helmet collar grown into its neck, crouches over her, face close to hers, bloody seawater dripping from its teeth. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "It snaps at her face and she wrenches aside. She lunges up and slams the cable hook through the brass collar in its neck. It locks with a jolt and the creature freezes. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "check": "Hook goes through the brass collar."
   },
   {
    "id": "3e",
@@ -240,9 +245,9 @@
     "crew_a",
     "beast"
    ],
-   "still_prompt": "Close view: black hooked claws catching the LEFT yellow jacket sleeve of Ines (woman, mid 30s, dark braided hair, yellow waterproof jacket). Her face behind, teeth gritted. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "Extreme slow motion. The claws rake across her left forearm and tear the yellow sleeve open as she twists free. No blood. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
-   "check": "LEFT forearm; no blood."
+   "still_prompt": "Close view: black claws catching the LEFT yellow jacket sleeve of Ines (woman, mid 30s, dark braided hair, yellow waterproof jacket). Her face behind, teeth gritted. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "Extreme slow motion. The claws rake across her left forearm, tearing the yellow sleeve and leaving three bloody scratches as she twists free. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "check": "LEFT forearm; three scratches."
   },
   {
    "id": "3f",
@@ -254,9 +259,9 @@
     "beast",
     "crane_boat"
    ],
-   "still_prompt": "Wide view along the boat deck. Tomas (heavy-set man, late 40s, short grey beard, navy waterproof jacket) at the winch controls on the right. A steel cable runs taut from the crane to the brass ring in the neck of the creature: a 12-foot giant that was once human, more than twice a person's height, with a huge branching crown of black coral growing from its long noseless skull and hung with weed, enormous pearl-white eyes, an unhinged jaw of long curved glass fangs, translucent pale deep-sea skin, cold green light pulsing inside its ribcage and throat, arms so long they reach the ground, five-fingered hands with black hooked claws, torn fins hanging from its arms and back like a ragged cloak, and a corroded brass diving-helmet ring grown into its neck, which is lunging to the right at full stretch. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "The winch screams and the cable snaps tight. The creature is ripped off its feet and dragged backward across the deck to the left, claws gouging the planks, thrashing. The bearded man, shouting, says: \"Jump!\" Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
-   "check": "Dragged to the left by the ring.",
+   "still_prompt": "Wide view along the boat deck. Tomas (heavy-set man, late 40s, short grey beard, navy waterproof jacket) at the winch controls on the right. A steel cable runs taut from the crane to the brass collar of a creature that was once a deep-sea diver: starved, drowned grey-white skin with veins, every rib and spine bone showing, torn fin membranes along its back, barnacles, hairless skull, huge milky eyes that flash green, gaping jaws of needle teeth streaming seawater, very long forelimbs, five-fingered hands with black claws, with a corroded green brass diving-helmet collar grown into its neck, lunging to the right at full stretch. More creatures climb over the rail on the left. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "The winch screams and the cable snaps tight. The leader is ripped off its feet and dragged backward across the deck to the left, bowling over the others climbing aboard. The bearded man, shouting, says: \"Jump!\" Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "check": "Dragged to the left by the collar.",
    "dialogue": {
     "who": "The bearded man, shouting,",
     "line": "Jump!"
@@ -271,7 +276,7 @@
     "crew_a"
    ],
    "still_prompt": "Side view at the stern: Ines (woman, mid 30s, dark braided hair, yellow waterproof jacket) in mid-leap off the right side of the boat, twisted back toward the left, aiming an orange flare gun behind her. Eli (man, mid 20s, dark brown skin, curly black hair, red waterproof jacket) and Tomas (heavy-set man, late 40s, short grey beard, navy waterproof jacket) are already falling toward the water below. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "Slow motion. In mid-air she fires. A red flare streaks back to the left across the deck toward leaking fuel drums as she falls toward the sea. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music."
+   "video_prompt": "Slow motion. In mid-air she fires. A red flare streaks back to the left across a deck swarming with pale shapes, toward leaking fuel drums, as she falls toward the sea. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music."
   },
   {
    "id": "3h",
@@ -282,8 +287,8 @@
     "crane_boat",
     "beast"
    ],
-   "still_prompt": "Wide view from the water of the research boat at night, dark against a black island. the creature: a 12-foot giant that was once human, more than twice a person's height, with a huge branching crown of black coral growing from its long noseless skull and hung with weed, enormous pearl-white eyes, an unhinged jaw of long curved glass fangs, translucent pale deep-sea skin, cold green light pulsing inside its ribcage and throat, arms so long they reach the ground, five-fingered hands with black hooked claws, torn fins hanging from its arms and back like a ragged cloak, and a corroded brass diving-helmet ring grown into its neck is chained by its neck to the deck crane, straining. A red flare lands beside fuel drums. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "Locked wide shot. The boat explodes. A fireball swallows the deck and the creature, the shockwave races over the water toward the camera, and burning wreckage rains down. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music."
+   "still_prompt": "Wide view from the water of the research boat at night, dark against a black island, its deck crawling with pale starved creatures. One is chained by the neck to the deck crane. A red flare lands beside fuel drums. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "Locked wide shot. The boat explodes. A fireball swallows the deck and everything on it, the shockwave races over the water toward the camera, and burning wreckage rains down. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music."
   },
   {
    "id": "4a",
@@ -305,12 +310,12 @@
     "crew_a",
     "sub"
    ],
-   "still_prompt": "Ines (woman, mid 30s, dark braided hair, yellow waterproof jacket), Tomas (heavy-set man, late 40s, short grey beard, navy waterproof jacket) and Eli (man, mid 20s, dark brown skin, curly black hair, red waterproof jacket) crouch soaked and gasping on top of the compact scuffed white submersible with a round front window and yellow top hatch and ladder rungs, looking left past the camera. Her LEFT sleeve is torn with three thin scratch marks. Firelight on their faces. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "Slow push in. They start to smile, thinking they have won. Then all three smiles die as they see something. The young man, whispering, says: \"No. No way.\" Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "still_prompt": "Ines (woman, mid 30s, dark braided hair, yellow waterproof jacket), Tomas (heavy-set man, late 40s, short grey beard, navy waterproof jacket) and Eli (man, mid 20s, dark brown skin, curly black hair, red waterproof jacket) crouch soaked and gasping on top of the compact scuffed white submersible with a round front window and yellow top hatch and ladder rungs, looking left past the camera. Her LEFT sleeve is torn with three scratches. Firelight on their faces. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "Slow push in. They start to smile, thinking they have won. Then all three smiles die as they see something. The young man, whispering, says: \"There's more of them.\" Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
    "check": "Three marks, left forearm.",
    "dialogue": {
     "who": "The young man, whispering,",
-    "line": "No. No way."
+    "line": "There's more of them."
    }
   },
   {
@@ -321,9 +326,9 @@
    "refs": [
     "beast"
    ],
-   "still_prompt": "Long lens across black water. the creature: a 12-foot giant that was once human, more than twice a person's height, with a huge branching crown of black coral growing from its long noseless skull and hung with weed, enormous pearl-white eyes, an unhinged jaw of long curved glass fangs, translucent pale deep-sea skin, cold green light pulsing inside its ribcage and throat, arms so long they reach the ground, five-fingered hands with black hooked claws, torn fins hanging from its arms and back like a ragged cloak, and a corroded brass diving-helmet ring grown into its neck strides upright out of a wall of burning wreckage onto the wet edge of the beach, a snapped steel cable trailing from the brass ring in its neck, skin smoking. A small wave slides toward its claws. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
-   "video_prompt": "It walks out of the fire toward the camera, unstoppable. Then a small wave touches its claws and it flinches, the green light in its chest flickers and dims, and it scrambles backward like a frightened animal, staring at the water. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
-   "check": "HERO SHOT. The change from unstoppable to terrified must be clear."
+   "still_prompt": "Long lens across black water toward a firelit beach. a creature that was once a deep-sea diver: starved, drowned grey-white skin with veins, every rib and spine bone showing, torn fin membranes along its back, barnacles, hairless skull, huge milky eyes that flash green, gaping jaws of needle teeth streaming seawater, very long forelimbs, five-fingered hands with black claws, with a corroded green brass diving-helmet collar grown into its neck, burned and trailing a snapped steel cable, stands at the water's edge. Behind it dozens more of the pack line the whole beach. A small wave slides toward their claws. Photorealistic live-action film still, night, flickering orange light from a burning boat against black, light rain, anamorphic lens, natural skin and fabric texture, shallow depth of field, fine film grain, 16:9, no text, no logos.",
+   "video_prompt": "The pack surges toward the camera, unstoppable. Then the small wave touches the leader's claws and it shrieks and recoils. The whole line scrambles backward from the water at once, trembling, staring at the sea. No dialogue. Photorealistic live-action film, realistic weight and physics, natural motion, light rain, film grain, single continuous shot, no cuts, no text, no music.",
+   "check": "HERO SHOT. The whole pack is terrified of one small wave."
   },
   {
    "id": "4d",

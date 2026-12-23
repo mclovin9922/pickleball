@@ -150,9 +150,8 @@ put(crash(1.3, 300, 7000, 70), 5.0, .7, -.1); hit(5.1, .6)
 for at, p in ((5.5, -.4), (6.0, .4), (6.5, 0)): put(wet(glass()), at, .16, p)
 put(swish(), 7.5, .4, .3); put(wet(clang()), 7.8, .35); hit(7.8, .8)
 put(swish(), 9.1, .4, .3); put(wet(clang(1.4, 180)), 9.4, .4); hit(9.4, .85)
-put(swish(), 9.75, .4); put(clang(.4, 240), 10.0, .3); clicks(10.4, 11.3, 3, 4, .12, .12, 0)
-put(wet(groan(.7, 150)), 10.7, .22); put(wet(clang(1.2, 330)), 11.4, .42)
-put(swish(.3), 12.6, .5, -.3); hit(12.85, .9, -.5); put(wet(glass(.8)), 13.2, .12)
+put(swish(), 9.75, .4); put(clang(.4, 240), 10.0, .3); 
+hit(12.85, .9, -.5); put(wet(glass(.8)), 13.2, .12)
 # round 2
 put(flare(1.7), 14.9, .6); hit(16.1, .5); put(norm(band(noise(1.6), 3000, 10000)) * decay(1.6, .6), 16.1, .16)
 put(wet(scream(2.0), .5), 17.0, .66); put(boom(2, 40), 17.0, .6)
@@ -179,6 +178,16 @@ put(crash(2.0, 300, 3500, 90), 39.8, .45, -.4)
 put(boom(.6, 44), 42.5, .6); put(boom(.6, 44), 42.7, .4); put(flare(1.4), 43.6, .5, .3)
 put(splash(), 43.2, .15, .6); put(splash(), 43.5, .15, .7)
 put(boom(3.0, 30), 45.2, 1.1); put(whoosh(2.6), 45.2, 1.0); put(crash(2.4, 120, 7000, 170), 45.25, .95); put(wet(glass(1.5)), 45.4, .2, .2)
+# the pack: overlapping voices at different pitches, and two wet beats
+def voice(d, p):
+    s = scream(d * p); q = np.arange(0, len(s) - 1, p)
+    return np.interp(q, np.arange(len(s)), s)
+for a0, b0, n, g in ((3.1, 7, 9, .16), (8, 14, 10, .13), (17.4, 19, 8, .20), (22.4, 26, 9, .16), (28, 34, 12, .15), (39.4, 42, 7, .16), (55.2, 56.4, 9, .16)):
+    for _ in range(n): put(wet(voice(rng.uniform(.35, .8), rng.uniform(.75, 1.7))), rng.uniform(a0, b0 - .6), g * rng.uniform(.5, 1), rng.uniform(-.8, .5))
+def squelch(d=.6):
+    return norm(band(noise(d), 150, 1800) * decay(d, .1, .01) * (.4 + .6 * np.abs(np.sin(2 * np.pi * 23 * tone(d)))) + low(noise(d), 160) * decay(d, .06))
+for at, g in ((10.7, .55), (10.95, .4), (24.9, .4), (25.2, .3), (25.5, .3)): put(squelch(), at, g)
+put(crash(.25, 700, 3500, 14), 10.75, .4)                                    # joint giving way
 # percussion under the fight, dropping out for each held breath
 for a0, b0, step_, g in ((7, 9.9, .5, .3), (19.5, 21, .5, .34), (26, 34, .4, .36), (34, 36, .3, .36), (39, 42, .3, .42)):
     for q, at in enumerate(np.arange(a0, b0 - .01, step_)):
