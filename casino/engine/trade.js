@@ -12,7 +12,7 @@ export const newTrade = () => ({ size: 0, grade: 0, auto: 0, run: 0, wall: 0, gu
 /** Closes everything illegal for good: jobs, upgrades and districts. Cash already made stays dirty. */
 export function shutDown(s) { Object.assign(s, { ops: { drug: null, gun: null }, heat: { drug: 0, gun: 0 }, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, rackets: {}, lines: [], heist: null }); }
 /** A bust that reaches you: everything the operation was built from is seized. The compound is only walls, so it stays. */
-export function strip(s) { Object.assign(s.trade, { size: 0, grade: 0, auto: 0, run: 0 }); s.lines = []; }
+export function strip(s) { const t = s.trade, had = t.size + t.grade + t.auto + t.run + s.lines.length > 0; Object.assign(s.trade, { size: 0, grade: 0, auto: 0, run: 0 }); s.lines = []; return had; }
 export const stepOf = (s, k) => T[k].steps[s.trade[k]];
 export const nextStep = (s, k) => T[k].steps[s.trade[k] + 1];
 export const shielded = (s) => s.trade.run > 0;
@@ -39,5 +39,5 @@ export function answerRunner(s, pay) {
   const j = s.jailed[0] || fail('Nobody is in a cell.'); if (pay) need(s, j.cost); s.jailed.shift();
   if (pay) { s.clean = r2(s.clean - j.cost); note(s, 'Paid for your runner’s lawyer. They said nothing.', -j.cost, 'crime'); return false; }
   if (rand(s) >= j.flip) { note(s, 'Your runner sat in a cell and kept quiet anyway.', 0, 'good'); return false; }
-  s.court += j.fine; strip(s); caught(s); note(s, () => `Your runner talked. It goes on your record, and a ${usd(j.fine)} fine lands on Sunday's bills.`, 0, 'bad'); tell(s, { kind: 'flip', op: j.op, fine: j.fine }); return true;
+  s.court += j.fine; const gone = strip(s); caught(s); note(s, () => `Your runner talked. It goes on your record, and a ${usd(j.fine)} fine lands on Sunday's bills.`, 0, 'bad'); tell(s, { kind: 'flip', op: j.op, fine: j.fine, gone }); return true;
 }

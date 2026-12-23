@@ -315,7 +315,7 @@ function monday(s) {
     } else if (hit) {
       const fine = fineFor(s, slot);
       note(s, () => `Busted. The ${o.name.toLowerCase()} money is gone and a ${usd(fine)} fine lands on Sunday's bills.`, -s.dirty[slot], 'bad');
-      tell(s, { kind: 'caught', op: o.name, lost: s.dirty[slot], fine }); s.dirty[slot] = 0; s.court += fine; strip(s); caught(s);
+      tell(s, { kind: 'caught', op: o.name, lost: s.dirty[slot], fine, gone: strip(s) }); s.dirty[slot] = 0; s.court += fine; caught(s);
     } else note(s, () => `The police passed over your ${o.name.toLowerCase()} this week. The odds were ${pct(chance)}.`);
     s.heat[slot] = 0;
   }
