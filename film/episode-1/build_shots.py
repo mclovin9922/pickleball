@@ -20,16 +20,18 @@ TOMAS = "Tomas (heavy-set man, late 40s, short grey beard, navy waterproof jacke
 ELI = "Eli (man, mid 20s, dark brown skin, curly black hair, red waterproof jacket)"
 PRIYA = "Priya (woman, early 30s, brown skin, short black hair, thin glasses, green waterproof jacket)"
 WES = "Wes (man, mid 50s, white moustache, weathered face, orange waterproof jacket)"
-BEAST = ("the creature: a starved 9-foot humanoid with wet translucent grey-white skin, long hairless skull, "
-         "huge milky eyes, black hooked claws on five-fingered hands, a corroded brass diving-helmet ring "
-         "embedded in its neck")
+BEAST = ("the creature: a 12-foot giant that was once human, more than twice a person's height, with a huge branching "
+         "crown of black coral growing from its long noseless skull and hung with weed, enormous pearl-white eyes, an "
+         "unhinged jaw of long curved glass fangs, translucent pale deep-sea skin, cold green light pulsing inside its "
+         "ribcage and throat, arms so long they reach the ground, five-fingered hands with black hooked claws, torn fins "
+         "hanging from its arms and back like a ragged cloak, and a corroded brass diving-helmet ring grown into its neck")
 SUB = "the compact scuffed white submersible with a round front window and yellow top hatch and ladder rungs"
 BOAT = "a small white research boat"
 
 refs = {
     "crew_a": dict(subject="human", ratio="2752:1536", prompt="Photorealistic lineup of three ocean researchers, full body, plain grey background, soft even light. Left: woman, mid 30s, dark braided hair, sharp features, yellow waterproof jacket. Centre: heavy-set man, late 40s, short grey beard, navy waterproof jacket. Right: man, mid 20s, dark brown skin, curly black hair, red waterproof jacket. All wear dark work trousers and boots, damp and weathered. Realistic skin texture, natural expressions, 50mm lens, no logos, no text."),
     "crew_b": dict(subject="human", ratio="2752:1536", prompt="Photorealistic lineup of two ocean researchers, full body, plain grey background, soft even light. Left: woman, early 30s, brown skin, short black hair, thin-framed glasses, green waterproof jacket. Right: man, mid 50s, white moustache, deeply weathered face, orange waterproof jacket. Both wear dark work trousers and boots, damp and weathered. Realistic skin texture, natural expressions, 50mm lens, no logos, no text."),
-    "beast": dict(subject="object", ratio="2752:1536", prompt="Photorealistic full-body creature reference, plain dark grey background, soft overhead studio light. Emaciated 9-foot humanoid predator crouched on all fours, forelimbs far longer than hind legs, protruding ribs and spine. Wet, translucent grey-white skin like a drowned body, blue veins beneath, patches of salt crust and barnacles on the shoulders and back. Torn fin membranes along the spine, ragged gill slits between the ribs. Long hairless skull, jaw unhinged down to the collarbone, rows of transparent needle teeth, seawater dripping from the mouth. Huge milky eyes with green reflective shine. Five-fingered, human-like hands with torn webbing and black hooked claws. A corroded green-brass diving helmet ring embedded in the neck, skin grown over its edges. Practical creature-effects realism, visible pores, wet highlights, 50mm lens, sharp focus."),
+    "beast": dict(subject="object", ratio="2752:1536", prompt="Photorealistic live-action film still, full body, night, heavy rain, black volcanic beach. " + BEAST[0].upper() + BEAST[1:] + ". Lit by its own green glow and a red flare, practical creature-effects realism, wet translucent skin, visible pores, anamorphic lens, no blood, no text."),
     "sub": dict(subject="object", ratio="2752:1536", prompt="Photorealistic deep-sea research submersible floating at the surface, three-quarter view. Compact, scuffed white hull, large round acrylic front window, yellow top hatch with ladder rungs, two folded robotic arms, four floodlights. A cylindrical steel habitat pod and tubular braces strapped beneath. Realistic wear, rust streaks, no logos, no text."),
     "crane_boat": dict(subject="object", ratio="2752:1536", prompt="Photorealistic small ocean research boat, side view, plain grey background, soft even light. Weathered white hull, small cabin at the left, open working deck at the right with a compact steel deck crane, winch and cable, a few fuel drums lashed to the rail, amber work lamp. Rust streaks, peeling paint, no logos, no text."),
 }
@@ -47,11 +49,11 @@ def shot(id, start, end, light, refs_, still, motion, check="", say=None):
 # Round 1: it attacks
 shot("1a", 0, 3, "lantern", ["crew_a", "crew_b"],
      "Wide view from behind five researchers standing frozen on a grey beach among crates and amber lanterns, all facing a black jungle treeline on the left. Jackets from left to right: orange, green, red, navy, yellow. The treeline is completely dark.",
-     "Slow push in past their shoulders. Nobody moves. High in the black treeline two huge eyes open and reflect bright green, nine feet above the ground.",
-     "Exactly five people; eyes far above head height.", ("The woman in yellow, very quietly,", "Nobody move."))
+     "Slow push in past their shoulders. Nobody moves. High among the black trees, a cold green light pulses once behind the bars of a huge ribcage, like a slow heartbeat, then two enormous pale eyes open far above it. What looked like bare branches is its crown, and it tilts.",
+     "Exactly five people; eyes far above head height; crown reads as branches at first.", ("The woman in yellow, very quietly,", "Nobody move."))
 shot("1b", 3, 5, "dark", ["beast"],
-     "Low view of a black jungle treeline with wet leaves lit by lanterns. Two bright green eye reflections deep between the trunks.",
-     "Explosive. The creature bursts out of the trees at full speed and charges straight over the camera, leaves and wet sand flying. The camera is knocked backward. Heavy motion blur.")
+     "Low view of a black jungle treeline with wet leaves lit by lanterns. A cold green glow pulses deep between the trunks, with a crown of black coral branches just visible above it.",
+     "Explosive. The giant coral-crowned creature bursts out of the trees, snapping trunks, at full speed and charges straight over the camera, leaves and wet sand flying. The camera is knocked backward. Heavy motion blur.")
 shot("1c", 5, 7, "lantern", ["beast", "crew_a"],
      f"Low handheld view of a canvas camp tent hung with glowing lanterns. {BEAST} is in mid-charge at its left side, one long arm raised.",
      "The creature tears straight through the tent from left to right. Canvas, poles and lanterns fly across frame as people in red, navy and yellow jackets dive out of its path.")
@@ -71,14 +73,14 @@ shot("2a", 14, 16, "dark", ["crew_b"],
      f"Medium view, low angle: {PRIYA} on one knee in wet sand, aiming an orange flare gun with both hands toward the left, breathing hard.",
      "She steadies the flare gun and fires. A blinding red flash lights her face and the rain, and the recoil kicks her arms up.")
 shot("2b", 16, 19, "dark", ["beast"],
-     f"Low angle, lit entirely by harsh burning red flare light and drifting smoke: {BEAST} rears up to its full nine feet, arms spread, head turned aside from the light.",
-     "A burning red flare strikes its chest and showers sparks. It recoils, then its head snaps back to camera. Seawater pours between transparent needle teeth as its jaw drops unnaturally low, to its collarbone, and it screams. Fast push in.",
+     f"Low angle, lit entirely by harsh burning red flare light and drifting smoke: {BEAST} rears up to its full twelve feet, arms spread, head turned aside from the light.",
+     "A burning red flare strikes its chest and showers sparks. It recoils, then its head snaps back to camera. Green light floods up its throat and seawater pours between glass fangs as its jaw drops unnaturally low, to its collarbone, and it screams. Fast push in.",
      "HERO SHOT. First clear look: face matches reference, brass ring visible, five fingers, no blood.")
 shot("2c", 19, 21, "fire", ["crew_a"],
      f"Side view: {ELI} hurls a red fuel can with both hands toward the left. A burning flare lies on the sand near where it will land.",
      "The can bursts on the burning flare and a wall of fire rips across the beach from front to back. He throws up an arm against the heat and stumbles back.")
 shot("2d", 21, 24, "fire", ["beast"],
-     "A tall wall of roaring orange fire across a dark beach, seen from the front, heat haze and sparks. A huge thin shadow stands motionless behind the flames.",
+     "A tall wall of roaring orange fire across a dark beach, seen from the front, heat haze and sparks. A huge thin shadow with a branching crown stands motionless behind the flames, green light pulsing in its chest.",
      f"A beat of stillness. Then {BEAST} leaps straight through the wall of fire toward the camera, trailing flame and steam, and lands on all fours with enormous weight. Slow motion as it breaks through, full speed on landing.")
 shot("2e", 24, 26, "fire", ["crew_b"],
      f"{PRIYA}, firelit, has just thrown an orange flare gun to the right, arm still outstretched. A tall clawed shadow is falling across her from the left.",
@@ -125,7 +127,7 @@ shot("4b", 50, 53, "fire", ["crew_a", "sub"],
      "Three marks, left forearm.", ("The young man, whispering,", "No. No way."))
 shot("4c", 53, 57, "fire", ["beast"],
      f"Long lens across black water. {BEAST} strides upright out of a wall of burning wreckage onto the wet edge of the beach, a snapped steel cable trailing from the brass ring in its neck, skin smoking. A small wave slides toward its claws.",
-     "It walks out of the fire toward the camera, unstoppable. Then a small wave touches its claws and it flinches, trembles, and scrambles backward like a frightened animal, staring at the water.",
+     "It walks out of the fire toward the camera, unstoppable. Then a small wave touches its claws and it flinches, the green light in its chest flickers and dims, and it scrambles backward like a frightened animal, staring at the water.",
      "HERO SHOT. The change from unstoppable to terrified must be clear.")
 shot("4d", 57, 60, "dark", ["sub"],
      f"High overhead view straight down: {SUB} alone and tiny in the middle of flat black water, three small figures on top. Orange firelight at the left edge of frame.",
