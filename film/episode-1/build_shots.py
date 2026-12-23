@@ -1,4 +1,4 @@
-"""Writes shots.json: Episode 1 as 24 separate shots, timed to the series bible.
+"""Writes shots.json: Episode 1 as one 60-second fight.
 
 Every shot has its own first frame. The video model treats the start image as
 the literal first frame, so each still shows how the shot BEGINS.
@@ -31,6 +31,7 @@ refs = {
     "crew_b": dict(subject="human", ratio="2752:1536", prompt="Photorealistic lineup of two ocean researchers, full body, plain grey background, soft even light. Left: woman, early 30s, brown skin, short black hair, thin-framed glasses, green waterproof jacket. Right: man, mid 50s, white moustache, deeply weathered face, orange waterproof jacket. Both wear dark work trousers and boots, damp and weathered. Realistic skin texture, natural expressions, 50mm lens, no logos, no text."),
     "beast": dict(subject="object", ratio="2752:1536", prompt="Photorealistic full-body creature reference, plain dark grey background, soft overhead studio light. Emaciated 9-foot humanoid predator crouched on all fours, forelimbs far longer than hind legs, protruding ribs and spine. Wet, translucent grey-white skin like a drowned body, blue veins beneath, patches of salt crust and barnacles on the shoulders and back. Torn fin membranes along the spine, ragged gill slits between the ribs. Long hairless skull, jaw unhinged down to the collarbone, rows of transparent needle teeth, seawater dripping from the mouth. Huge milky eyes with green reflective shine. Five-fingered, human-like hands with torn webbing and black hooked claws. A corroded green-brass diving helmet ring embedded in the neck, skin grown over its edges. Practical creature-effects realism, visible pores, wet highlights, 50mm lens, sharp focus."),
     "sub": dict(subject="object", ratio="2752:1536", prompt="Photorealistic deep-sea research submersible floating at the surface, three-quarter view. Compact, scuffed white hull, large round acrylic front window, yellow top hatch with ladder rungs, two folded robotic arms, four floodlights. A cylindrical steel habitat pod and tubular braces strapped beneath. Realistic wear, rust streaks, no logos, no text."),
+    "crane_boat": dict(subject="object", ratio="2752:1536", prompt="Photorealistic small ocean research boat, side view, plain grey background, soft even light. Weathered white hull, small cabin at the left, open working deck at the right with a compact steel deck crane, winch and cable, a few fuel drums lashed to the rail, amber work lamp. Rust streaks, peeling paint, no logos, no text."),
 }
 
 shots = []
@@ -42,97 +43,92 @@ def shot(id, start, end, light, refs_, still, motion, check="", say=None):
     if say: s["dialogue"] = dict(who=say[0], line=say[1])
     shots.append(s)
 
-# 1 Arrival
-shot("1a", 0, 4, "dusk", ["sub"],
-     f"High aerial of a remote black volcanic island. Dense dark jungle on the left, narrow grey beach in the centre with a tiny cluster of amber lanterns, sea on the right. {BOAT} is moored near shore; well beyond it, about 40 metres farther out, floats {SUB}, tiny, over water that changes in a hard line from green to black. Heavy cloud.",
-     "Slow aerial push toward the island, drifting right from the lantern-lit beach past the moored boat to the white submersible floating over black water. Waves roll gently.",
-     "Submersible clearly farther out than the boat; water changes from green to black.")
-shot("1b", 4, 7, "dusk", ["crew_a", "crew_b"],
-     f"Waist-height handheld view on a grey beach beside a canvas tent and equipment crates. {WES} stands with arms spread wide, miming the size of a huge fish. {ELI} beside him is laughing. {PRIYA} shakes her head, smiling. Exactly three people.",
-     "Handheld camera moves between them. The older man in orange finishes miming a huge fish, the young man in red laughs, the woman in green shakes her head and smiles. Canvas flaps in the wind.",
-     "Exactly three people, correct jackets.")
-shot("1c", 7, 10, "dusk", ["crew_a"],
-     f"{INES} stands apart at the water's edge in medium shot, facing right toward the sea, with a faint smile. Far behind her, out of focus on the left, are amber lanterns and {TOMAS} checking a mooring rope.",
-     "Slow push in toward the woman in yellow as she stares at the black water and her smile fades. An older man's voice is heard off screen behind her. She does not speak.",
-     "Her lips stay closed.", ("The off-screen older man", "Tomorrow, we make history."))
-# 2 The quiet
-shot("2a", 10, 12, "lantern", ["sub"],
-     f"Camera exactly at the waterline beside {SUB}. A steel cylindrical pod with a dark round window is strapped beneath the hull, half visible under the surface.",
-     "Locked camera at the waterline. Small black waves slap the hull and wash over the lens. The pod's round window stays black.")
-shot("2b", 12, 15, "lantern", ["crew_b"],
-     f"Inside a canvas tent lit by one lantern, {PRIYA} crouches at a battered field radio, one hand on the dial, looking down at it.",
-     "Close on her hand turning the radio dial, tilting up to her face. She frowns, goes completely still, and slowly lifts her head to listen.")
-shot("2c", 15, 20, "dark", ["crew_b"],
-     f"Over-the-shoulder view from behind {PRIYA}, holding a flashlight toward a dense black jungle treeline. The beam lights wet leaves and drifting rain. Deep darkness between the trees. No creature visible.",
-     "Very slow push in past her shoulder. Her flashlight beam sweeps across the black treeline, passes a dark gap, stops, and slowly returns. In the gap two huge eyes reflect bright green, nine feet above the ground, unblinking. They tilt slightly. No body and no face can be seen.",
-     "Eyes only, far higher than a person's.", ("The woman, whispering,", "Wes?"))
-# 3 The attack
-shot("3a", 20, 22, "dark", ["beast"],
-     "First-person view of a flashlight beam on a black jungle treeline. Two bright green eye reflections, low to the ground now, between wet leaves.",
-     "The green eyes rush forward. A huge pale shape bursts out of the leaves straight at the camera, which whips backward and loses its balance. Heavy motion blur; the creature is never clearly seen.")
-shot("3b", 22, 24, "lantern", [],
-     "Low handheld view across wet sand of a canvas camp tent with three glowing amber lanterns hanging from it. Black jungle behind on the left.",
-     "Violent low handheld shot. Something huge tears through the tent from left to right and it collapses. Lanterns fall and go out one by one until it is almost dark.")
-shot("3c", 24, 26, "dark", ["crew_a", "crew_b"],
-     f"Side view, near silhouettes against one last lantern: {WES} has both hands on the shoulder of {INES}, pushing her clear. Darkness on the left.",
-     "The man in orange shoves the woman in yellow out of frame to the right. A long pale arm reaches from the darkness on the left, closes around him and pulls him backward out of sight. Silhouettes only, nothing graphic.",
-     "No visible injury.", ("The man", "Run!"))
-shot("3d", 26, 30, "dark", ["beast"],
-     "Ground-level view on wet grey sand. A dropped flashlight in the foreground, blurred by its spin, throws a hard beam across torn canvas, a broken lantern and one set of pale five-fingered claws. The rest is black.",
-     f"Ground level. The flashlight spins on the sand, its beam sweeping over canvas and pale claws, then stops on the face of {BEAST}. Seawater pours between transparent needle teeth. Fast push in as its jaw drops unnaturally low, to its collarbone, and it screams at the camera.",
-     "HERO SHOT. Face matches the beast reference; five fingers; no blood.")
-# 4 The run
-shot("4a", 30, 32, "dark", ["crew_a"],
-     "Low side-tracking view at ankle height: three pairs of work boots sprinting left to right through wet sand, hems of navy, red and yellow jackets at the top of frame.",
-     "Very fast low tracking shot racing alongside the boots, left to right. Wet sand sprays at the lens.",
+# ---- One continuous fight: beach, then boat, then waterline. Always left to right. ----
+# Round 1: it attacks
+shot("1a", 0, 3, "lantern", ["crew_a", "crew_b"],
+     "Wide view from behind five researchers standing frozen on a grey beach among crates and amber lanterns, all facing a black jungle treeline on the left. Jackets from left to right: orange, green, red, navy, yellow. The treeline is completely dark.",
+     "Slow push in past their shoulders. Nobody moves. High in the black treeline two huge eyes open and reflect bright green, nine feet above the ground.",
+     "Exactly five people; eyes far above head height.", ("The woman in yellow, very quietly,", "Nobody move."))
+shot("1b", 3, 5, "dark", ["beast"],
+     "Low view of a black jungle treeline with wet leaves lit by lanterns. Two bright green eye reflections deep between the trunks.",
+     "Explosive. The creature bursts out of the trees at full speed and charges straight over the camera, leaves and wet sand flying. The camera is knocked backward. Heavy motion blur.")
+shot("1c", 5, 7, "lantern", ["beast", "crew_a"],
+     f"Low handheld view of a canvas camp tent hung with glowing lanterns. {BEAST} is in mid-charge at its left side, one long arm raised.",
+     "The creature tears straight through the tent from left to right. Canvas, poles and lanterns fly across frame as people in red, navy and yellow jackets dive out of its path.")
+shot("1d", 7, 10, "lantern", ["crew_b", "beast"],
+     f"Side view on the beach. {WES}, furious and unafraid, swings a long steel boathook with both hands from the right. {BEAST} towers over him on the left, claws spread.",
+     "He roars and slams the boathook into the creature's shoulder with full bodyweight. It staggers sideways, sand spraying. He steps forward and swings again. Handheld, fast, brutal weight.",
+     "The hit has real impact; no blood.", ("The man, shouting,", "Come on, then!"))
+shot("1e", 10, 12, "lantern", ["beast"],
+     f"Close view of {BEAST}, its five-fingered clawed hand clamped around the steel shaft of a boathook, stopped dead in mid-swing.",
+     "The creature holds the boathook perfectly still, then bends the steel shaft in one hand until it snaps. Its head turns slowly toward the camera.")
+shot("1f", 12, 14, "dark", ["crew_b"],
+     f"Near silhouettes against one last lantern: {WES} holds half a broken steel pole, facing a tall thin shadow on the left.",
+     "A long pale arm sweeps out of the dark and drags the man backward out of frame to the left in an instant. The lantern goes out. Silhouettes only, nothing graphic.",
+     "No visible injury.")
+# Round 2: they fight back with fire
+shot("2a", 14, 16, "dark", ["crew_b"],
+     f"Medium view, low angle: {PRIYA} on one knee in wet sand, aiming an orange flare gun with both hands toward the left, breathing hard.",
+     "She steadies the flare gun and fires. A blinding red flash lights her face and the rain, and the recoil kicks her arms up.")
+shot("2b", 16, 19, "dark", ["beast"],
+     f"Low angle, lit entirely by harsh burning red flare light and drifting smoke: {BEAST} rears up to its full nine feet, arms spread, head turned aside from the light.",
+     "A burning red flare strikes its chest and showers sparks. It recoils, then its head snaps back to camera. Seawater pours between transparent needle teeth as its jaw drops unnaturally low, to its collarbone, and it screams. Fast push in.",
+     "HERO SHOT. First clear look: face matches reference, brass ring visible, five fingers, no blood.")
+shot("2c", 19, 21, "fire", ["crew_a"],
+     f"Side view: {ELI} hurls a red fuel can with both hands toward the left. A burning flare lies on the sand near where it will land.",
+     "The can bursts on the burning flare and a wall of fire rips across the beach from front to back. He throws up an arm against the heat and stumbles back.")
+shot("2d", 21, 24, "fire", ["beast"],
+     "A tall wall of roaring orange fire across a dark beach, seen from the front, heat haze and sparks. A huge thin shadow stands motionless behind the flames.",
+     f"A beat of stillness. Then {BEAST} leaps straight through the wall of fire toward the camera, trailing flame and steam, and lands on all fours with enormous weight. Slow motion as it breaks through, full speed on landing.")
+shot("2e", 24, 26, "fire", ["crew_b"],
+     f"{PRIYA}, firelit, has just thrown an orange flare gun to the right, arm still outstretched. A tall clawed shadow is falling across her from the left.",
+     "The flare gun spins away to the right. The shadow swallows her completely and the frame goes dark. She is never touched on screen.",
+     "Shadow only.", ("The woman, shouting,", "Ines!"))
+# Round 3: the boat
+shot("3a", 26, 28, "fire", ["crew_a"],
+     "Low side-tracking view at ankle height: three pairs of work boots sprinting left to right through wet sand, hems of navy, red and yellow jackets at the top of frame, fire behind.",
+     "Very fast low tracking shot racing alongside. A hand in a yellow sleeve snatches an orange flare gun off the sand without slowing.",
      "Movement is left to right.")
-shot("4b", 32, 35, "dark", ["crew_a", "beast"],
-     f"Long-lens view of three terrified people sprinting toward camera along a wet beach: {ELI}, {TOMAS} and {INES}. Behind them, compressed by the lens, {BEAST} gallops on all fours. Jungle on the left, sea on the right.",
-     "The camera moves backward ahead of them as they sprint toward it. Behind them the creature gallops with a heavy lurching stride, throwing sand and closing quickly.",
-     "The creature has real weight and is gaining.")
-shot("4c", 35, 38, "dark", ["crew_a", "beast"],
-     f"Side view of the deck of {BOAT}. On the far right {INES} is leaping off the edge toward the sea. Behind her on the left, a long pale arm with black hooked claws reaches for her left forearm.",
-     "Extreme slow motion. The woman in yellow leaps off the deck to the right as black claws catch and tear her left jacket sleeve. She falls clear toward the water. No blood.",
-     "LEFT forearm; sleeve tears; no blood.")
-shot("4d", 38, 40, "dark", ["beast"],
-     f"Wide view from the water of {BOAT}, dark against a black island. {BEAST} is in mid-leap onto the deck, about to hit the cabin. One lamp glows in the cabin window.",
-     "Locked wide shot. The creature smashes through the boat's cabin. The hull splits, wood and glass burst outward, and spilled fuel ignites in a bloom of orange flame.")
-# 5 The swim
-shot("5a", 40, 42, "fire", ["crew_a"],
-     "Underwater, looking up from below. Three people in red, navy and yellow jackets have just plunged in, surrounded by bubbles. The rippling surface above is beginning to glow orange.",
-     "Underwater looking up. Orange firelight blooms across the surface as the three kick upward through clouds of bubbles.")
-shot("5b", 42, 44, "fire", ["crew_a", "sub"],
-     f"Camera half submerged. Above water, {ELI}, {TOMAS} and {INES} swim to the right toward {SUB}. A burning research boat is behind them on the left. Below the waterline their legs hang over total blackness. Water drops on the lens.",
-     "Half-submerged camera, waves slapping the lens. The three struggle through the water to the right toward the submersible while the boat burns behind them.")
-shot("5c", 44, 46, "fire", [],
-     "Directly overhead, looking straight down through dark clear water. Three tiny swimmers in red, navy and yellow move right, just reaching a hard edge where pale seabed drops into absolute black.",
-     "Locked overhead shot. The three tiny swimmers cross the hard line from pale seabed to pure black. Orange firelight flickers from the left.")
-shot("5d", 46, 48, "fire", ["crew_a"],
-     f"Water-level close view: {ELI} struggles to keep his face above the waves, choking. {TOMAS} has turned back and is reaching for his collar.",
-     "Handheld at water level. The bearded man grabs the young man's collar and hauls him along to the right.",
-     "", ("The bearded man, gasping,", "I've got you. Kick!"))
-shot("5e", 48, 50, "fire", [],
-     "Underwater from far below, looking up at three small swimmer silhouettes against a faint orange surface. Everything beneath them is black. Nothing else is visible.",
-     "Almost still. Far below the swimmers, a vast shape slightly darker than the water slides slowly across the frame, barely perceptible. The swimmers do not notice.",
-     "If you can tell what the shape is, it is too visible.")
-# 6 The waterline
-shot("6a", 50, 52, "fire", ["crew_a", "sub"],
-     f"Close handheld on the side of {SUB}. {INES}, soaked, her LEFT jacket sleeve torn with three thin scratch marks on the forearm, grips the yellow ladder rungs and reaches back down for {ELI} in the water.",
-     "Handheld. She hauls herself up the rungs and drags the coughing young man in red up after her. Water streams off everything.",
-     "Three marks, left forearm.")
-shot("6b", 52, 54, "fire", ["crew_a"],
-     f"{INES}, {TOMAS} and {ELI} crouch soaked and shivering on a white hull, all turned to look left past the camera, braced and terrified. Firelight on their wet faces.",
-     "Slow push in on their faces as terror slowly becomes confusion. Firelight flickers.",
-     "", ("The young man", "Why did it stop?"))
-shot("6c", 54, 57, "fire", ["beast"],
-     f"Long lens across black water toward a narrow beach. {BEAST} stands upright and hunched at the very edge of the sea, lit orange by fire, leaning back. A small wave slides toward its claws. Black jungle and smoke behind.",
-     "Very slow push in. The small wave slides up and touches its claws. It flinches, trembles, and pulls its foot back like a frightened animal, body leaning away from the water.",
-     "HERO SHOT. Frightened, not angry.")
-shot("6d", 57, 58, "fire", ["beast"],
-     f"Extreme close-up of the upper face of {BEAST}. Its milky eyes are wide with fear, looking down and past the camera. Firelight glints on wet skin. Its mouth is closed.",
-     "The creature slowly backs away, eyes fixed in terror on something below and beyond the camera. Very little movement.")
-shot("6e", 58, 60, "dark", ["sub"],
-     f"High overhead view straight down: {SUB} alone and tiny in the middle of flat black water, three small figures on top. Faint orange firelight at the left edge of frame.",
+shot("3b", 28, 31, "fire", ["crew_a", "beast"],
+     f"Long-lens view of {ELI}, {TOMAS} and {INES} sprinting toward camera along a wet beach. Behind them, huge and close, {BEAST} gallops on all fours, skin smoking. Fire behind it.",
+     "The camera races backward ahead of them. The creature gallops with a heavy lurching stride, swiping at them, smashing crates aside, closing to arm's length.",
+     "Real weight; it is gaining.")
+shot("3c", 31, 34, "fire", ["crew_a", "beast", "crane_boat"],
+     f"Side view of the deck of the research boat. {TOMAS} on the right hauls a lever on a small deck crane. A heavy steel crate hangs from its cable. On the left {BEAST} is leaping from the beach toward the deck, claws out.",
+     "He yanks the lever. The steel crate swings across the deck and smashes into the creature in mid-air, hammering it sideways into the cabin wall. The whole boat rocks and glass bursts.",
+     "The crate connects; the boat reacts to the weight.")
+shot("3d", 34, 37, "fire", ["crew_a", "beast"],
+     f"Tight handheld view on a tilting boat deck in rain. {INES} is on her back against the rail on the right, holding a steel cable hook. {BEAST} crouches over her, its face close to hers, seawater dripping. The corroded brass ring in its neck is inches from the hook.",
+     "It snaps at her and she wrenches aside. She lunges up and slams the cable hook through the brass ring in its neck. It locks with a jolt and the creature freezes.",
+     "Hook goes through the brass ring.")
+shot("3e", 37, 39, "fire", ["crew_a", "beast"],
+     f"Close view: black hooked claws catching the LEFT yellow jacket sleeve of {INES}. Her face behind, teeth gritted.",
+     "Extreme slow motion. The claws rake across her left forearm and tear the yellow sleeve open as she twists free. No blood.",
+     "LEFT forearm; no blood.")
+shot("3f", 39, 42, "fire", ["crew_a", "beast", "crane_boat"],
+     f"Wide view along the boat deck. {TOMAS} at the winch controls on the right. A steel cable runs taut from the crane to the brass ring in the neck of {BEAST}, which is lunging to the right at full stretch.",
+     "The winch screams and the cable snaps tight. The creature is ripped off its feet and dragged backward across the deck to the left, claws gouging the planks, thrashing.",
+     "Dragged to the left by the ring.", ("The bearded man, shouting,", "Jump!"))
+shot("3g", 42, 45, "fire", ["crew_a"],
+     f"Side view at the stern: {INES} in mid-leap off the right side of the boat, twisted back toward the left, aiming an orange flare gun behind her. {ELI} and {TOMAS} are already falling toward the water below.",
+     "Slow motion. In mid-air she fires. A red flare streaks back to the left across the deck toward leaking fuel drums as she falls toward the sea.")
+shot("3h", 45, 48, "fire", ["crane_boat", "beast"],
+     f"Wide view from the water of the research boat at night, dark against a black island. {BEAST} is chained by its neck to the deck crane, straining. A red flare lands beside fuel drums.",
+     "Locked wide shot. The boat explodes. A fireball swallows the deck and the creature, the shockwave races over the water toward the camera, and burning wreckage rains down.")
+# The turn
+shot("4a", 48, 50, "fire", ["crew_a"],
+     "Underwater, looking up from below. Three people in red, navy and yellow jackets hang in clouds of bubbles under a ceiling of orange fire. Below them is total blackness.",
+     "Sudden calm. They drift, stunned, then kick for the surface as burning debris hisses into the water around them.")
+shot("4b", 50, 53, "fire", ["crew_a", "sub"],
+     f"{INES}, {TOMAS} and {ELI} crouch soaked and gasping on top of {SUB}, looking left past the camera. Her LEFT sleeve is torn with three thin scratch marks. Firelight on their faces.",
+     "Slow push in. They start to smile, thinking they have won. Then all three smiles die as they see something.",
+     "Three marks, left forearm.", ("The young man, whispering,", "No. No way."))
+shot("4c", 53, 57, "fire", ["beast"],
+     f"Long lens across black water. {BEAST} strides upright out of a wall of burning wreckage onto the wet edge of the beach, a snapped steel cable trailing from the brass ring in its neck, skin smoking. A small wave slides toward its claws.",
+     "It walks out of the fire toward the camera, unstoppable. Then a small wave touches its claws and it flinches, trembles, and scrambles backward like a frightened animal, staring at the water.",
+     "HERO SHOT. The change from unstoppable to terrified must be clear.")
+shot("4d", 57, 60, "dark", ["sub"],
+     f"High overhead view straight down: {SUB} alone and tiny in the middle of flat black water, three small figures on top. Orange firelight at the left edge of frame.",
      "Completely still overhead camera. The tiny submersible rises gently, as if something enormous has passed beneath it, and smooth rings spread outward over the black water.")
 
 out = pathlib.Path(__file__).with_name("shots.json")

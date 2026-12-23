@@ -2,7 +2,7 @@
 """Synthesises the Episode 1 sound bed (work/soundtrack.wav): 60 s, 48 kHz stereo.
 
 Everything is generated from noise and oscillators, so there is nothing to license.
-Cue times follow the bible. Dialogue comes with the video clips and is not in here.
+Cue times follow build_shots.py. Dialogue comes with the video clips and is not in here.
 """
 import pathlib, wave
 import numpy as np
@@ -51,38 +51,30 @@ reverb /= np.sqrt((reverb ** 2).sum())
 def wet(x, a=0.35): return np.r_[x, np.zeros(len(reverb) - 1)] + a * fftconvolve(x, reverb)
 
 
-# --- continuous beds. 40-42 s, 44-46 s and 48-50 s are underwater or nearly so; 57 s on is silence.
+# --- continuous beds. 48-50 s is underwater; 57 s on is silence but for the last note.
 bed(lambda: norm(band(noise(T), 120, 700)) * wobble(.35, 1, .5),
-    [(0, .30), (10, .24), (13.9, .22), (14.3, .10), (20, .10), (20.2, .3), (34, .3), (37, .02), (37.9, .02), (38, .3),
-     (39.9, .3), (40, 0), (41.9, 0), (42, .22), (44, .1), (46, .22), (47.9, .2), (48, 0), (50, .22), (54, .14), (57, .02), (58, 0), (60, 0)])
+    [(0, .10), (3, .10), (3.1, .3), (36.9, .3), (37, .03), (38.8, .03), (39, .3), (42, .06), (44.8, .06), (45, .3), (47.95, .25), (48, 0),
+     (49.9, 0), (50, .2), (55, .14), (57, .02), (58, 0), (60, 0)])
 swell = .25 + .75 * np.clip(np.sin(2 * np.pi * t / 6.3 - 1), 0, 1) ** 2
 bed(lambda: norm(band(noise(T), 250, 5000)) * swell,
-    [(0, .10), (4, .16), (10, .16), (12, .05), (20, .05), (30, .2), (36.9, .2), (37, .02), (38, .2), (39.9, .2),
-     (40, 0), (41.9, 0), (42, .22), (44, .06), (46, .22), (47.9, .22), (48, 0), (50, .14), (54, .12), (57, .02), (57.6, 0), (60, 0)])
+    [(0, .05), (3, .06), (26, .14), (36.9, .2), (37, .02), (38.9, .02), (39, .2), (47.9, .2), (48, 0), (49.9, 0), (50, .16), (55, .14), (57, .02), (57.6, 0), (60, 0)])
 bed(lambda: norm(sosfilt(butter(2, 3500, "high", fs=SR, output="sos"), noise(T))),
-    [(0, .02), (10, .035), (15, .06), (20, .06), (36.9, .06), (37, .005), (38, .06), (39.9, .06), (40, 0), (41.9, 0),
-     (42, .05), (47.9, .05), (48, 0), (50, .05), (56, .03), (57, 0), (60, 0)])
-# insects, cut dead at 14.0 s
+    [(0, .05), (36.9, .05), (37, .005), (39, .05), (47.9, .05), (48, 0), (49.9, 0), (50, .05), (56, .03), (57, 0), (60, 0)])
+# insects, cut dead at 1.4 s
 ins = np.zeros(N)
 for f, r in ((4150, 17), (4730, 23), (5320, 13), (3650, 31)):
     ins += np.sin(2 * np.pi * f * t) * np.clip(np.sin(2 * np.pi * r * t + r), 0, 1) ** 3 * wobble(.4, 1, 1.3)
-mix += (norm(ins) * env([(0, 0), (4, .02), (10, .06), (12, .13), (14, .13), (14.015, 0), (60, 0)]))[:, None]
-# radio static
-st = norm(band(noise(T), 500, 3200)) * (.5 + .5 * wobble(0, 1, 9))
-mix += (st * env([(0, 0), (12, 0), (12.05, .15), (14, .12), (15, .06), (15.05, 0), (60, 0)]))[:, None]
-# underwater rumble and the sub-bass presence below
-bed(lambda: norm(low(noise(T), 140, 4)),
-    [(0, 0), (39.95, 0), (40, .6), (41.9, .5), (42, .05), (44, .25), (46, .08), (47.9, .08), (48, .55), (49.9, .55), (50, 0), (60, 0)])
-hum = np.sin(2 * np.pi * 41 * t) + .6 * np.sin(2 * np.pi * 61.7 * t + 1)
-mix += (norm(hum) * env([(0, 0), (16, 0), (20, .12), (20.1, 0), (43.5, 0), (46, .2), (48, .14), (49, .5), (50, .1), (51, 0), (60, 0)]))[:, None]
-# fire, from the ignition on
+mix += (norm(ins) * env([(0, .14), (1.4, .14), (1.415, 0), (60, 0)]))[:, None]
+# underwater rumble, and the presence below
+bed(lambda: norm(low(noise(T), 140, 4)), [(0, 0), (47.95, 0), (48, .6), (49.9, .5), (50, 0), (60, 0)])
+# fire: the beach from 19.5 s, the boat from 45.3 s
 fire = norm(band(noise(T), 80, 900)) * wobble(.4, 1, 7)
 pops = np.zeros(N)
-for i in rng.integers(38 * SR, 57 * SR, 420):
+for i in rng.integers(int(19.5 * SR), 57 * SR, 800):
     c = norm(band(noise(.02), 900, 7000)) * np.exp(-tone(.02) / .004) * rng.uniform(.2, 1)
     pops[i:i + len(c)] += c
-mix += ((fire * .5 + pops * .35) * env([(0, 0), (38.6, 0), (39, .5), (39.9, .5), (40, .03), (41.9, .03), (42, .4), (44, .2), (46, .35),
-                                         (47.9, .3), (48, .02), (49.9, .02), (50, .22), (54, .22), (56, .1), (57, 0), (60, 0)]))[:, None] * [1.1, .7]
+mix += ((fire * .5 + pops * .35) * env([(0, 0), (19.5, 0), (19.8, .5), (26, .4), (31, .2), (36.9, .2), (37, .02), (39, .2), (42, .06),
+                                         (45.2, .06), (45.6, .5), (47.9, .5), (48, .03), (49.9, .03), (50, .3), (55, .25), (56.5, .08), (57, 0), (60, 0)]))[:, None] * [1.1, .7]
 
 
 # --- spot effects
@@ -137,43 +129,71 @@ def groan(d=2.0, f0=62):
     s = np.tanh(3 * np.sin(2 * np.pi * np.cumsum(f) / SR)) + .5 * np.sin(2 * np.pi * np.cumsum(f * 3.97) / SR)
     return norm(low(s, 900) * np.sin(np.pi * x / d) ** .7)
 
-put(thunder(), .3, .35, -.3); put(thunder(), 5.5, .16, .3)
-for at in (2.4, 3.5): put(groan(.7, 170), at, .035, .5)                      # rope creak
-for at in (4.8, 6.1, 8.3): put(norm(low(noise(.4), 500) * decay(.4, .08)), at, .12, -.4)   # canvas
-for at in (10.15, 10.8, 11.35): put(norm(low(noise(.5), 420) * decay(.5, .1)), at, .35)    # water on metal
-clicks(17.6, 19.8, 2.5, 5, .10, .22)
-# attack
-put(crash(.9, 200, 5000, 60), 20.0, .7, -.4); put(boom(), 20.05, .7); put(wet(scream(.5)), 20.9, .10, .2)
-put(crash(1.3, 300, 7000, 70), 22.0, .6, -.2); put(boom(1), 22.1, .5)
-for at, p in ((22.7, -.4), (23.2, .3), (23.7, 0)): put(wet(glass()), at, .16, p)
-put(boom(1.2, 38), 25.1, .7, -.3); put(crash(.5, 150, 2500, 25), 25.1, .35, -.6)
-for k in range(9): put(norm(band(noise(.09), 1500, 6000) * decay(.09, .03)), 26 + k * .19 * (1 + k * .03), .10 - k * .006, np.sin(k * 1.7) * .7)
-clicks(26.3, 28.1, 4, 6, .16, .28)
-put(wet(scream(2.1), .5), 28.2, .62); put(boom(2, 40), 28.2, .6)
-# run
-at, k = 30.0, 0
-while at < 36.4:
-    put(step(1 if at < 35 else 2.2), at, .32, .15 * (-1) ** k); at += .115 * rng.uniform(.8, 1.2); k += 1
-at = 32.0
-while at < 36.6:                                                            # heavy uneven gallop
-    for o in (0, .11, .3): put(boom(.35, 55), at + o, .32 + .06 * (at - 32), -.4)
-    at += .56 - .03 * (at - 32)
-clicks(31.5, 36.7, 5, 16, .10, .26)
-put(splash(), 36.2, .4, .5); put(splash(), 36.55, .4, .6)
-for o, g in ((0, 1), (.2, .7)): put(boom(.6, 44), 37.25 + o, .75 * g)        # one heartbeat
-put(crash(1.6, 150, 7000, 110), 38.0, .85, -.1); put(boom(2.4, 36), 38.0, .95); put(wet(glass(1.5)), 38.1, .22, .2)
-woosh = norm(low(noise(1.7), 600)) * np.interp(tone(1.7), [0, .35, 1.7], [0, 1, .15]); put(woosh, 38.6, .7)
+def swish(d=.35):
+    return norm(band(noise(d), 300, 2600) * np.sin(np.pi * tone(d) / d) ** 3)
+def clang(d=1.6, f=210):
+    x = tone(d)
+    return norm(sum(np.sin(2 * np.pi * f * r * x + r) * np.exp(-x * (2.5 + r)) / (1 + .25 * r) for r in (1, 2.76, 5.4, 8.93, 11.3))
+                + .8 * band(noise(d), 1000, 8000) * decay(d, .02))
+def flare(d=1.5):
+    return norm(band(noise(d), 1500, 9000) * decay(d, .5) + 2.5 * low(noise(d), 500) * decay(d, .05))
+def whoosh(d=1.7): return norm(low(noise(d), 700)) * np.interp(tone(d), [0, d * .2, d], [0, 1, .1])
+def winch(d):
+    x = tone(d); f = np.interp(x, [0, d], [180, 620])
+    return norm(np.tanh(2 * np.sin(2 * np.pi * np.cumsum(f) / SR)) * (.7 + .3 * np.sin(2 * np.pi * 38 * x)) + .4 * norm(band(noise(d), 1200, 6000)))
+def hit(at, g=.8, pan=0.0): put(boom(.9, 46), at, g, pan); put(crash(.4, 200, 4000, 25), at, g * .5, pan)
+
+# round 1
+clicks(1.7, 2.9, 2, 5, .10, .2)
+put(crash(.8, 200, 5000, 60), 3.0, .75, -.4); hit(3.05); put(wet(scream(.9)), 3.5, .3)
+put(crash(1.3, 300, 7000, 70), 5.0, .7, -.1); hit(5.1, .6)
+for at, p in ((5.5, -.4), (6.0, .4), (6.5, 0)): put(wet(glass()), at, .16, p)
+put(swish(), 7.5, .4, .3); put(wet(clang()), 7.8, .35); hit(7.8, .8)
+put(swish(), 9.1, .4, .3); put(wet(clang(1.4, 180)), 9.4, .4); hit(9.4, .85)
+put(swish(), 9.75, .4); put(clang(.4, 240), 10.0, .3); clicks(10.4, 11.3, 3, 4, .12, .12, 0)
+put(wet(groan(.7, 150)), 10.7, .22); put(wet(clang(1.2, 330)), 11.4, .42)
+put(swish(.3), 12.6, .5, -.3); hit(12.85, .9, -.5); put(wet(glass(.8)), 13.2, .12)
+# round 2
+put(flare(1.7), 14.9, .6); hit(16.1, .5); put(norm(band(noise(1.6), 3000, 10000)) * decay(1.6, .6), 16.1, .16)
+put(wet(scream(2.0), .5), 17.0, .66); put(boom(2, 40), 17.0, .6)
+put(swish(.4), 19.2, .35, .4); put(clang(.5, 260), 19.5, .16); put(whoosh(1.6), 19.6, .85); put(boom(1.6, 36), 19.6, .8)
+clicks(21.0, 22.1, 3, 2, .16, .10, 0)
+put(whoosh(1.2), 22.4, .8); put(wet(scream(.8)), 22.5, .35); hit(23.4, .95)
+put(swish(.5), 24.3, .25, .5); clicks(24.6, 25.5, 5, 14, .12, .28); hit(25.7, .8, -.3)
+# round 3
+at, k = 26.0, 0
+while at < 31:
+    put(step(), at, .32, .15 * (-1) ** k); at += .115 * rng.uniform(.8, 1.2); k += 1
+at = 26.6
+while at < 31:
+    for o in (0, .11, .3): put(boom(.35, 55), at + o, .34 + .05 * (at - 26.6), -.4)
+    at += .54 - .03 * (at - 26.6)
+clicks(27, 31, 6, 16, .10, .24); put(crash(.6, 300, 4000, 35), 29.3, .45, -.5)
+put(winch(.5), 31.3, .12, .5); put(swish(.5), 31.9, .45); put(wet(clang(2, 120)), 32.3, .55); hit(32.3, 1); put(crash(1.2, 200, 7000, 90), 32.6, .7, -.3); put(wet(glass(1.3)), 32.7, .22)
+put(wet(groan(1, 70)), 33.2, .25)
+for at in (34.2, 34.9): put(swish(.25), at, .35); put(step(2), at + .15, .5)
+put(wet(scream(.6)), 34.3, .28); put(clang(.8, 420), 36.0, .45); hit(36.0, .5)
+for o, g in ((0, 1), (.2, .7), (1.0, 1), (1.2, .7)): put(boom(.6, 44), 37.15 + o, .75 * g)   # heartbeat only
+put(winch(2.4), 39.0, .24, .4); put(clang(1, 500), 39.5, .4); put(wet(scream(1.8)), 39.6, .42, -.4)
+put(crash(2.0, 300, 3500, 90), 39.8, .45, -.4)
+put(boom(.6, 44), 42.5, .6); put(boom(.6, 44), 42.7, .4); put(flare(1.4), 43.6, .5, .3)
+put(splash(), 43.2, .15, .6); put(splash(), 43.5, .15, .7)
+put(boom(3.0, 30), 45.2, 1.1); put(whoosh(2.6), 45.2, 1.0); put(crash(2.4, 120, 7000, 170), 45.25, .95); put(wet(glass(1.5)), 45.4, .2, .2)
+# percussion under the fight, dropping out for each held breath
+for a0, b0, step_, g in ((7, 9.9, .5, .3), (19.5, 21, .5, .34), (26, 34, .4, .36), (34, 36, .3, .36), (39, 42, .3, .42)):
+    for q, at in enumerate(np.arange(a0, b0 - .01, step_)):
+        put(boom(.5, 60 if q % 4 else 42), at, g * (1 if q % 4 == 0 else .55)); put(norm(band(noise(.06), 200, 1200) * decay(.06, .015)), at, g * .3)
 # water
+put(splash(), 48.0, .35)
 for _ in range(26):
     d = rng.uniform(.04, .12); x = tone(d)
-    put(np.sin(2 * np.pi * np.cumsum(rng.uniform(250, 600) * (1 + 5 * x)) / SR) * np.sin(np.pi * x / d), 40 + rng.uniform(0, 1.7), .10, rng.uniform(-.8, .8))
-put(splash(), 42.0, .4)
-for at in (42.6, 43.2, 46.2, 46.7, 47.3): put(splash(), at, .16, rng.uniform(-.4, .6))
-put(norm(np.sin(2 * np.pi * 29 * tone(2.4)) + .5 * np.sin(2 * np.pi * 43.5 * tone(2.4))) * np.sin(np.pi * tone(2.4) / 2.4), 48.2, .7)
-put(boom(.5, 120), 50.0, .4); put(splash(), 50.5, .22)
+    put(np.sin(2 * np.pi * np.cumsum(rng.uniform(250, 600) * (1 + 5 * x)) / SR) * np.sin(np.pi * x / d), 48 + rng.uniform(0, 1.7), .10, rng.uniform(-.8, .8))
+put(splash(), 50.0, .35); put(boom(.5, 120), 50.5, .3)
 for _ in range(16): put(norm(band(noise(.03), 900, 4000) * decay(.03, .008)), rng.uniform(50.3, 54), .05, rng.uniform(-.7, .7))
-clicks(53.6, 56.4, 5, 1, .16, .05, -.2)
-# the only music: one low string note, 57 s to the cut
+for at in (53.1, 53.9, 54.7): put(boom(.7, 50), at, .4, -.2)                 # its footsteps, then the wave
+put(norm(band(noise(1.2), 400, 5000) * np.sin(np.pi * tone(1.2) / 1.2)), 54.9, .16, -.2)
+clicks(55.4, 56.8, 9, 1, .18, .05, -.2)
+# one low string note, 57 s to the cut
 d = 2.6; x = tone(d); s = 0
 for det in (-.25, 0, .31):
     f = 55 + det
