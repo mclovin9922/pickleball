@@ -86,9 +86,9 @@ shot("2d", 21, 24, "fire", ["beast"],
      "A tall wall of roaring orange fire across a dark beach, seen from the front. A row of thin crouched shadows paces behind the flames.",
      "The shadows pace, stop, and all turn at once. Then they leap through the wall of fire one after another toward the camera, trailing flame and steam, landing on all fours at a run. Slow motion as the first breaks through, then full speed.")
 shot("2e", 24, 26, "fire", ["crew_b", "beast"],
-     f"Firelit, low angle: {PRIYA} is knocked onto her back on the sand, throwing an orange flare gun away to the right. {BEAST} is on top of her, seen from behind, its hairless skull between the camera and her face.",
-     "The flare gun spins away to the right. The creature's jaws close over her face and it feeds, its skull hiding the wound. Her hand claws at the sand, then goes still. Its milky eye rolls up to the camera.",
-     "GORE 2: the bite is hidden behind the skull; blood on the sand only.", ("The woman, screaming,", "Ines! Run!"))
+     f"Low ground-level view: a researcher in a green waterproof jacket lies fallen on black sand, face turned away and hidden by the hood, an orange flare gun just leaving her hand to the right. {ALPHA}, crouches over her, jaws open above the hood. Broken glasses and a burning red flare on the sand, two more creatures crawling in behind.",
+     "The flare gun spins away to the right. The creature's head drops fast behind the hood, out of view, and its shoulders jerk as it feeds. Her hand claws at the sand, then goes still. It lifts its head, jaw dark, and its milky eye rolls to the camera.",
+     "GORE 2: the bite itself is never visible; the hood and skull hide it. Runway's filter blocked a more direct version.", ("The woman, screaming,", "Ines! Run!"))
 # Round 3: the boat
 shot("3a", 26, 28, "fire", ["crew_a"],
      "Low side-tracking view at ankle height: three pairs of work boots sprinting left to right through wet sand, hems of navy, red and yellow jackets at the top of frame, fire behind.",

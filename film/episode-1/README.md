@@ -44,6 +44,9 @@ Made with the Runway connector (Nano Banana 3, 2K). Task ids, for use as referen
 | Design | Task id |
 | --- | --- |
 | Creature (pack leader) | `cac87570-ddcf-491f-a8bd-e5fe88a2161b` |
+| The pack | `32e41191-a08a-4503-beed-7010aa6b8f7c` |
+| Shot 1e test, the arm | `8701e33d-81d5-488f-8031-6d71e9acbf85` |
+| Shot 2e test, feeding | `f6e7c3d8-6cca-4b6d-8c6d-0ed1619d5780` |
 | Ines, Tomas, Eli | `a821f116-9bcd-46b5-86cd-18d7a45cfdbe` |
 | Priya, Wes | `1b96841e-adf4-4d74-b61c-1eeafcaf6430` |
 | Submersible | `6e100e91-cbdb-49ce-acde-93061910a045` |
