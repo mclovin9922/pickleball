@@ -22,12 +22,25 @@ import * as U from '../engine/turf.js';
 import * as Z from '../engine/biz.js';
 import { company, drag } from './biz.js';
 import { defences, turf, compound } from './turf.js';
+import * as M from '../engine/self.js';
+import * as Pe from '../engine/people.js';
+import * as J from '../engine/career.js';
+import * as He from '../engine/heist.js';
+import * as Rk from '../engine/racket.js';
+import * as St from '../engine/story.js';
+import { TALES } from '../engine/tales.js';
+import * as Es from '../engine/estate.js';
+import * as Mk from '../engine/market.js';
+import * as Kn from '../engine/kin.js';
+import { you, people, ladder, hunt as huntBtn } from './you.js';
+import { heist, rackets } from './crew.js';
+import { rentals, stocks, family, readChart } from './wealth.js';
 
 const { usd, r2 } = L, KEY = 'clean-money-v2', $ = (q) => document.querySelector(q);
 const app = $('#app'), modal = $('#modal'), toastEl = $('#toast');
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, wait = (ms) => new Promise((f) => setTimeout(f, ms));
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), cap = (x) => x[0].toUpperCase() + x.slice(1);
-let s = null, panel = null, busy = false, me = PLACE.home, sel = { op: 'weed', prop: 'studio', nth: 0, stock: 'GRID', home: 1, firm: 'truck', thing: 'suit', page: 0, pol: 'favour', law: 'contracts', land: 'home', side: 'jobs', up: 'size', fort: 'wall', turf: 'flats', biz: 'run', biztrack: 'cap' };
+let s = null, panel = null, busy = false, me = PLACE.home, sel = { op: 'weed', prop: 'studio', nth: 0, stock: 'GRID', home: 1, firm: 'truck', thing: 'suit', page: 0, pol: 'favour', law: 'contracts', land: 'home', side: 'jobs', up: 'size', fort: 'wall', turf: 'flats', biz: 'run', biztrack: 'cap', person: 'sam', heist: 'pawn', racket: 'chop', fam: 'us', child: 0 };
 
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: play on without saving */ } };
 let toastT; const toast = (m) => { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2600); };
@@ -43,6 +56,8 @@ function thought() {
   const t = L.tasks(s), due = L.billsTotal(s), j = L.job(s);
   if (s.stress >= 75) return 'My chest is tight. I have to slow down.';
   if (s.shark) return `${usd(Math.ceil(s.shark.owe))} to the shark in ${s.shark.due - s.day} days. Think.`;
+  if (s.spot && !t.length && (s.day % 2 || s.evening)) return 'Someone is waiting down the street.';
+  if (s.heist) return `${He.HEISTS[s.heist.id].name}. I see it when I close my eyes.`;
   if (s.box.hunt) return 'That car has gone past twice.';
   if (s.court) return 'Court on Sunday. Stay cool.';
   if (s.strikes === 2) return 'One more missed week and they sell everything I own.';
@@ -80,16 +95,18 @@ function paint() {
   const box = $('.scene'); if (!box) return;
   const W = Math.max(worldWidth(s), box.clientWidth / box.clientHeight * H);
   const off = !L.tasks(s).length, kin = (w, x, k, o) => `<g transform="translate(${x} 0) scale(${k})">${avatar(w, o)}</g>`;
-  box.innerHTML = `<svg id="world" preserveAspectRatio="xMidYMid slice" role="group" aria-label="Your street">${street(s, W, sky(), L.tasks(s))}${passers(W)}<g id="me">${off && s.partner ? kin(s.partner.look, -50, .96, { mood: 40 + s.partner.bond / 2 }) : ''}${off && s.kid ? kin(s.kid.look, -88, .5, { mood: 70, child: true }) : ''}<ellipse rx="26" ry="5" opacity=".22"/>${s.pet ? `<g transform="translate(50 0)">${pet(s.pet)}</g>` : ''}<g id="flip">${avatar(s.who, look({ job: L.tasks(s).includes('job') ? L.job(s) : null }))}</g></g></svg><p class="bubble">${thought()}</p>`;
+  box.innerHTML = `<svg id="world" preserveAspectRatio="xMidYMid slice" role="group" aria-label="Your street">${street(s, W, sky(), L.tasks(s))}${passers(W)}${spotArt()}<g id="me">${off && s.partner ? kin(s.partner.look, -50, .96, { mood: 40 + s.partner.bond / 2 }) : ''}${off && s.kid ? kin(s.kid.look, -88, .5, { mood: 70, child: true }) : ''}<ellipse rx="26" ry="5" opacity=".22"/>${s.pet ? `<g transform="translate(50 0)">${pet(s.pet)}</g>` : ''}<g id="flip">${avatar(s.who, look({ job: L.tasks(s).includes('job') ? L.job(s) : null }))}</g></g></svg><p class="bubble">${thought()}</p>`;
   frame(me);
 }
 
+/** Whoever is waiting on the pavement today. */
+const spotArt = () => (s.spot ? `<a data-act="spot" data-v="" role="button" tabindex="0" aria-label="${St.spotName(s)}"><g class="hot" transform="translate(${s.spot.x} ${FEET - 6}) scale(.68)"><ellipse rx="26" ry="5" opacity=".25"/>${/dog/.test(s.spot.id) ? `<g transform="scale(1.3)">${pet('dog')}</g>` : avatar(who(s.day + 4), { mood: 60 })}<g transform="translate(0 ${/dog/.test(s.spot.id) ? -78 : -196})"><circle r="19" fill="#dba04f"/><path d="M-3.500-12h7l-1.500 14h-4zM-3 5h6v6h-6z" fill="#15191b"/></g></g></a>` : '');
 /** A few strangers, different every day, ambling along the pavement. */
 function passers(W) {
   return [0, 1, 2].map((i) => { const n = s.day * 7 + i * 13, w = Object.fromEntries(Object.entries(LOOK).map(([k, v], j) => [k, v[(n * (j + 3) + i * 5) % v.length]])), a = (n * 97) % (W - 300) + 80, b = a + (i % 2 ? -1 : 1) * 420; return `<g class="folk" style="--a:${a}px;--b:${Math.max(40, Math.min(W - 40, b))}px;animation-duration:${26 + i * 7}s"><g class="walk" transform="translate(0 ${FEET - 9}) scale(.66)">${avatar(w, { mood: 50 })}</g></g>`; }).join('');
 }
 let hold = null, swallow = false;
-const doorAt = (x) => { const [k, d] = Object.keys(PLACE).filter((p) => !(s.office && p === 'box')).map((p) => [p, Math.abs(placeOf(s, p) - x)]).sort((a, b) => a[1] - b[1])[0]; if (d > 85) return null; const v = { bank: 'stocks', work: s.quit ? 'firms' : 'work', crime: s.office ? 'politics' : 'crime' }[k] || k; return [v, s.office && { politics: 'War Office', home: 'The Residence', firms: 'The Treasury', property: 'Land Registry' }[v] || { crime: 'Side jobs', home: 'Home', casino: C.HOMES[s.home].casino, stocks: 'Exchange', firms: 'Your companies', work: 'Work', box: 'Boxing gym', property: 'Rentals' }[v]]; };
+const doorAt = (x) => { if (s.spot && Math.abs(s.spot.x - x) < 45) return ['spot', St.spotName(s)]; const [k, d] = Object.keys(PLACE).filter((p) => !(s.office && p === 'box')).map((p) => [p, Math.abs(placeOf(s, p) - x)]).sort((a, b) => a[1] - b[1])[0]; if (d > 85) return null; const v = { bank: 'stocks', work: s.quit ? 'firms' : 'work', crime: s.office ? 'politics' : 'crime' }[k] || k; return [v, s.office && { politics: 'War Office', home: 'The Residence', firms: 'The Treasury', property: 'Land Registry' }[v] || { crime: 'Side jobs', home: 'Home', casino: C.HOMES[s.home].casino, stocks: 'Exchange', firms: 'Your companies', work: 'Work', box: 'Boxing gym', property: 'Rentals' }[v]]; };
 /** Walks while a finger, the mouse or an arrow key is held, towards that side of the character. */
 async function strollOn() {
   if (busy || !hold || !$('#world') || modal.innerHTML) return;
@@ -99,7 +116,7 @@ async function strollOn() {
     const vw = box.clientWidth / box.clientHeight * H, W = Math.max(worldWidth(s), vw), cx = Math.max(0, Math.min(W - vw, me - vw / 2)), at = box.getBoundingClientRect().left + (me - cx) / vw * box.clientWidth, gap = hold.dir ? hold.dir * 99 : hold.x - at, dir = Math.abs(gap) < 12 ? 0 : Math.sign(gap);
     g.classList.toggle('walk', !!dir); if (dir) $('#flip').setAttribute('transform', dir < 0 ? 'scale(-1 1)' : '');
     const to = Math.max(40, Math.min(worldWidth(s) - 40, me + dir * 250 * dt)); gone += Math.abs(to - me); me = to;
-    const door = doorAt(me), key = door?.[0] || ''; if (key !== shown) { shown = key; bubble.innerHTML = door ? `<button data-act="go" data-v="${door[0]}">Go in: ${door[1]}</button>` : thought(); } frame(me);
+    const door = doorAt(me), key = door?.[0] || ''; if (key !== shown) { shown = key; bubble.innerHTML = door ? `<button data-act="${door[0] === 'spot' ? 'spot' : 'go'}" data-v="${door[0]}">${door[0] === 'spot' ? '' : 'Go in: '}${door[1]}</button>` : thought(); } frame(me);
     if (gone > 600 && !walked && s.walked !== s.day && !L.tasks(s).length) { walked = true; L.stroll(s); if (s.meet) hold = null; }
     requestAnimationFrame(f); }; requestAnimationFrame(f); });
   g.classList.remove('walk'); if (walked) { save(); const m = $('.hud .mood i'); if (m) m.style.width = s.mood + '%'; }
@@ -112,7 +129,7 @@ const hrs = (n) => `${n} hour${n === 1 ? '' : 's'}`;
 const count = (n) => `${n.toLocaleString('en-US')} follower${n === 1 ? '' : 's'}`, handle = () => s.who.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '') || 'nobody';
 function hud() {
   const j = L.job(s), due = L.billsTotal(s), d = 6 - L.weekday(s);
-  return `<header class="hud"><button class="who" data-act="go" data-v="home" aria-label="Home">${portrait(s.who, look({ job: j }))}</button>
+  return `<header class="hud"><button class="who" data-act="go" data-v="me" aria-label="You">${portrait(s.who, look({ job: j }))}</button>
    <div class="name"><b>${esc(s.who.name)}</b><span>${j ? j.title : s.era ? (s.office ? 'Tyrant' : s.era.heir ? 'Heir to the new order' : 'Founder of the new order') : s.office ? W.titleOf(s) : s.quit ? C.MOTION[E.level(s)].name : 'Unemployed'}</span><div class="mood" title="Mood: ${mood()}" role="img" aria-label="Mood: ${mood()}"><i style="width:${s.mood}%" class="${s.mood < C.STRESS.below ? 'low' : ''}"></i></div>${s.stress >= 1 ? `<div class="mood strain" title="Stress" role="img" aria-label="Stress: ${Math.round(s.stress)} of 100"><i style="width:${s.stress}%"></i></div>` : ''}</div>
    <div class="cash"><div><span>Clean</span><b class="big num">${usd(Math.floor(s.clean))}</b></div><div class="dirt"><span>Dirty</span><b class="big num">${usd(Math.floor(L.dirtyTotal(s)))}</b></div></div>
    <div class="day"><b>${C.DAYS[L.weekday(s)]}</b><span>Week ${L.week(s)}, ${C.HOMES[s.home].area}</span><button data-act="go" data-v="bills" class="${(due && s.clean + s.earned < due) || (!due && s.shark) ? 'short' : ''}">${due ? `Bills ${usd(Math.ceil(due))}${d ? `, ${d}d` : ' today'}` : s.shark ? `Shark ${usd(Math.ceil(s.shark.owe))}` : s.office ? 'State pays' : 'Bills paid'}</button></div></header>`;
@@ -145,46 +162,34 @@ function primary() {
 }
 
 const P = {
+  me: () => you(s, look()), people: () => people(s, sel), property: () => rentals(s, sel), stocks: () => stocks(s, sel, look()), family: () => family(s, sel, look()),
   box() { return gym(s); },
   politics() { return R.ordered(s) ? V.order(s, sel) : s.office ? [...V.warRoom(s, sel), primary()] : V.capital(s, sel, portrait(s.who, look())); },
   work() {
     const j = L.job(s), t = L.tasks(s).includes('job');
     const quit = `<p class="lock">${L.canQuit(s) ? '<b>You have the money. No boss, no more shifts or runs, and the market opens.</b>' : `<b>Freedom costs ${usd(C.FREEDOM.cash)} clean.</b> Reach it and you never play another shift.`}</p>`;
     if (s.quit) return ['Deals', `<div class="detail"><h3>${s.deals.length ? 'Your money is out working' : 'No deals running'}</h3><p>Some Mondays an offer arrives for a tenth of your cash. Each one settles two weeks later: most pay, some vanish.</p>${s.pol ? '' : `<p class="lock"><b>Politics opens at ${usd(C.POLITICS.worth)}, with the Motion of a ${C.MOTION[C.POLITICS.level].name.toLowerCase()}.</b></p>`}</div><div class="list">${s.deals.map((d) => `<div><span>${cap(d.name)}, settles in ${d.due - s.day} days</span><b>${usd(d.stake)}</b></div>`).join('')}</div><div class="marks">${C.MARKS.map(([m, n], i) => `<span class="${i < s.mark ? 'got' : ''}">${n}</span>`).join('')}</div>`];
-    if (!j) return ['Work', `<div class="split"><div class="pic">${figure(s.who, look())}</div><div class="say"><h3>Nobody is hiring.</h3><p>You rolled 0. Side jobs and the casino are how you eat.</p>${quit}</div></div>`, btn('askquit', '', 'Go free', !L.canQuit(s), 'main')];
+    if (!j) return ['Work', `<div class="split"><div class="pic">${figure(s.who, look())}</div><div class="say"><h3>Nobody is hiring.</h3><p>Side jobs and the casino are how you eat, until something turns up.</p>${quit}</div></div>`, huntBtn(s) + btn('askquit', '', 'Go free', !L.canQuit(s), 'main')];
     const g = about(L.gameFor(s, 'job'));
-    return [j.place, `<div class="split"><div class="pic">${figure(s.who, look({ job: j }))}</div><div class="say"><h3>${j.title}</h3><p>${usd(r2(j.gross / 5))} a day before tax, paid Fridays. Good work earns more, a perfect shift earns a tip.</p>
-      <p><b>Today:</b> ${t ? g.title.toLowerCase() : L.weekday(s) > 4 ? 'day off' : 'done'}.</p><p><b>This week:</b> ${usd(s.earned)} earned.</p><p><b>So far:</b> ${s.stats.shifts} shifts, ${s.stats.perfect} perfect.</p>${quit}</div></div>`, `${btn('start', 'job', 'Start the shift', !t, 'main')}${btn('askquit', '', 'Quit for good', !L.canQuit(s), L.canQuit(s) ? 'gold' : 'pale')}`];
+    return [j.place, `<div class="split gym"><div class="pic">${figure(s.who, look({ job: j }))}</div><div class="say"><h3>${j.title}</h3><p>${usd(r2(J.wageOf(s) / 5))} a day before tax, paid Fridays.</p>
+      <p><b>Today:</b> ${t ? g.title.toLowerCase() : L.weekday(s) > 4 ? 'day off' : 'done'}.</p><p><b>This week:</b> ${usd(s.earned)} earned.</p></div></div>${ladder(s)}${quit}`, `${btn('start', 'job', 'Start the shift', !t, 'main')}${btn('askquit', '', 'Quit for good', !L.canQuit(s), L.canQuit(s) ? 'gold' : 'pale')}`];
   },
   crime() {
     const o = C.OPS[sel.op], cur = s.ops[o.slot], on = cur?.tier === sel.op, todo = on && L.tasks(s).includes(o.slot), left = cur ? cur.start + C.OPS[cur.tier].delay - s.day : 0;
-    const tabs = `<div class="tabs2 four">${[['jobs', 'Jobs', 'Products'], ['up', 'Operation', 'Upgrades'], ['fort', 'Compound', 'Defence'], ['turf', 'Turf', `${s.turf.own.length} of 5`]].map(([k, n, sub]) => `<button data-act="pick" data-v="side:${k}" aria-pressed="${sel.side === k}">${n}<small>${sub}</small></button>`).join('')}</div>`;
-    if (sel.side !== 'jobs') { const [body, foot] = sel.side === 'up' ? upgrades(s, sel, look()) : sel.side === 'fort' ? defences(s, sel, look()) : turf(s, sel); return ['Side jobs', tabs + body, foot]; }
+    const tabs = `<div class="tabs2 six">${[['jobs', 'Jobs', 'Products'], ['up', 'Upgrades', `${s.trade.size + s.trade.grade + s.trade.auto + s.trade.run} of 15`], ['rackets', 'Rackets', `${Rk.running(s).length} of ${Rk.slots(s)}`], ['heist', 'Heist', s.heist ? `${Math.round(He.ready(s) / .75 * 100)}% ready` : 'The big one'], ['fort', 'Compound', 'Defence'], ['turf', 'Turf', `${s.turf.own.length} of 5`]].map(([k, n, sub]) => `<button data-act="pick" data-v="side:${k}" aria-pressed="${sel.side === k}">${n}<small>${sub}</small></button>`).join('')}</div>`;
+    if (sel.side !== 'jobs') { const [body, foot] = sel.side === 'up' ? upgrades(s, sel, look()) : sel.side === 'fort' ? defences(s, sel, look()) : sel.side === 'heist' ? heist(s, sel) : sel.side === 'rackets' ? rackets(s, sel) : turf(s, sel); return ['Side jobs', tabs + body, foot]; }
     const drug = o.slot === 'drug', fine = Math.round(o.fine * (drug ? 1 + s.trade.size : 1)), safe = B.shielded(s), own = s.quit ? 'Your people do all of it.' : safe && (!drug || s.trade.auto) ? (drug ? 'It runs without you.' : 'Runners make the drops. The rest is on you.') : safe ? 'Runners make the drops. Packing is on you.' : drug && s.trade.auto ? 'The packing is handled. The drops are on you.' : 'You do the work yourself, every day.';
-    return ['Side jobs', `${tabs}<div class="tiles">${Object.entries(C.OPS).map(([k, x]) => `<button data-act="pick" data-v="op:${k}" aria-pressed="${k === sel.op}"><b>${x.name}</b><span>${s.ops[x.slot]?.tier === k ? 'Running' : usd(x.cost)}</span></button>`).join('')}</div>
+    return ['Side jobs', `${tabs}<div class="tiles">${Object.entries(C.OPS).map(([k, x]) => `<button data-act="pick" data-v="op:${k}" aria-pressed="${k === sel.op}"><b>${x.name}</b><span>${s.ops[x.slot]?.tier === k ? 'Running' : s.lines.includes(k) ? 'Second line' : usd(x.cost)}</span></button>`).join('')}</div>
       <div class="detail"><h3>${o.name}</h3><p>Up to ${usd(Math.round(B.topDay(s, o.slot, sel.op) * (1 - B.cut(s))))} dirty a day${B.cut(s) ? ', after your runners’ cut' : ''}. ${own}${o.delay && !on ? ` Takes ${o.delay} day${o.delay > 1 ? 's' : ''} to set up.` : ''}</p>
-      <p>${pc(on ? L.bustChance(s, o.slot) : (o.bust + B.extraRisk(s, o.slot)) * B.cover(s))} chance of a bust each Monday${on && s.heat[o.slot] ? ', raised by sloppy runs' : ''}. A bust takes ${on ? `the ${usd(s.dirty[o.slot])} you have not washed` : 'whatever you have not washed'}${safe ? '. A runner takes the fall, and stays quiet if you pay the lawyer.' : `, adds a ${usd(fine)} fine, costs a lot of stress and goes on your record.`}</p>${on && left > 0 ? `<p><b>First run in ${left} day${left > 1 ? 's' : ''}.</b></p>` : ''}${cur && !on ? `<p>Replaces ${C.OPS[cur.tier].name}. Your upgrades carry over.</p>` : ''}</div>`,
-      on ? `${s.quit ? '' : btn('start', o.slot, todo ? 'Make the run' : left > 0 ? 'Setting up' : B.hands(s, o.slot) !== null && !s.done[o.slot] ? 'Handled today' : 'Done today', !todo, 'main')}${btn('abandon', o.slot, 'Walk away', false, 'pale')}` : btn('op', sel.op, `${cur ? 'Switch' : 'Set up'} for ${usd(o.cost)}`, s.clean < o.cost, 'main')];
-  },
-  property() {
-    const d = C.PROPS[sel.prop], mine = s.props.filter((p) => p.type === sel.prop), p = mine[sel.nth = Math.min(sel.nth, Math.max(0, mine.length - 1))], room = p ? r2(L.maxLoan(p) - p.loan) : 0;
-    return ['Rentals', `<div class="tiles four">${Object.entries(C.PROPS).map(([k, x]) => { const n = s.props.filter((q) => q.type === k); return `<button data-act="pick" data-v="prop:${k}" aria-pressed="${k === sel.prop}"><b>${x.name}</b><span>${n.some((q) => q.broken) ? 'Broken' : n.length ? `${n.length} owned` : usd(x.down) + ' down'}</span></button>`; }).join('')}</div>
-      <div class="detail"><h3>${d.name}, worth ${usd(d.value)}</h3><p>${usd(d.down)} down and the tenants cover the mortgage. You clear ${usd(d.rent - d.upkeep)} a week. Things break ${pc(d.breaks)} of weeks and cost ${usd(d.repair)}. Selling returns your ${usd(d.down)}.</p>
-      ${p ? `<div class="own"><div><b>${mine.length > 1 ? `Yours, ${sel.nth + 1} of ${mine.length}` : 'Yours'}</b>${mine.length > 1 ? btn('nth', '', 'Next one', false, 'pale') : ''}</div><p>${p.broken ? `<b class="red-t">Broken. No rent until it is fixed.</b> ` : ''}${p.loan ? `Owes ${usd(p.loan)}, ${usd(r2(p.loan * L.loanRate(s)))} interest each Monday.` : `No loan on it. Yours would cost ${pc(L.loanRate(s))} a week.`}</p><div class="acts">${p.broken ? btn('repair', p.id, `Fix, ${usd(d.repair)}`, s.clean < d.repair) : ''}${btn('borrow', p.id, room ? `Borrow ${usd(room)}` : 'Fully borrowed', !room, 'pale')}${btn('repay', p.id, `Repay ${usd(Math.min(p.loan, Math.floor(s.clean)))}`, !p.loan || s.clean < 1, 'pale')}${btn('asksell', p.id, 'Sell', false, 'pale')}</div></div>` : ''}</div>`, btn('buy', sel.prop, `Buy for ${usd(d.down)} down`, s.clean < d.down, 'main')];
-  },
-  stocks() {
-    if (!s.market) return ['Stocks', `<div class="split"><div class="pic">${figure(s.who, look())}</div><div class="say"><h3>The floor is for free people</h3><p>The market opens the day you quit, and quitting takes ${usd(C.FREEDOM.cash)} clean in the bank.</p><p>You have ${usd(Math.floor(s.clean))}.</p><p>Steady stocks pay about 0.5% a week. Wild ones can jump 50% or drop 30%.</p></div></div>`];
-    const k = sel.stock, x = C.STOCKS[k], c = C.STOCK_CLASSES[x.cls], pos = s.market.pos[k], v = pos ? r2(pos.shares * s.market.price[k]) : 0, m = c.table.map((q) => q[0]), cash = Math.floor(s.clean);
-    return ['Stocks', `<div class="tiles">${Object.keys(C.STOCKS).map((q) => { const ch = s.market.last[q]; return `<button data-act="pick" data-v="stock:${q}" aria-pressed="${q === k}"><b>${q} ${usd(s.market.price[q])}</b><span>${ch === undefined ? C.STOCK_CLASSES[C.STOCKS[q].cls].name : `${ch >= 0 ? '▲' : '▼'} ${pc(Math.abs(ch))}`}${s.market.pos[q] ? ', held' : ''}</span></button>`; }).join('')}</div>
-      <div class="detail"><h3>${x.name}</h3><p>${c.name}: moves ${pc(Math.min(...m))} to +${pc(Math.max(...m))} every Monday.${c.div ? ` Pays ${pc(c.div)} a week.` : ' No dividend.'}</p><p>${pos ? `You hold <b>${usd(v)}</b>, ${v >= pos.cost ? 'up' : 'down'} ${usd(Math.abs(r2(v - pos.cost)))}.` : 'You hold none.'}</p>
-      <div class="acts">${[[.1, 'Buy 10%'], [.5, 'Buy half'], [1, 'Buy max']].map(([f, l]) => btn('bstock', f, `${l}<br>${usd(Math.floor(cash * f))}`, cash * f < 1)).join('')}${btn('sstock', .5, `Sell half<br>${usd(r2(v / 2))}`, !pos, 'pale')}${btn('sstock', 1, `Sell all<br>${usd(v)}`, !pos, 'pale')}</div></div>`];
+      <p>${pc(on ? L.bustChance(s, o.slot) : (o.bust + B.extraRisk(s, o.slot)) * B.cover(s))} chance of a bust each Monday${on && s.heat[o.slot] ? ', raised by sloppy runs' : ''}. A bust takes ${on ? `the ${usd(s.dirty[o.slot])} you have not washed` : 'whatever you have not washed'}${safe ? '. A runner takes the fall, and stays quiet if you pay the lawyer.' : `, adds a ${usd(fine)} fine, costs a lot of stress, goes on your record, and strips your upgrades.`}</p>${on && left > 0 ? `<p><b>First run in ${left} day${left > 1 ? 's' : ''}.</b></p>` : ''}${cur && !on ? `<p>${s.lines.includes(sel.op) ? `Sold beside ${C.OPS[cur.tier].name.toLowerCase()}, at ${pc(Rk.LINE.share)} of its usual pay.` : drug && Rk.canLine(s, sel.op) ? `Run it beside ${C.OPS[cur.tier].name.toLowerCase()} for ${pc(Rk.LINE.share)} of its usual pay, or switch to it.` : `Replaces ${C.OPS[cur.tier].name}. Your upgrades carry over.${drug && Rk.lineRoom(s) <= s.lines.length ? ' More Quantity makes room for a second line.' : ''}`}</p>` : ''}</div>`,
+      on ? `${s.quit ? '' : btn('start', o.slot, todo ? 'Make the run' : left > 0 ? 'Setting up' : B.hands(s, o.slot) !== null && !s.done[o.slot] ? 'Handled today' : 'Done today', !todo, 'main')}${btn('abandon', o.slot, 'Walk away', false, 'pale')}` : s.lines.includes(sel.op) ? btn('dropline', sel.op, 'Drop this line', false, 'pale') : (drug && Rk.canLine(s, sel.op) ? btn('addline', sel.op, `Add for ${usd(o.cost)}`, s.clean < o.cost, 'main') : '') + btn('op', sel.op, `${cur ? 'Switch' : 'Set up'} for ${usd(o.cost)}`, s.clean < o.cost, 'main')];
   },
   home() {
     const t = L.tasks(s).length;
     const p = s.partner, why = D.strains(s).map((x) => x[0]), fig = (w, o, k = 100) => `<span style="height:${k}%">${figure(w, o)}</span>`;
     return ['Home', `<div class="pic room d${s.home}"><i class="win ${sky()}"></i>${s.kid ? fig(s.kid.look, { mood: 70, child: true }, 56) : ''}${p ? fig(p.look, { mood: 40 + p.bond / 2 }) : ''}${fig(s.who, look())}${s.pet ? `<svg class="pet" viewBox="-36 -46 70 50">${pet(s.pet)}</svg>` : ''}</div>
       <div class="meters"><div><b>${mood()}</b><div class="mood"><i style="width:${s.mood}%" class="${s.mood < C.STRESS.below ? 'low' : ''}"></i></div></div><div><b>Stress ${Math.round(s.stress)}%</b><div class="mood strain"><i style="width:${s.stress}%"></i></div></div></div>
-      <div class="kins">${p || s.kid ? `<button class="kin" data-act="go" data-v="family">${p ? `<span class="face-sm">${portrait(p.look, { mood: 40 + p.bond / 2 })}</span><span><b>${p.name}, ${p.married ? `your ${F.spouse(s)}` : 'seeing you'}</b><span class="mood"><i style="width:${p.bond}%" class="${p.bond < C.FAMILY.warn ? 'low' : ''}"></i></span></span>` : `<span><b>Family</b></span>`}</button>` : ''}<button class="kin" data-act="go" data-v="page"><span class="face-sm">${portrait(s.who, look())}</span><span><b>${G.posted(s) ? 'Your page' : 'Post today'}</b><small>${count(s.page.followers)}</small></span></button></div>
+      <div class="kins">${p || s.kid ? `<button class="kin" data-act="go" data-v="family">${p ? `<span class="face-sm">${portrait(p.look, { mood: 40 + p.bond / 2 })}</span><span><b>${p.name}</b><span class="mood"><i style="width:${p.bond}%" class="${p.bond < C.FAMILY.warn ? 'low' : ''}"></i></span></span>` : `<span><b>Family</b></span>`}</button>` : ''}<button class="kin" data-act="go" data-v="page"><span class="face-sm">${portrait(s.who, look())}</span><span><b>${G.posted(s) ? 'Your page' : 'Post today'}</b><small>${count(s.page.followers)}</small></span></button><button class="kin" data-act="go" data-v="people"><span><b>People</b><small>Call someone</small></span></button></div>
       <p>${why.length ? `<b class="red-t">Wearing you down: ${why.join(', ').toLowerCase()}.</b>` : s.mood < C.STRESS.below ? '<b class="red-t">Mood this low builds stress, and stress kills.</b>' : s.stress >= 20 ? 'Stress fades while your mood is above 50. An evening well spent takes it down faster.' : 'Evenings are yours. Spend them well and the days go better.'}</p>
       <button class="tonight" data-act="go" data-v="evening" ${t ? 'disabled' : ''}><b>${t ? 'Finish work first' : s.evening ? 'That was your evening' : 'Spend the evening'}</b><span>${t ? 'Your evening starts after that.' : s.did.length ? `Tonight: ${s.did.map((k) => C.EVENINGS[k].name.toLowerCase()).join(', ')}.` : ''} ${t || s.evening ? '' : `${hrs(L.hoursLeft(s))} free.`}</span></button>`, `${btn('go', 'move', 'Move house', false, 'main')}${btn('restyle', '', 'New look', false, 'pale')}${btn('asknew', '', 'New life', false, 'pale')}`];
   },
@@ -208,22 +213,13 @@ const P = {
       <div class="pager">${btn('page', -1, 'Cheaper', !sel.page, 'pale')}<p>${x.line} ${own ? 'It is yours.' : ''}</p>${btn('page', 1, 'Dearer', sel.page >= pages - 1, 'pale')}</div>`, own ? btn('asksellthing', id, `Sell for ${usd(x.cost * C.RESALE.thing)}`, false, 'pale') : btn('thing', id, `Buy for ${usd(cost)}, +${x.motion} Motion`, s.clean < cost, 'main')];
   },
   evening() {
-    const tab = ['out', 'weekly'].includes(sel.eve) ? sel.eve : 'home', wk = tab === 'weekly', left = L.hoursLeft(s), rate = ([, e]) => (e.weekly ? 'weekly' : e.away ? 'out' : 'home') === tab && (!e.pet || s.pet) && (!e.partner || s.partner) && (!e.kid || s.kid) && s.home >= (e.home || 0), fresh = Object.entries(C.EVENINGS).filter(([k, e]) => e.weekly && s.home >= (e.home || 0) && s.weekly[k] !== L.week(s)).length;
+    const tab = ['out', 'weekly'].includes(sel.eve) ? sel.eve : 'home', wk = tab === 'weekly', left = L.hoursLeft(s), k0 = (e) => e !== C.EVENINGS.date, rate = ([, e]) => (e.weekly ? 'weekly' : e.away ? 'out' : 'home') === tab && (!e.pet || s.pet) && (!e.partner || s.partner) && k0(e) && (!e.kid || s.kid) && s.home >= (e.home || 0), fresh = Object.entries(C.EVENINGS).filter(([k, e]) => e.weekly && s.home >= (e.home || 0) && s.weekly[k] !== L.week(s)).length;
     const cell = ([k, e]) => { const c = L.eveningCost(s, e), used = wk ? s.weekly[k] === L.week(s) : s.did.includes(k), off = used || s.evening || e.hours > left || s.clean < c || (e.weekend && L.weekday(s) < 5);
       return `<button data-act="evening" data-v="${k}" class="${used ? 'used' : ''}" ${off ? 'disabled' : ''}><b>${e.pet ? `Play with the ${s.pet}` : e.name}</b><small>${used ? (wk ? 'Done this week' : 'Done tonight') : e.weekend && L.weekday(s) < 5 ? 'Weekends only' : `${e.hours ? hrs(e.hours) : 'Rest of night'}${c ? `, ${usd(c)}` : ''}`}</small><small><i class="up">+${e.mood} mood</i> <i class="dn">-${e.stress} stress</i></small></button>`; };
     return ['Evening', `<div class="meters"><div><b>${mood()}</b><div class="mood"><i style="width:${s.mood}%" class="${s.mood < C.STRESS.below ? 'low' : ''}"></i></div></div><div><b>Stress ${Math.round(s.stress)}%</b><div class="mood strain"><i style="width:${s.stress}%"></i></div></div></div>
-      <div class="hours"><b>${s.evening ? 'Time for bed' : `${hrs(left)} left tonight`}</b><span aria-hidden="true">${Array.from({ length: C.EVENING_HOURS }, (_, i) => `<i class="${i < s.hours ? 'gone' : ''}"></i>`).join('')}</span></div>
+      <div class="hours"><b>${s.evening ? 'Time for bed' : `${hrs(left)} left tonight`}</b><span aria-hidden="true">${Array.from({ length: L.hoursMax(s) }, (_, i) => `<i class="${i < s.hours ? 'gone' : ''}"></i>`).join('')}</span></div>
       <div class="tabs2"><button data-act="pick" data-v="eve:home" aria-pressed="${tab === 'home'}">At home<small>Every night</small></button><button data-act="pick" data-v="eve:out" aria-pressed="${tab === 'out'}">Go out<small>Every night</small></button><button data-act="pick" data-v="eve:weekly" aria-pressed="${wk}">Once a week<small>${fresh} left</small></button></div>
-      <div class="eve">${Object.entries(C.EVENINGS).filter(rate).map(cell).join('')}${tab !== 'out' ? '' : `<button data-act="seen" data-v="" ${s.hours || s.clean < E.seenCost(s) ? 'disabled' : ''}><b>Be seen</b><small>${hrs(3)}, ${usd(E.seenCost(s))}</small><small><i class="up">+8 mood</i> +Motion</small></button>${s.office ? '' : `<button data-act="go" data-v="box"><b>Box training</b><small>${X.trained(s) ? 'Done tonight' : hrs(1)}</small><small><i class="up">+3 mood</i> <i class="dn">-3 stress</i></small></button>`}`}</div>`, primary()];
-  },
-  family() {
-    const p = s.partner, k = s.kid, step = F.nextStep(s), next = p && C.MOTION[p.level + 1]?.name;
-    if (!p && !k) return ['Family', '<div class="detail"><p>There is nobody here but you.</p></div>'];
-    return ['Family', `<div class="stand">${bust(s.who, look())}${p ? bust(p.look, { mood: 40 + p.bond / 2 }) : ''}${k ? figure(k.look, { mood: 70, child: true }) : ''}</div>
-      <div class="detail">${p ? `<h3>${p.name}, ${p.married ? `your ${F.spouse(s)}` : 'seeing you'}</h3><div class="mood bond"><i style="width:${p.bond}%" class="${p.bond < C.FAMILY.warn ? 'low' : ''}"></i></div>
-      <p>This fades every day. Evenings together build it back. It fades faster when your mood is under ${C.FAMILY.mood}${p.floor ? `, or if your Motion drops below ${C.MOTION[p.floor].name}` : ''}.</p>
-      <p>${p.married ? `Marriage halves your tax and adds 10% to your weekly income. ${k ? '' : `${next ? `Reach ${next}` : 'Four more weeks'} together and there may be a child.`} If it dies, ${p.name} leaves with half of what you own.` : step ? 'You could ask.' : `${next ? `Reach ${next}` : 'Give it four weeks'} together and you could marry.`}</p>` : ''}
-      ${k ? `<p><b>${esc(k.name)}</b>, your child. Another 10% off your tax, and the one who carries on if you die.</p>` : ''}</div>`, p ? `${step === 'marry' ? btn('propose', '', 'Propose', false, 'main') : ''}${btn('leave1', '', p.married ? 'Divorce' : 'Break it off', false, 'pale')}` : ''];
+      <div class="eve">${Object.entries(C.EVENINGS).filter(rate).map(cell).join('')}${tab !== 'out' ? '' : `<button data-act="seen" data-v="" ${s.hours || s.clean < E.seenCost(s) ? 'disabled' : ''}><b>Be seen</b><small>${hrs(3)}, ${usd(E.seenCost(s))}</small><small><i class="up">+8 mood</i> +Motion</small></button>${s.partner ? `<button data-act="dates" data-v=""><b>Date night</b><small>Pick where to go</small><small><i class="up">+mood, +love</i></small></button>` : ''}${s.office ? '' : `<button data-act="go" data-v="box"><b>Box training</b><small>${X.trained(s) ? 'Done tonight' : hrs(1)}</small><small><i class="up">+3 mood</i> <i class="dn">-3 stress</i></small></button>`}`}</div>`, primary()];
   },
   page() {
     const span = (k) => G.reach(s, k).map((x) => x.toLocaleString('en-US')).join(' to '), g = s.page, d = G.nextDeal(s), now = G.sponsor(s), ops = G.running(s).map((k) => C.OPS[s.ops[k].tier]), prev = now?.at || 0, off = G.posted(s), fine = Math.max(0, ...ops.map((o) => o.fine));
@@ -274,17 +270,34 @@ function design(who, title, done) { // the character creator
       const at = [...modal.querySelectorAll('button')].indexOf(b); show(); modal.querySelectorAll('button')[at]?.focus({ preventScroll: true }); };
   });
 }
+/** Background, two traits and a goal. Goal alone when `just` is set. */
+async function origin(just) {
+  let step = just ? 2 : 0, arch = 'hustler', traits = [], aim = Object.keys(M.AIMS).find((k) => !s.aims.includes(k)), last = 'nightowl';
+  const chip = (g, k, n, on) => `<button data-o="${g}:${k}" aria-pressed="${on}">${n}</button>`, both = (x) => `<p><b class="good-t">${x.up}</b></p><p><b class="red-t">${x.down}</b></p>`;
+  const page = () => [() => { const a = M.ARCH[arch]; return `<h2>Where do you come from?</h2><div class="chips">${Object.entries(M.ARCH).map(([k, x]) => chip('arch', k, x.name, k === arch)).join('')}</div><div class="own quote"><p>${a.line}</p>${both(a)}<p class="soft">${Object.entries(a.skill).map(([k, v]) => `${M.SKILLS[k][0]} ${v}`).join(', ')}</p></div>`; },
+    () => { const x = M.TRAITS[last]; return `<h2>Two things about you</h2><div class="chips">${Object.entries(M.TRAITS).map(([k, q]) => chip('trait', k, q.name, traits.includes(k))).join('')}</div><div class="own quote"><p><b>${x.name}</b></p>${both(x)}</div>`; },
+    () => { const x = M.AIMS[aim]; return `<h2>What is this life for?</h2><div class="chips">${Object.entries(M.AIMS).filter(([k]) => !s.aims.includes(k)).map(([k, q]) => chip('aim', k, q.name, k === aim)).join('')}</div><div class="own quote"><p>${x.line}</p><p><b>${x.goal || `Three payments, ${usd(x.steps.reduce((t, q) => t + q[1], 0))} in all`}.</b></p><p class="soft">Reach it and you gain another trait, and your mood holds better for good.</p></div>`; }][step]();
+  await new Promise((ok) => {
+    const show = () => { modal.innerHTML = `<div class="sheet orig" role="dialog" aria-modal="true">${page()}<div class="foot">${step && !just ? '<button class="pale" data-o="back:">Back</button>' : ''}<button data-o="next:" ${step === 1 && traits.length < 2 ? 'disabled' : ''}>${step === 1 && traits.length < 2 ? `Pick ${2 - traits.length} more` : step === 2 ? 'That’s the one' : 'Next'}</button></div></div>`; };
+    app.inert = true; show();
+    modal.onclick = (e) => { const b = e.target.closest('[data-o]'); if (!b) return; const [g, k] = b.dataset.o.split(':');
+      if (g === 'arch') arch = k; if (g === 'aim') aim = k; if (g === 'trait') { last = k; traits = traits.includes(k) ? traits.filter((x) => x !== k) : [...traits, k].slice(-2); } if (g === 'back') step--;
+      if (g === 'next' && step++ === 2) { modal.innerHTML = ''; modal.onclick = null; app.inert = false; return ok(); }
+      show(); modal.querySelector(`[data-o="${b.dataset.o}"]`)?.focus({ preventScroll: true }); };
+  });
+  if (!just) M.become(s, arch, traits); M.setAim(s, aim); save();
+}
 async function begin() {
   app.innerHTML = '<div class="blank"><h1>Clean Money</h1></div>'; panel = null; me = PLACE.home;
   const who = await design({}, 'Who are you?', 'That’s me');
-  s = L.newLife(seed(), who); await spinJob(); draw(); toast('Hold either side of your character to walk.');
+  const cheat = !!s?.cheat; s = L.newLife(seed(), who); s.cheat = cheat; await origin(); await spinJob(); draw(); toast('Hold either side of your character to walk.');
 }
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 async function spinJob() {
   const j = L.job(s), p = ask(`<h2>Spin for ${esc(s.who.name)}'s job</h2><div id="jw">${wheel(0)}</div><p id="jr" class="big"></p><p id="jt"></p>`, [['ok', 'Start this life']], 'start'), b = modal.querySelector('[data-m]'); b.disabled = true;
   await T.spinTo(modal.querySelector('.spin'), 0, s.roll); if (calm()) $('#jw').innerHTML = wheel(-K.WHEEL.indexOf(s.roll) * 360 / 37);
   $('#jr').textContent = j ? `${s.roll}: ${j.title}` : '0: Unemployed';
-  $('#jt').textContent = j ? `${usd(j.gross)} a week before tax. After tax and bills, about ${usd(C.BILLS.left(s.roll))} is yours. You have ${usd(s.clean)} saved.` : `No wage and no shifts, but you have ${usd(s.clean)}. Bills run ${usd(L.billsTotal(s))} a week.`;
+  $('#jt').textContent = j ? `${usd(j.gross)} a week before tax. After tax and bills, about ${usd(C.BILLS.left(s.roll, j.gross * (1 - L.taxRate(j.gross))))} is yours. You have ${usd(s.clean)} saved.` : `No wage and no shifts, but you have ${usd(s.clean)}. Bills run ${usd(L.billsTotal(s))} a week.`;
   b.disabled = false; b.focus(); await p;
 }
 const ENDS = { revolt: ['is overthrown', 'They came over the walls at dawn, from every country at once. Nobody on the gate raised a rifle.'], age: ['dies at', 'In bed, at home, very old, with the window open. Flags flew low in fourteen capitals.'], stress: ['dies at', 'The doctors called it a heart attack. Everyone who knew you called it stress.'], sharks: ['is gone', 'The money was due and it was not there. Two men, one car, and nobody saw anything.'], evicted: ['leaves town', 'Nothing left to sell and nobody left to ask. One suitcase, the 6am bus.'] };
@@ -293,7 +306,7 @@ async function funeral() {
   panel = null; draw(); const k = R.chained(s) ? null : s.kid, exile = R.chained(s) && s.kid;
   const v = await ask(`<div class="stand">${bust(s.who, look({ mood: 5 }))}</div><h2>${esc(s.who.name)} ${verb === 'dies at' ? 'is dead' : verb}</h2><p>${how}</p><p>${w} weeks and ${s.stats.shifts} shifts. At best, worth ${usd(Math.round(s.stats.best))}. ${w > best ? 'Your longest life so far.' : `Your longest life is ${best} weeks.`}</p>${k ? `<p><b>Years pass. ${esc(k.name)} is grown now, and everything left is theirs${s.office ? ', the presidency included' : ''}${s.era ? ', in good standing and free of estate tax.' : Q.law(s, 'estate') ? '.' : ', less 40% of the cash in estate tax.'}</b></p>` : exile ? `<p><b>${esc(exile.name)} was put on a boat that night and never allowed back. Your line ends here.</b></p>` : ''}`, [...(k ? [['heir', `Carry on as ${esc(k.name)}`]] : []), ['new', 'Someone new', k ? 'pale' : '']], 'start');
   if (v !== 'heir') return begin();
-  const who = await design({ ...k.look, name: k.name }, `${esc(k.name)}, all grown up`, 'Carry on'); s = D.inherit(s, seed(), who); me = PLACE.home; save(); if (!s.quit) await spinJob(); draw();
+  const who = await design({ ...k.look, name: k.name }, `${esc(k.name)}, all grown up`, 'Carry on'); s = D.inherit(s, seed(), who); me = PLACE.home; save(); await origin(); if (!s.quit) await spinJob(); draw();
 }
 async function shark() {
   const t = D.sharkTerms(s.sharkOffer);
@@ -303,7 +316,8 @@ async function alertBox() {
   const a = s.alert; s.alert = a.then || null;
   if (a.kind === 'say') { await ask(`<div class="stand ${a.good ? 'gold' : ''}">${bust(s.who, look({ mood: a.good ? 88 : 10 }))}</div><h2>${a.title}</h2><p>${a.text}</p>${a.more ? `<p>${a.more}</p>` : ''}`, [['ok', a.good ? 'Good' : 'Alright']], 'start'); return; }
   const X = { stress: [a.at > 60 ? 'Chest pains' : 'Something is wrong', a.at > 60 ? 'You woke up on the bathroom floor. If your stress reaches 100% it kills you.' : 'You cannot sleep and your hands shake. Low mood is turning into stress.', 'Get your mood up: go out, see people, pay down debt. A doctor helps too.'], cold: [`${a.name} is pulling away`, 'You are hardly ever there, and it shows.', 'Spend evenings together, or this ends.'], breakup: [`${a.name} is gone`, 'A short message, and the spare key on the table.', ''], divorce: [`${a.name} divorced you`, `Half your clean money went: ${usd(a.cash || 0)}.`, a.lost?.length ? `Also gone: ${a.lost.slice(0, 6).join(', ').toLowerCase()}${a.lost.length > 6 ? ` and ${a.lost.length - 6} more` : ''}. They never found the dirty money.` : 'They never found the dirty money.'],
-    caught: [`Busted for ${a.op?.toLowerCase()}`, `They came through the door before sunrise. ${a.lost ? `${usd(a.lost)} in dirty cash is gone, and a` : 'A'} ${usd(a.fine || 0)} fine lands on Sunday’s bills.`, `It rattled you: -${C.STRESS.caught.mood} mood, +${C.STRESS.caught.stress} stress. Take some evenings to come down.`],
+    caught: [`Busted for ${a.op?.toLowerCase()}`, `They came through the door before sunrise. ${a.lost ? `${usd(a.lost)} in dirty cash is gone, and a` : 'A'} ${usd(a.fine || 0)} fine lands on Sunday’s bills.`, `It rattled you: -${C.STRESS.caught.mood} mood, +${C.STRESS.caught.stress} stress. Take some evenings to come down.${a.op === 'Guns' ? '' : ' Any upgrades to the drug operation are gone too.'}`],
+    audit: ['The auditors came', `They found ${usd(a.lost)} in the books of your ${a.op?.toLowerCase()} that nobody could explain. It is gone, and a ${usd(a.fine || 0)} fine lands on Sunday’s bills.`, `It is on your record. -${C.STRESS.caught.mood} mood, +${C.STRESS.caught.stress} stress. Wash less, or wash slower.`],
     fall: ['A runner went down', `The police stopped one of yours with the ${a.op?.toLowerCase()}. ${a.lost ? `${usd(a.lost)} is gone, and so are they.` : 'There was no cash on them.'}`, 'They never said your name. No fine, and nothing on your record.'],
     flip: ['Your runner talked', `Two days in a cell, then a full statement about the ${a.op?.toLowerCase()}. It goes on your record, and a ${usd(a.fine || 0)} fine lands on Sunday’s bills.`, `It rattled you: -${C.STRESS.caught.mood} mood, +${C.STRESS.caught.stress} stress. Lawyers are cheaper.`],
     raid: ['Viral, and raided', `Everyone saw your post, including the police. The ${a.op?.toLowerCase()} operation is shut down${a.lost ? ` and ${usd(a.lost)} of its cash is gone` : ''}.`, `A ${usd(a.fine || 0)} fine joins your bills for the next two Sundays. To run it again you have to set it up from scratch. -${C.STRESS.caught.mood} mood, +${C.STRESS.caught.stress} stress.`],
@@ -324,9 +338,32 @@ async function familyStep() {
 async function pending() {
   for (let i = 0; i < 9; i++) {
     if (s.over) return funeral();
-    if (s.sharkOffer) await shark(); else if (s.alert) await alertBox(); else if (s.matter) await matter(); else if (s.jailed.length) await runner(); else if (s.raid) await raid(); else if (X.hunted(s)) await hunt(); else if (s.box.card) await contract(); else if (s.crown && R.canChoose(s)) await decide(); else if (s.offer) await offer(); else if (s.event) await event(); else if (s.meet) await meeting(); else if (F.wantsAsking(s)) await familyStep(); else return;
+    if (s.sharkOffer) await shark(); else if (s.alert) await alertBox(); else if (s.matter) await matter(); else if (s.jailed.length) await runner(); else if (s.raid) await raid(); else if (X.hunted(s)) await hunt(); else if (s.box.card) await contract(); else if (s.crown && R.canChoose(s)) await decide(); else if (s.offer) await offer(); else if (s.event) await event(); else if (s.tale) await tale(s.tale); else if (s.career.offer) await jobOffer(); else if (M.aimDone(s)) await reached(); else if (s.meet) await meeting(); else if (F.wantsAsking(s)) await familyStep(); else return;
     save(); if (!s.over) draw();
   }
+}
+/** A story: who is there, what they want, and what you do about it. */
+async function tale(id, spot = false) {
+  const t = TALES[id], w = Pe.PEOPLE[t.who], c = St.choices(s, id), kid = /^kid/.test(id), them = w ? bust(w.look, { mood: 20 + s.people[t.who].trust * .7 }) : kid ? figure(s.kid.look, { mood: 40, child: true }) : t.who ? (/dog/.test(id) ? `<svg class="pet" viewBox="-36 -46 70 50">${pet('dog')}</svg>` : bust(who(s.day + 4), { mood: 55 })) : bust(s.partner.look, { mood: 40 + s.partner.bond / 2 }), name = w ? w.name : spot ? St.spotName(s) : kid ? s.kid.name : s.partner.name;
+  const v = await ask(`<div class="stand ${L.weekday(s) % 2 ? '' : 'night-in'}">${them}</div><h2>${esc(name)}</h2><p class="tale">${esc(St.tell(s, t.text))}</p>`, c.map((x, i) => [i, `${esc(x.label)}${x.chance === null ? '' : `<small>${M.SKILLS[x.skill][0]}, ${Math.round(x.chance * 100)}%</small>`}`, i ? 'pale' : '', x.off]), 'start answer');
+  const r = St.choose(s, id, +v, spot); save(); draw();
+  await ask(`<div class="stand ${r.ok ? 'gold' : ''}">${bust(s.who, look({ mood: r.ok === null ? s.mood : r.ok ? 88 : 12 }))}</div><p class="tale">${esc(r.text)}</p>${r.cash || r.dirty ? `<p>${[r.cash && `${amt(r.cash)}${r.cash > 0 ? ' clean' : ''}`, r.dirty && `${amt(r.dirty, 'dirty')} dirty`].filter(Boolean).join(', ')}</p>` : ''}`, [['ok', 'Continue']], 'start');
+}
+async function jobOffer() {
+  const j = C.JOBS[s.career.offer - 1], now = L.job(s), up = !now || j.gross > J.wageOf(s), v = await ask(`<div class="stand">${bust(s.who, look({ job: j }))}</div><h2>${j.title}</h2><p>They can start you tomorrow, at ${usd(j.gross)} a week before tax.</p><p>${now ? `You make ${usd(Math.round(J.wageOf(s)))} now as a ${now.title.toLowerCase()}. You would start at the bottom again.` : 'It beats nothing.'}</p>`, [['y', 'Take the job', up ? '' : 'pale'], ['n', 'Turn it down', up ? 'pale' : '']], 'start'); J.takeJob(s, v === 'y');
+}
+/** A life goal, reached. */
+async function reached() {
+  const x = M.AIMS[s.aim], left = Object.keys(M.TRAITS).filter((k) => !s.traits.includes(k)), n = s.day % left.length, three = [0, 1, 2].map((i) => left[(n + i * 5) % left.length]).filter((k, i, a) => k && a.indexOf(k) === i);
+  const v = await ask(`<div class="stand gold">${bust(s.who, look({ mood: 95 }))}</div><h2>${x.name}</h2><p class="tale">${x.done}</p><p>It changed you. Into what?</p>`, three.map((k) => [k, `${M.TRAITS[k].name}<small>${M.TRAITS[k].up}. ${M.TRAITS[k].down}.</small>`, 'pale']), 'start answer'); M.claimAim(s, v); save(); draw(); if (s.aims.length < Object.keys(M.AIMS).length) await origin(true);
+}
+/** The big night: every game in a row, then what came of it. */
+async function bigNight() {
+  const j = s.heist, x = He.HEISTS[j.id]; if (!He.canGo(s)) return;
+  if (await ask(`<div class="stand night-in">${[s.who, ...j.crew.map((k) => Pe.PEOPLE[k].look)].map((w) => bust(w, { mood: 45 })).join('')}</div><h2>${x.name}</h2><p>${x.games.length} games, one after another, with no way back. How you play and how you planned both count.</p><p>Your cut is ${usd(r2(x.take * He.share(s)))}.</p>`, [['y', 'Go', 'red'], ['n', 'Not tonight', 'pale']], 'start') !== 'y') return;
+  let sum = 0; panel = null; for (const [i, g] of x.games.entries()) { const a = about(g); await ask(`<h2>${i + 1} of ${x.games.length}: ${a.title}</h2><p>${a.how}</p>`, [['y', 'Start']], 'start'); sum += await play(app, g, (m) => portrait(s.who, look({ mood: m }))); }
+  const r = He.pull(s, sum / x.games.length); save(); draw();
+  await ask(`<div class="stand ${r.got ? 'gold' : ''}">${bust(s.who, look({ mood: r.end === 'clean' ? 95 : r.got ? 45 : 5 }))}</div><h2>${{ clean: 'Nobody will ever know', messy: 'Messy, but you got out', caught: 'They were waiting' }[r.end]}</h2><p>${r.got ? `${usd(r.got)} in dirty cash is yours.${r.end === 'messy' ? ' Some of it stayed on the floor.' : ''}` : `No money, a ${usd(r.fine)} fine on Sunday’s bills, and it is on your record.`}</p>${r.rat ? `<p>${Pe.PEOPLE[r.rat].name} said something to somebody.</p>` : ''}<p class="soft">Lie low for ${He.RULE.rest} days before the next one.</p>`, [['ok', 'Continue']], 'start');
 }
 async function runner() {
   const j = s.jailed[0], odds = Math.round(j.flip * 100);
@@ -413,15 +450,30 @@ async function honour() { // a net worth milestone, once each
 }
 async function night(v) {
   if (W.canFight(s) && (v === 'skip' || L.weekday(s) === 6) && await ask(`<h2>The front is waiting</h2><p>You have not led this week’s battle against ${C.LANDS[s.world.war.id].name}. Leave it, and only the armies decide.</p>`, [['y', 'Lead the battle', 'red'], ['n', 'Leave it to the generals', 'pale']]) === 'y') { await fight(); return; }
-  const was = s.office;
+  const was = s.office, hasty = !!s.hasty; if (v === 'skip') s.hasty = true;
   do { if (v === 'skip' && !s.evening) { s.quiet = true; try { if (s.office) for (const id of ['call', 'stay']) try { L.evening(s, id); } catch { /* not tonight */ } if (!s.evening) L.evening(s, 'rest'); } finally { s.quiet = false; } } L.sleep(s); } while (v === 'skip' && L.weekday(s) && (s.office || L.weekday(s) < 6) && !s.matter && !s.event && !s.offer && !s.over && !s.alert && !s.sharkOffer && !s.raid && !s.jailed.length && !s.box.card && !X.hunted(s) && !F.wantsAsking(s));
+  s.hasty = hasty;
   if (s.office && !was) { sel.land = 'home'; panel = null; } else if (!s.office && was && panel === 'politics') panel = null;
   save(); me = PLACE.home;
   modal.innerHTML = `<div class="night"><h2>${C.DAYS[L.weekday(s)]}</h2><p>Week ${L.week(s)}</p></div>`; draw(); await wait(calm() ? 300 : 900); modal.innerHTML = '';
   const news = s.log.filter((l) => l.day === s.day);
   if (news.length && L.weekday(s) === 0 && !s.over) await ask(`<h2>Monday morning</h2><div class="list">${news.slice(0, 8).map((l) => `<div><span>${esc(l.text)}</span>${amt(l.amount, l.kind)}</div>`).join('')}</div>${news.length > 8 ? `<p>${news.length - 8} more in your feed.</p>` : ''}`, [['ok', 'Start the week']]);
 }
+const two = (v) => v.split(':');
 const ACT = {
+  spot: async () => { if (!s.spot) return; panel = null; if (!$('#world')) draw(); await walk(s.spot.x - 46 * Math.sign(s.spot.x - me || 1)); await tale(s.spot.id, true); },
+  code: async () => { let v = ''; const p = ask('<h2>Enter a code</h2><label class="nm"><span>Code</span><input id="cc" maxlength="20" autocomplete="off" autocapitalize="characters"></label>', [['y', 'Enter'], ['n', 'Never mind', 'pale']], 'start'); modal.oninput = (e) => { v = e.target.value; }; const ok = await p; modal.oninput = null; if (ok !== 'y') return; if (v.trim().toUpperCase() !== C.CHEAT.code) return toast('Nothing happens.'); s.cheat = !s.cheat; toast(s.cheat ? 'War pays 100 to 1 for you now.' : 'War is fair again.'); },
+  aimstep: () => { M.aimStep(s); toast('One step closer.'); }, newaim: () => origin(true), ring: (v) => { Pe.ring(s, v); toast(`+${Pe.FAVOUR.call} trust or so. It was good to talk.`); }, favour: (v) => toast(Pe.askFavour(s, v)),
+  rise: () => toast(`You are ${/^[aeiou]/i.test(J.rankOf(s).name) ? 'an' : 'a'} ${J.promote(s).name.toLowerCase()} now.`), hunt: () => { J.lookForWork(s); },
+  plan: (v) => He.plan(s, v), prep: (v) => toast(He.prepare(s, v) ? 'That part is done.' : 'They got cold feet.'), enlist: (v) => He.enlist(s, v), heistgo: () => bigNight(), burn: async () => { if (await sure('Burn the plans?', 'Everything you prepared is lost.', 'Burn them')) He.dropPlan(s); },
+  openracket: (v) => { Rk.openRacket(s, v); toast(`${Rk.RACKETS[v].name}: open.`); }, growracket: (v) => Rk.growRacket(s, v), closeracket: async (v) => { if (await sure(`Close the ${Rk.RACKETS[v].name.toLowerCase()}?`, 'You get nothing back.', 'Close it')) Rk.closeRacket(s, v); }, push: (v) => Rk.pushRacket(s, ...two(v)), addline: (v) => { Rk.addLine(s, v); toast('Two products now.'); }, dropline: (v) => Rk.dropLine(s, v),
+  setplan: (v) => Z.setPlan(s, sel.firm, v), project: (v) => { Z.startProject(s, sel.firm, v); toast('Under way.'); }, setwash: (v) => Z.setWash(s, sel.firm, +v),
+  ppage: (v) => { sel.prop = v; sel.nth = 0; }, redo: (v) => { Es.redo(s, +v); toast('Worth more, and rents for more.'); }, setask: (v) => { const [a, b] = two(v); Es.setAsk(s, +a, b); }, agent: (v) => { Es.setAgent(s, !!v); toast(v ? 'They fix what breaks, for 8% of the rent.' : 'You fix it yourself again.'); },
+  short: (v) => { Mk.short(s, sel.stock, Math.floor(Math.floor(s.clean) * v)); toast('Now you want it to fall.'); }, uncover: (v) => { const x = Mk.cover(s, v); toast(`${x >= 0 ? 'Up' : 'Down'} ${usd(Math.abs(x))}.`); },
+  dates: () => { sel.fam = 'dates'; panel = 'family'; }, dateout: async (v) => { const r = Kn.goOut(s, v); save(); draw(); await ask(`<div class="stand ${r.loves ? 'gold' : 'night-in'}">${bust(s.who, look({ mood: r.hates ? 30 : 85 }))}${bust(s.partner.look, { mood: r.hates ? 15 : 90 })}</div><h2>${Kn.DATES[v].name}</h2><p class="tale">${r.text}</p><p>${r.loves ? `${s.partner.name} loves this.` : r.hates ? `${s.partner.name} hates this. Now you know.` : `${s.partner.name} had a good time.`}</p>`, [['ok', 'Go home']], 'start'); },
+  talk: () => toast(Kn.talk(s)), gift: () => { Kn.gift(s); toast(`${s.partner.name} put it where everyone can see it.`); }, back2: () => toast(`${s.partner.name} makes ${usd(Kn.back(s))} a week now.`),
+  outing: (v) => { const [i, q] = two(v); Kn.outing(s, +i, q); toast(Kn.OUTINGS[q][2]); }, school: (v) => { const [i, n] = two(v); Kn.setSchool(s, +i, +n); }, role: (v) => { const [i, q] = two(v); Kn.setRole(s, +i, q); }, heir: (v) => { Kn.setHeir(s, +v); sel.child = 0; },
+  another: async () => { const list = C.FAMILY.kids.filter((n) => !Kn.kids(s).some((k) => k.name === n)); let name = list[s.day % list.length]; const guess = name, p = ask(`<div class="stand gold">${bust(s.who, look({ mood: 85 }))}${bust(s.partner.look, { mood: 90 })}</div><h2>Another child</h2><label class="nm"><span>Name</span><input id="kid" maxlength="14" autocomplete="off" value="${esc(name)}"></label>`, [['y', 'Welcome home'], ['n', 'Not yet', 'pale']], 'start'); modal.oninput = (e) => { name = e.target.value; }; const ok = await p; modal.oninput = null; if (ok === 'y') Kn.another(s, name.trim() || guess); },
   drill, trainer: async () => { if (await sure('Hire a trainer?', `${usd(C.BOX.trainer.cost)}, once. From tonight you train every night without the game or the hour. You can still do a session yourself.`, 'Hire')) { X.hireTrainer(s); toast('You train every night now.'); } },
   battle: () => fight(), taketurf: async (v) => { const d = C.TURF.districts[v]; if (await sure(`Take ${d.name}?`, `Your ${U.muscle(s)} against their ${d.str}: a ${Math.round(U.takeOdds(s, v) * 100)}% chance. It costs ${usd(U.takeCost(v))}, and they will probably hit back.`, 'Send them')) toast(U.takeTurf(s, v) ? `${d.name} is yours.` : `${d.crew} held on.`); },
   decide: async () => { await decide(); await pending(); },
@@ -429,17 +481,17 @@ const ACT = {
   ...Object.fromEntries(Object.entries(V.ACTS).map(([k, f]) => [k, async (v) => { const c = V.CHECK[k]?.(s, v); if (c && !await sure(...c)) return; toast(f(s, v)); }])),
   bizopen: () => { panel = 'biz'; sel.biz = 'run'; }, bizup: (v) => { const id = sel.firm, had = s.biz[id]?.auto; Z.improveBiz(s, id, v); toast(!had && s.biz[id].auto ? 'Your manager runs it from here.' : `${C.BIZ.kinds[id].up[v]}: step ${s.biz[id].up[v]}.`); },
   bizauto: (v) => { Z.setAuto(s, sel.firm, !!v); toast(v ? 'Your manager sets the sliders every Monday.' : 'You are back in charge.'); }, bizask: (v) => { const x = Z.answerBiz(s, v); toast(x[0].toUpperCase() + x.slice(1)); }, bizreset: () => { for (const k in C.BIZ.sliders) Z.slide(s, sel.firm, k, 1); },
-  back: () => { panel = panel === 'biz' ? 'firms' : null; }, pick: (v) => { const [k, x] = v.split(':'); sel[k] = x; if (k === 'prop') sel.nth = 0; }, move: (v) => { L.moveHome(s, +v); panel = null; toast(`Welcome to ${C.HOMES[s.home].area}.`); }, seen: () => { E.beSeen(s); toast('People noticed.'); },
+  back: () => { panel = panel === 'biz' ? 'firms' : panel === 'people' ? 'me' : null; }, pick: (v) => { const [k, x] = v.split(':'); sel[k] = x; if (k === 'prop') sel.nth = 0; }, move: (v) => { L.moveHome(s, +v); panel = null; toast(`Welcome to ${C.HOMES[s.home].area}.`); }, seen: () => { E.beSeen(s); toast('People noticed.'); },
   firm: (v) => { E.buyFirm(s, v); toast(`${C.FIRMS[v].name}: yours.`); }, credit: () => E.takeCredit(s, E.creditRoom(s)), uncredit: () => E.payCredit(s, Math.floor(s.clean)), asksellfirm: async (v) => { if (await sure(`Sell one ${C.FIRMS[v].name.toLowerCase()}?`, `A quick sale brings ${usd(Math.round(Z.unitCost(s, v) * C.RESALE.firm))}${s.credit ? ', less what the bank is owed' : ''}.${s.firms[v] === 1 && Z.spent(s, v) ? ' It is your last one, so its upgrades go with it.' : ''}`, 'Sell')) { E.sellFirm(s, v); if (!s.firms[v]) panel = 'firms'; } },
   shark: () => D.payShark(s, Math.floor(s.clean) >= s.shark.owe ? s.shark.owe : Math.floor(s.clean)), propose: async () => { await familyStep(); }, leave1: async () => { const p = s.partner; if (await sure(p.married ? 'Divorce?' : 'Break it off?', p.married ? `${p.name} takes half your clean money and half of everything you own.` : `You and ${p.name} go your own ways.`, p.married ? 'Divorce' : 'End it')) { const x = F.part(s); if (x) D.tell(s, { kind: 'divorce', ...x }); panel = null; } },
   thing: (v) => { const a = E.level(s); E.buyThing(s, v); toast(E.level(s) > a ? `Your Motion rose: ${C.MOTION[E.level(s)].name}.` : `+${C.THINGS[v].motion} Motion.`); }, asksellthing: async (v) => { if (await sure(`Sell the ${C.THINGS[v].name.toLowerCase()}?`, `You get ${usd(C.THINGS[v].cost * C.RESALE.thing)}, and your Motion drops by ${C.THINGS[v].motion}.`, 'Sell')) E.sellThing(s, v); }, page: (v) => { sel.page += +v; sel.thing = Object.keys(C.THINGS)[sel.page * 6]; },
   nth: () => { sel.nth = (sel.nth + 1) % s.props.filter((p) => p.type === sel.prop).length; },
-  go: async (v) => { panel = null; if (!$('#world')) draw(); if (v === 'crime') sel.side = 'jobs'; const cur = v === 'crime' ? s.ops.drug?.tier || s.ops.gun?.tier : null; if (cur) sel.op = cur; if (v === 'move') sel.home = Math.min(4, s.home + 1); if (v === 'motion') { const ids = Object.keys(C.THINGS), k = Math.max(0, ids.findIndex((x) => !s.things.includes(x))); sel.page = Math.floor(k / 6); sel.thing = ids[k]; } await walk(placeOf(s, { stocks: 'bank', bills: 'home', move: 'home', family: 'home', page: 'home', evening: 'home', motion: 'home', firms: 'work', politics: s.office ? 'crime' : 'bank' }[v] || v)); if (v === 'casino') K.enter(s); else panel = v; },
+  go: async (v) => { panel = null; if (!$('#world')) draw(); if (v === 'crime') sel.side = 'jobs'; const cur = v === 'crime' ? s.ops.drug?.tier || s.ops.gun?.tier : null; if (cur) sel.op = cur; if (v === 'move') sel.home = Math.min(4, s.home + 1); if (v === 'motion') { const ids = Object.keys(C.THINGS), k = Math.max(0, ids.findIndex((x) => !s.things.includes(x))); sel.page = Math.floor(k / 6); sel.thing = ids[k]; } await walk(placeOf(s, { stocks: 'bank', bills: 'home', me: 'home', people: 'home', move: 'home', family: 'home', page: 'home', evening: 'home', motion: 'home', firms: 'work', politics: s.office ? 'crime' : 'bank' }[v] || v)); if (v === 'casino') K.enter(s); else panel = v; },
   start: shift, sleep: night, post: (v) => { const x = G.post(s, v === 'risky'); if (!s.alert) toast(`${x.gain.toLocaleString('en-US')} new followers.`); },
   op: async (v) => { const c = s.ops[C.OPS[v].slot]; if (c && !await sure(`Switch to ${C.OPS[v].name}?`, `You walk away from ${C.OPS[c.tier].name} with nothing back and pay ${usd(C.OPS[v].cost)}.`, 'Switch')) return; L.startOp(s, v); },
   abandon: async (v) => { if (await sure('Walk away?', 'No refund. Its cash stays with you, and a bust can no longer reach it.', 'Walk away')) L.abandonOp(s, v); },
   buy: (v) => { L.buyProp(s, v); toast('It’s yours. Go and look at it.'); }, repair: (v) => L.repair(s, +v), borrow: (v) => { const p = s.props.find((q) => q.id === +v); L.borrow(s, +v, L.maxLoan(p) - p.loan); }, repay: (v) => L.repay(s, +v, Math.floor(s.clean)),
-  asksell: async (v) => { const p = s.props.find((q) => q.id === +v), d = C.PROPS[p.type]; if (await sure(`Sell the ${d.name.toLowerCase()}?`, `You get ${usd(r2(d.down - p.loan - (p.broken ? d.repair : 0)))} back${p.loan ? ' after clearing the loan' : ''}.`, 'Sell')) L.sellProp(s, +v); },
+  asksell: async (v) => { const p = s.props.find((q) => q.id === +v), d = C.PROPS[p.type]; if (await sure(`Sell the ${d.name.toLowerCase()}?`, `You get ${usd(r2(Es.worth(p) - p.loan - (p.broken ? d.repair : 0)))} back${p.loan ? ' after clearing the loan' : ''}.`, 'Sell')) L.sellProp(s, +v); },
   bstock: (v) => L.buyStock(s, sel.stock, Math.floor(Math.floor(s.clean) * v)), sstock: (v) => { const p = s.market.pos[sel.stock]; L.sellStock(s, sel.stock, +v === 1 ? Infinity : p.shares * s.market.price[sel.stock] * v); },
   evening: (v) => { L.evening(s, v); toast(C.EVENINGS[v].line); }, pay: () => { L.payBills(s); panel = null; toast('Paid up for another week.'); },
   part: async () => { if (await sure(s.strikes >= 2 ? 'Let them sell it all?' : 'Take a notice?', s.strikes >= 2 ? 'This is the third notice in a row. Whatever you own is sold until the bills are covered. If that is not enough, there is one place left to borrow.' : `All your clean cash goes, and the rest rolls into next week with a 10% late fee. You can still gamble or sell something tonight instead.`, s.strikes >= 2 ? 'Let them' : 'Take it')) { L.payPart(s); panel = null; } },
@@ -449,8 +501,8 @@ const ACT = {
 async function press(el) {
   if (busy) return; busy = true; const { act, v } = el.dataset;
   try {
-    if (T.isCasino(act)) { const r = await T.act(s, act, v, draw, save); if (r) toast(`You leave ${r.diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(r.diff))}. ${usd(r.out)} is clean.${K.rakeback(s.table) ? ` ${usd(K.rakeback(s.table))} rakeback on Monday.` : ''}`); if (r) { await pending(); await honour(); draw(); } }
-    else if (ACT[act]) { await ACT[act](v); await pending(); await honour(); draw(); const same = [...app.querySelectorAll('[data-act]')].find((e) => e.dataset.act === act && e.dataset.v === v); (same || app.querySelector('.main'))?.focus({ preventScroll: true }); }
+    if (T.isCasino(act)) { const r = await T.act(s, act, v, draw, save); if (r) toast(`You leave ${r.diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(r.diff))}. ${usd(r.out)} is clean.${K.rakeback(s.table, s) ? ` ${usd(K.rakeback(s.table, s))} rakeback on Monday.` : ''}`); if (r) { await pending(); await honour(); draw(); } }
+    else if (ACT[act]) { await ACT[act](v); save(); await pending(); await honour(); draw(); const same = [...app.querySelectorAll('[data-act]')].find((e) => e.dataset.act === act && e.dataset.v === v); (same || app.querySelector('.main'))?.focus({ preventScroll: true }); }
   } catch (e) { toast(e.message); } finally { busy = false; }
 }
 // By position, not target: just after a walk, Chromium can report a touch on the street as landing on <html>.
@@ -463,6 +515,7 @@ addEventListener('keydown', (e) => { const dir = { ArrowLeft: -1, ArrowRight: 1 
 addEventListener('keyup', (e) => { if (/^Arrow(Left|Right)$/.test(e.key)) letGo(); });
 app.addEventListener('click', (e) => { if (swallow) { swallow = false; if (e.target.closest('.scene')) return; }  const el = e.target.closest('[data-act]'); if (el) press(el); });
 app.addEventListener('input', (e) => { if (e.target.dataset.slide && panel === 'biz') drag(s, sel.firm, e.target); });
+app.addEventListener('pointermove', (e) => { const b = e.target.closest?.('[data-chart]'); if (b) readChart(b, e.clientX); });
 app.addEventListener('change', (e) => { if (e.target.dataset.slide) save(); });
 app.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('a[data-act]')) { e.preventDefault(); press(e.target); } });
 
@@ -471,6 +524,6 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() 
 async function start(data) {
   try { s = data?.s?.v === 2 ? data.s : JSON.parse(localStorage.getItem(KEY)); } catch { s = null; }
   window.claude?.hot?.snapshot?.(() => ({ s }));
-  busy = true; try { if (s?.v === 2) { L.upgrade(s); modernise(s.who); draw(); await pending(); draw(); } else { s = null; await begin(); } } finally { busy = false; }
+  busy = true; try { if (s?.v === 2) { L.upgrade(s); modernise(s.who); draw(); if (!s.arch && !s.over) await origin(); await pending(); draw(); } else { s = null; await begin(); } } finally { busy = false; }
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);

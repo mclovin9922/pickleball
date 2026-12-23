@@ -2,8 +2,9 @@
 // returns lands in `chips`, which turn into clean cash on the way out the door.
 import { law } from './politics.js';
 import { perks } from './empire.js';
+import { mod } from './self.js';
 import { tableMood } from './fate.js';
-import { SLOT, HOMES, ODDS, NUMBER, WAR, WAR_PAYS } from './config.js';
+import { SLOT, HOMES, ODDS, NUMBER, CHEAT } from './config.js';
 import { r2, rand, dirtyTotal, note, usd } from './life.js';
 
 const fail = (m) => { throw new Error(m); };
@@ -20,9 +21,9 @@ export function leave(s) {
   return { out, diff };
 }
 /** What Monday pays back if the week ends `net` down at the tables. */
-export const rakeback = (net) => r2(Math.max(0, -net) * ODDS.rakeback);
+export const rakeback = (net, s) => r2(Math.max(0, -net) * ODDS.rakeback * (s ? mod(s, 'rake') : 1));
 export function rakebackMonday(s) {
-  const back = rakeback(s.table); s.table = 0;
+  const back = rakeback(s.table, s); s.table = 0;
   if (back) { s.clean = r2(s.clean + back); note(s, 'Rakeback from the casino on last week’s losses.', back, 'casino'); }
 }
 /** The house limit: the most you may put on one round. Doubling and splitting may go past it. */
@@ -192,22 +193,23 @@ export function slots(s, bet) {
 // ---- casino war: 6 decks, ace high. On a tie, surrender half or match the bet and go to war.
 const high = (c) => (rankOf(c) + 12) % 13;
 const TIE = 23 / 311; // two cards of one rank from six decks
+export const warPays = (s) => (s.cheat ? CHEAT.pays : 1);
 /** Two cards, the higher one to the player `p` of the time. */
 function flip(s, used, p) { const a = draw(s, used, 6), b = draw(s, used, 6), mine = rand(s) < p; return (high(a) > high(b)) === mine ? [a, b] : [b, a]; }
 export function war(s, bet) {
   if (s.casino.war) fail('Settle the tie first.');
   bet = r2(bet); limit(s, bet); stake(s, bet);
-  const used = [], [p, d] = flip(s, used, WAR);
+  const used = [], [p, d] = s.cheat ? flip(s, used, CHEAT.win) : [draw(s, used, 6), draw(s, used, 6)];
   if (high(p) === high(d)) { s.casino.war = { used, p, d, bet }; return { p, d, tie: true, total: bet, back: 0 }; }
-  const back = high(p) > high(d) ? r2(bet * (WAR_PAYS + 1)) : 0; pay(s, back);
+  const back = high(p) > high(d) ? r2(bet * (warPays(s) + 1)) : 0; pay(s, back);
   return { p, d, total: bet, back };
 }
 export function warTie(s, fight) {
   const w = s.casino.war || fail('No tie to settle.');
   if (!fight) { const back = r2(w.bet / 2); pay(s, back); s.casino.war = null; return { p: w.p, d: w.d, total: w.bet, back, gaveUp: true }; }
   stake(s, w.bet);
-  const [p, d] = flip(s, w.used, (WAR - TIE) / (1 - TIE)); // a second tie wins too, and counts in the 75%
-  const back = high(p) >= high(d) ? r2(w.bet * 2 * (WAR_PAYS + 1)) : 0; // both bets pay
+  const [p, d] = s.cheat ? flip(s, w.used, (CHEAT.win - TIE) / (1 - TIE)) : [draw(s, w.used, 6), draw(s, w.used, 6)]; // a second tie wins too, and counts in the 75%
+  const back = high(p) >= high(d) ? r2(w.bet * 2 * (warPays(s) + 1)) : 0; // both bets pay
   pay(s, back); s.casino.war = null;
   return { p, d, total: r2(w.bet * 2), back };
 }

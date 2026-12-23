@@ -15,6 +15,11 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 | `engine/biz.js`, `ui/biz.js` | Running a company: sliders, forecast, upgrades, decisions, books |
 | `engine/turf.js`, `ui/turf.js` | Rival crews, districts, raids, the compound |
 | `engine/box.js`, `ui/box.js` | Boxing: training, contracts, the ladder, the belt |
+| `engine/self.js`, `ui/you.js` | Background, traits, skills, life goals; the You and People screens |
+| `engine/people.js`, `story.js`, `tales.js` | Eight regulars and their trust; daily choices and street encounters; the stories themselves, as data |
+| `engine/career.js` | Ranks, promotions, being fired, finding other work |
+| `engine/heist.js`, `racket.js`, `ui/crew.js` | Heists; crime rackets, product lines, washing through companies |
+| `engine/market.js`, `estate.js`, `kin.js`, `ui/wealth.js` | Stocks and shorts; rentals; dates, partner's career, children |
 | `engine/page.js` | Posts, followers, sponsors |
 | `engine/politics.js` | Influence, laws, gifts, the criminal record, the election |
 | `engine/world.js` | The presidency: orders, allies, clients, wars, revolts |
@@ -24,6 +29,20 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 | `ui/main.js`, `street.js`, `avatar.js`, `art.js` | Screens, the five districts, the character, casino art |
 | `ui/worksite.js` | Five more shift games: catch, juggle, trace, match, stack |
 | `ui/games.js` | The other eleven shift games, themed per job, and the runner for all of them. `peek.step()` lets a test play them |
+
+## Who you are
+
+- A background, two traits and a goal, each trait a bonus and a cost. Four skills (charm, brains, nerve, hands) grow with use and set the odds in stories. Reaching a goal earns another trait. A life saved before this is asked once.
+- Eight people keep a trust score. They ring, ask, remember, and do favours. Most days bring a choice, and some come back days or weeks later. A marker on the street is an encounter.
+- Good shifts and a happy boss lead to promotions. An evening hour can be spent looking for other work.
+
+## The wider city
+
+- Heists: watch, buy the kit, turn an insider, rehearse, bring people who trust you, then play two or more games in a row. Preparation and play both count.
+- Rackets: seven, opened by steps built in the whole criminal business, up to four sizes, run quiet, steady or hard. A second product can run beside the first at 60%.
+- Companies can wash dirty cash through the till for a 12% fee. The more they wash, the likelier an audit.
+- Companies also have a selling plan, one-off projects and partners that lift each other. Rentals can be renovated, priced and handed to an agent. Twelve stocks have cycles, news that is right 72% of the time, and bets on a fall.
+- Partners have tastes and a career. Up to three children grow up, go to school, and can work with you or carry on.
 
 ## Working for it
 
@@ -53,7 +72,7 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 ## At the tables
 
 - Tap a chip, tap the felt, press the big button. The button then repeats the same bet. The gold chip reads DIRTY while you hold less dirty cash than the limit, and bets all of it; otherwise it reads MAX and bets as much as the limit or your money allows.
-- Apart from roulette numbers and war, every game leans to the player by 2.5 to 3%: roulette, slots, baccarat, blackjack played well, and the side bets. War is won 75% of the time and pays 100 to 1, so an average hand returns about 80 times the bet on top of it: it outruns everything else in the game. On zero every outside roulette bet pays double. A number pays 48 to 1 on a 1 in 37 chance, a 32% edge. Numbers and outside bets each have their own full limit. On the slots any pair pays, so 51% of spins win. Blackjacks pay 9 to 4. Baccarat pays 1.09 on player, 1.03 on banker, 9.8 on a tie. Winning a war pays both bets.
+- Apart from roulette numbers and the war code, every game leans to the player by 2.5 to 3%: roulette, slots, baccarat, blackjack played well, and the side bets. War is a fair deal at about 1% to the player. A tester's code (`CHEAT` in `engine/config.js`, typed under You) makes it 75% at 100 to 1. On zero every outside roulette bet pays double. A number pays 48 to 1 on a 1 in 37 chance, a 32% edge. Numbers and outside bets each have their own full limit. On the slots any pair pays, so 51% of spins win. Blackjacks pay 9 to 4. Baccarat pays 1.09 on player, 1.03 on banker, 9.8 on a tie. Winning a war pays both bets.
 - Rakeback: 20% of a losing week at the tables is paid in clean cash on Monday. Wins and losses in the week are netted first.
 - Roulette spins full screen; the ball lands in the number the engine drew.
 - Blackjack side bets have their own limit, half the table limit each, outside the round's limit, and need a main bet. Pairs, on your first two cards: 27 to 1 for the same rank and suit, 13 for the same colour, 7 for the rest. A flat 25 on any pair would pay the player 92% a hand. Straight, on your two and the dealer's first: 30 to 1.
@@ -88,7 +107,7 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 
 ## The operation
 
-- Four upgrades, bought under Side jobs. They carry over between products and survive a bust.
+- Four upgrades, bought under Side jobs. They cost far less than they earn and carry over between products, but a bust strips them all. With runners a bust costs one step of Quantity instead. The compound always stays.
 - Quantity: 1.75 to 18 times the product, and 1 point more bust chance and a bigger fine per step. Quality: 1.3 to 2.5 times the price.
 - Automation does the making and packing. Runners do every drop, guns included, for 15% down to 10% of the take. With both, a drug business needs no shifts at all.
 - With runners a bust costs the week's cash and puts one of them in a cell. Pay the lawyer (a full day's take, at least $1,500) and they stay quiet. If not, they talk 30%, 20% or 12% of the time, by how good your runners are, and it is a normal bust: record, fine and stress. Better networks halve, then quarter, the chance. A viral risky post is the exception, since that is you on camera.
@@ -122,7 +141,7 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
   - Chains: ten times the tribute, then a revolt in 3 to 5 weeks kills you. The heir is banished, so the line ends.
   - A new order: companies, stocks, rentals and all but $100M are given away, you leave office, and 0.5% of what every country earns (about $10B a week to start) is yours for good. Paying for projects makes countries earn more. Old age comes some time after week 110 of it, and the heir takes over the lot untaxed.
 - If you die in office, an heir keeps the chair with 20 less approval.
-- The scripted player enters politics around week 123, takes office around 148 and rules everything around 192. A trillion arrives around week 167, inside that.
+- The scripted player enters politics around week 110, takes office around 134 and rules everything around 185. A trillion arrives around week 153, inside that.
 
 ## Failing
 
@@ -134,6 +153,6 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 
 Company profits are taxed at 20%, so marriage still matters after quitting.
 
-A scripted player in `engine/bots.js` (`mogul`) is free around week 26 and a trillionaire about 145 weeks after that, helped by the laws it passes. It takes every deal, and never uses credit or gambles beyond washing cash.
+A scripted player in `engine/bots.js` (`mogul`) is free around week 21 and a trillionaire around week 153, helped by the laws it passes. It takes every deal, and never uses credit or gambles beyond washing cash.
 
 This replaces the V1 spec's economy.

@@ -105,17 +105,17 @@ export const OPS = { // delay: days until the first run. fine: added to Sunday's
 /** Upgrades to the drug business. `x` multiplies the take, `does` is how well hired hands work, `cut` is the runners' share, `risk` multiplies the bust chance. */
 export const TRADE = {
   heat: .01, // bust chance added per step of size
-  size: { name: 'Quantity', steps: [{ name: 'Kitchen table', x: 1 }, { name: 'Back room', x: 1.75, cost: 3000 }, { name: 'Lock-up', x: 3, cost: 12000 }, { name: 'Warehouse', x: 5, cost: 50000 }, { name: 'Two warehouses', x: 9, cost: 300000 }, { name: 'The whole dock', x: 18, cost: 1200000 }] },
-  grade: { name: 'Quality', steps: [{ name: 'Street', x: 1 }, { name: 'Clean', x: 1.3, cost: 5000 }, { name: 'Strong', x: 1.6, cost: 20000 }, { name: 'Pure', x: 2, cost: 120000 }, { name: 'Asked for by name', x: 2.5, cost: 800000 }] },
-  auto: { name: 'Automation', steps: [{ name: 'By hand', does: 0 }, { name: 'Hired help', does: .5, cost: 4000 }, { name: 'Packing line', does: .75, cost: 25000 }, { name: 'Full plant', does: 1, cost: 250000 }] },
-  run: { name: 'Runners', steps: [{ name: 'Just you', does: 0, cut: 0, risk: 1 }, { name: 'Two runners', does: .6, cut: .15, risk: 1, flip: .3, cost: 6000 }, { name: 'A network', does: .8, cut: .12, risk: .5, flip: .2, cost: 40000 }, { name: 'Cut-outs', does: 1, cut: .1, risk: .25, flip: .12, cost: 300000 }] },
+  size: { name: 'Quantity', steps: [{ name: 'Kitchen table', x: 1 }, { name: 'Back room', x: 1.75, cost: 700 }, { name: 'Lock-up', x: 3, cost: 3000 }, { name: 'Warehouse', x: 5, cost: 12000 }, { name: 'Two warehouses', x: 9, cost: 60000 }, { name: 'The whole dock', x: 18, cost: 250000 }] },
+  grade: { name: 'Quality', steps: [{ name: 'Street', x: 1 }, { name: 'Clean', x: 1.3, cost: 1200 }, { name: 'Strong', x: 1.6, cost: 5000 }, { name: 'Pure', x: 2, cost: 25000 }, { name: 'Asked for by name', x: 2.5, cost: 150000 }] },
+  auto: { name: 'Automation', steps: [{ name: 'By hand', does: 0 }, { name: 'Hired help', does: .5, cost: 1000 }, { name: 'Packing line', does: .75, cost: 6000 }, { name: 'Full plant', does: 1, cost: 50000 }] },
+  run: { name: 'Runners', steps: [{ name: 'Just you', does: 0, cut: 0, risk: 1 }, { name: 'Two runners', does: .6, cut: .15, risk: 1, flip: .3, cost: 2500 }, { name: 'A network', does: .8, cut: .12, risk: .5, flip: .2, cost: 12000 }, { name: 'Cut-outs', does: 1, cut: .1, risk: .25, flip: .12, cost: 75000 }] },
 };
 export const LAWYER = 1500; // at least this much for an arrested runner, or a full day's take
 /** What defends it. `x` is strength, `bust` and `raid` multiply the chance of each. */
 export const COMPOUND = {
-  wall: { name: 'Walls', steps: [{ name: 'A front door', x: 0 }, { name: 'Chain fence', x: 10, cost: 4000 }, { name: 'Brick and a gate', x: 25, cost: 25000 }, { name: 'Concrete and wire', x: 60, cost: 120000 }, { name: 'Fortress', x: 130, cost: 600000 }] },
-  guard: { name: 'Guards', steps: [{ name: 'Nobody', x: 0 }, { name: 'Two on the door', x: 14, cost: 6000 }, { name: 'Night shift', x: 35, cost: 30000 }, { name: 'Trained crew', x: 80, cost: 150000 }, { name: 'Hired soldiers', x: 160, cost: 600000 }, { name: 'Private army', x: 280, cost: 2500000 }] },
-  eyes: { name: 'Lookouts', steps: [{ name: 'Nobody watching', bust: 1, raid: 1 }, { name: 'Kids on corners', bust: .85, raid: .85, cost: 5000 }, { name: 'Cameras', bust: .7, raid: .7, cost: 45000 }, { name: 'Scanners and drones', bust: .5, raid: .5, cost: 300000 }] },
+  wall: { name: 'Walls', steps: [{ name: 'A front door', x: 0 }, { name: 'Chain fence', x: 10, cost: 1500 }, { name: 'Brick and a gate', x: 25, cost: 8000 }, { name: 'Concrete and wire', x: 60, cost: 40000 }, { name: 'Fortress', x: 130, cost: 200000 }] },
+  guard: { name: 'Guards', steps: [{ name: 'Nobody', x: 0 }, { name: 'Two on the door', x: 14, cost: 2000 }, { name: 'Night shift', x: 35, cost: 10000 }, { name: 'Trained crew', x: 80, cost: 50000 }, { name: 'Hired soldiers', x: 160, cost: 200000 }, { name: 'Private army', x: 280, cost: 800000 }] },
+  eyes: { name: 'Lookouts', steps: [{ name: 'Nobody watching', bust: 1, raid: 1 }, { name: 'Kids on corners', bust: .85, raid: .85, cost: 1500 }, { name: 'Cameras', bust: .7, raid: .7, cost: 12000 }, { name: 'Scanners and drones', bust: .5, raid: .5, cost: 90000 }] },
 };
 /** Districts, the crews that hold them, and raids. A raid's strength follows the size of your operation. */
 export const TURF = {
@@ -130,10 +130,19 @@ export const SLOPPY = { below: 0.4, heat: 0.02 }; // each run scored under this 
 
 // `down` is what you put in and get back on sale; rent is what reaches you after the mortgage.
 export const PROPS = {
+  vending:  { name: 'Vending machine', value: 1200, down: 1200, rent: 26, upkeep: 0, breaks: 0.05, repair: 60, street: false },
+  locker:   { name: 'Storage units', value: 12000, down: 5000, rent: 100, upkeep: 0, breaks: 0.03, repair: 250, street: false },
   studio:   { name: 'Studio',      value: 75000,   down: 15000,  rent: 280,  upkeep: 0,   breaks: 0.06, repair: 800 },
   house:    { name: 'House',       value: 250000,  down: 50000,  rent: 900,  upkeep: 0,   breaks: 0.05, repair: 2000 },
   duplex:   { name: 'Duplex',      value: 600000,  down: 120000, rent: 2300, upkeep: 250, breaks: 0.04, repair: 5000 },
   building: { name: 'Apartments',  value: 1500000, down: 300000, rent: 6200, upkeep: 800, breaks: 0.03, repair: 12000 },
+  garage:   { name: 'Parking garage', value: 4e6, down: 1e6, rent: 24000, upkeep: 2000, breaks: 0.03, repair: 40000, street: false },
+  parade:   { name: 'Row of shops', value: 1.2e7, down: 3e6, rent: 74000, upkeep: 6000, breaks: 0.03, repair: 110000, street: false },
+  sheds:    { name: 'Warehouses', value: 5e7, down: 1.2e7, rent: 310000, upkeep: 25000, breaks: 0.025, repair: 400000, street: false },
+  offices:  { name: 'Office tower', value: 2e8, down: 5e7, rent: 1.35e6, upkeep: 1e5, breaks: 0.025, repair: 1.8e6, street: false },
+  mall:     { name: 'Shopping center', value: 1e9, down: 2.5e8, rent: 7e6, upkeep: 6e5, breaks: 0.02, repair: 9e6, street: false },
+  resort:   { name: 'Resort island', value: 5e9, down: 1.2e9, rent: 3.5e7, upkeep: 3e6, breaks: 0.02, repair: 4.5e7, street: false },
+  quarter:  { name: 'City quarter', value: 3e10, down: 8e9, rent: 2.4e8, upkeep: 2e7, breaks: 0.015, repair: 3e8, street: false },
 };
 export const LOAN = { ltv: 0.6 }; // the weekly rate comes from MOTION
 
@@ -147,6 +156,9 @@ export const STOCKS = {
   GRID: { name: 'Gridline Power', cls: 'steady', start: 50 }, RENT: { name: 'Landlord Trust', cls: 'steady', start: 80 },
   SHOP: { name: 'Corner Stores', cls: 'medium', start: 40 }, AUTO: { name: 'Overland Motors', cls: 'medium', start: 65 },
   MOON: { name: 'Moonshot Labs', cls: 'wild', start: 12 }, DRIL: { name: 'Wildcat Drilling', cls: 'wild', start: 20 },
+  WATR: { name: 'Clearwater', cls: 'steady', start: 34 }, TOBA: { name: 'Old Harbour Tobacco', cls: 'steady', start: 61 },
+  FILM: { name: 'Lantern Pictures', cls: 'medium', start: 28 }, WING: { name: 'Meridian Air', cls: 'medium', start: 47 },
+  GENE: { name: 'Helix Bio', cls: 'wild', start: 9 }, COIN: { name: 'Bitledger', cls: 'wild', start: 31 },
 };
 
 // Mood runs 0 to 100 and drifts down daily. Each evening has EVENING_HOURS to spend.
@@ -247,10 +259,8 @@ export const BOX = {
 /** Total returned per $1 when a number you bet comes up: 48 to 1 on a 1 in 37 chance, a 32% edge. */
 export const NUMBER = 49;
 export const ODDS = { zero: 2, natural: 3.25, player: 2.09, banker: 2.03, tie: 10.8, rakeback: .2 };
-/** Chance the player wins a hand of war that is not tied, and a war after a tie. */
-export const WAR = .75;
-/** What a won hand of war pays, to 1. After a tie both bets pay it. */
-export const WAR_PAYS = 100;
+/** War is an honest flip, about 1% to the player. With the tester's code on, it is won `win` of the time and pays `pays` to 1. */
+export const CHEAT = { code: 'HIGHCARD', win: .75, pays: 100 };
 export const SLOT = { // weights per 20-stop reel; `pay` (three alike) and `pair` (exactly two, anywhere) are the total returned per $1. Returns 102.6%, and 51% of spins win.
   symbols: [
     { id: 'seven', weight: 1, pay: 450, pair: 5 }, { id: 'bar', weight: 2, pay: 75, pair: 2 }, { id: 'bell', weight: 3, pay: 26, pair: 1.5 },

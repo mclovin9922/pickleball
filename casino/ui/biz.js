@@ -4,6 +4,7 @@ import * as L from '../engine/life.js';
 import * as Z from '../engine/biz.js';
 import { avatar } from './avatar.js';
 import { many, rect, who } from './trade.js';
+import { WASH, WASH_FEE, washCap } from '../engine/racket.js';
 
 const { usd } = L, pct = (x) => Math.round(x * 100) + '%';
 const path = (d, f, x = '') => `<path d="${d}" fill="${f}" ${x}/>`, disc = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`, W = '#e9b56c', G = '#22323a';
@@ -80,9 +81,17 @@ function books(s, id) {
       <p class="tip">Best week so far ${usd(Math.round(b.best))}. ${usd(b.spent)} spent on upgrades.</p>` : '<div class="detail"><h3>No books yet</h3><p>Your first full week lands on Monday. Until then, set your prices and see what the forecast says.</p></div>',
   `<button class="pale" data-act="asksellfirm" data-v="${id}">Sell one</button>`];
 }
+/** The slower choices: how it sells, projects, partners, and how much dirty money its tills can hide. */
+function strategy(s, id) {
+  const b = Z.bizOf(s, id), wait = b.planned ? 4 - (L.week(s) - b.planned) : 0, sales = b.last?.sales || Z.forecast(s, id).sales, cap = washCap(s, id, sales), near = Z.partners(s, id), w = WASH[b.wash || 0];
+  return [`<h3 class="cap">How it sells</h3><div class="tabs2 three">${Object.entries(Z.PLANS).map(([k, p]) => `<button data-act="setplan" data-v="${k}" aria-pressed="${(b.plan || 'steady') === k}" ${wait > 0 && b.plan !== k ? 'disabled' : ''}>${{ steady: 'Steady', volume: 'Volume', premium: 'Premium' }[k]}<small>${p[0]}</small></button>`).join('')}</div><p class="soft">${Z.PLANS[b.plan || 'steady'][5]}${wait > 0 ? ` You can change it in ${wait} week${wait > 1 ? 's' : ''}.` : ''}</p>
+    <h3 class="cap">Projects</h3><div class="acts tri">${Object.entries(Z.PROJECTS).map(([k, p]) => { const c = Z.projectCost(s, id, k), on = b.project?.k === k; return `<button data-act="project" data-v="${k}" ${b.project || s.clean < c || (k === 'lean' && (b.lean || 0) >= 5) ? 'disabled' : ''}><b>${p[0]}</b><small>${on ? `${b.project.left} week${b.project.left > 1 ? 's' : ''} left` : usd(c)}</small></button>`; }).join('')}</div><p class="soft">${b.project ? Z.PROJECTS[b.project.k][3] : 'A launch usually hits. The others always work.'}</p>
+    <h3 class="cap">Washing money</h3><div class="tabs2 four">${WASH.map(([n, x], i) => `<button data-act="setwash" data-v="${i}" aria-pressed="${(b.wash || 0) === i}" ${s.office && i ? 'disabled' : ''}>${['Off', 'A little', 'Plenty', 'All it can'][i]}<small>${x * 100}% of sales</small></button>`).join('')}</div><p class="soft">${b.wash ? `Turns up to ${usd(cap)} of dirty cash clean every Monday, less ${WASH_FEE * 100}%. ${+(w[2] * 100).toFixed(1)}% chance a week of an audit.` : 'Clean dirty cash here, not at the casino.'}</p>
+    <p>${near.length ? `Sells more beside ${near.map((k) => `${s.firms[k] ? '<b class="good-t">' : ''}${C.FIRMS[k].name.toLowerCase()}${s.firms[k] ? '</b>' : ''}`).join(' and ')}, +6% each.` : ''}</p>`, ''];
+}
 /** The company screen, as [title, body, foot]. */
 export function company(s, sel) {
-  const id = sel.firm, t = sel.biz, [body, foot] = t === 'grow' ? grow(s, id, sel.biztrack) : t === 'books' ? books(s, id) : run(s, id), b = Z.bizOf(s, id), steps = Object.values(b.up).reduce((a, x) => a + x, 0);
+  const id = sel.firm, t = sel.biz, [body, foot] = t === 'grow' ? grow(s, id, sel.biztrack) : t === 'plan' ? strategy(s, id) : t === 'books' ? books(s, id) : run(s, id), b = Z.bizOf(s, id), steps = Object.values(b.up).reduce((a, x) => a + x, 0);
   const tab = (k, name, sub) => `<button data-act="pick" data-v="biz:${k}" aria-pressed="${k === t}">${name}<small>${sub}</small></button>`;
-  return [C.FIRMS[id].name, `<div class="tabs2 three">${tab('run', 'Run it', b.auto ? 'Manager' : s.bizq?.id === id ? 'Needs you' : 'Sliders')}${tab('grow', 'Upgrades', `${steps} of 30`)}${tab('books', 'Books', 'Last week')}</div>${body}`, foot];
+  return [C.FIRMS[id].name, `<div class="tabs2 four">${tab('run', 'Run it', b.auto ? 'Manager' : s.bizq?.id === id ? 'Needs you' : 'Sliders')}${tab('grow', 'Upgrades', `${steps} of 30`)}${tab('plan', 'Strategy', b.wash ? 'Washing' : b.project ? 'Project on' : 'Long game')}${tab('books', 'Books', 'Last week')}</div>${body}`, foot];
 }

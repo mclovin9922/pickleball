@@ -18,7 +18,7 @@ import * as X from '../engine/box.js';
 import * as P from '../engine/puzzles.js';
 import { simulate, botDay } from '../engine/bots.js';
 
-const life = (over = {}) => Object.assign(L.newLife(7), { clean: 0, roll: 18, market: null, log: [], seen: [] }, over); // a mail carrier
+const life = (over = {}) => Object.assign(L.newLife(7), { clean: 0, roll: 18, market: null, log: [], seen: [], hasty: true }, over); // a mail carrier, with no stories unless a test asks
 const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) < tol, `${m}: ${a} vs ${b}`);
 const R = (seed) => { const r = { rng: seed }; return () => L.rand(r); };
 

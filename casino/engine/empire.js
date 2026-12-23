@@ -5,6 +5,9 @@ import { liquidate, ruin } from './fate.js';
 import { law } from './politics.js';
 import { forecast, bizWeek, askMonday, dropFirm, unitCost, spent } from './biz.js';
 import { boxMotion } from './box.js';
+import { mod } from './self.js';
+import { helped } from './kin.js';
+import { washWeek } from './racket.js';
 import { spend, r2, usd, rand, note, need, away, fail, feel, week } from './life.js';
 
 // ---- Motion: what your home, things and boxing career say about you, plus buzz from being seen
@@ -12,7 +15,7 @@ export const motionBase = (s) => C.HOMES[s.home].motion + s.things.reduce((t, id
 export const motion = (s) => Math.floor(motionBase(s) * (1 + s.buzz) + 1e-9);
 export const level = (s) => { const m = motion(s); let i = 0; while (C.MOTION[i + 1] && m >= C.MOTION[i + 1].need) i++; return i; };
 export const perks = (s) => { const p = C.MOTION[level(s)]; return law(s, 'credit') ? { ...p, loan: p.loan / 2 } : p; };
-export const priceOf = (s, x) => Math.round(x.cost * (1 - perks(s).discount));
+export const priceOf = (s, x) => Math.round(x.cost * (1 - perks(s).discount) * (x.kind ? mod(s, 'price') : 1));
 export function buyThing(s, id) {
   away(s);
   const t = C.THINGS[id] || fail('No such thing.'); if (s.things.includes(id)) fail('You already own it.');
@@ -39,7 +42,9 @@ export const upkeep = (s) => Math.round(s.things.reduce((t, id) => t + C.THINGS[
 export const firmCount = (s, id) => s.firms[id] || 0;
 export const firmValue = (s) => Object.entries(s.firms).reduce((t, [id, n]) => t + C.FIRMS[id].cost * n + spent(s, id), 0);
 /** An average week from every company, after tax and any marriage boost. */
-export const firmNet = (s) => firmIncome(s) * incomeBoost(s) * (1 - firmTax(s) * taxShare(s));
+export const firmNet = (s) => firmIncome(s) * flair(s) * incomeBoost(s) * (1 - firmTax(s) * taxShare(s));
+/** What your traits, and a child in the business, add to company profit. */
+export const flair = (s) => mod(s, 'biz') * helped(s, 'firm');
 export const firmIncome = (s) => Object.keys(s.firms).reduce((t, id) => t + forecast(s, id).profit, 0);
 export const firmTax = (s) => (law(s, 'tax') ? C.FIRM_TAX / 2 : C.FIRM_TAX);
 export const firmMax = (s) => (law(s, 'trust') ? C.FIRM_MAX * 2 : C.FIRM_MAX);
@@ -78,8 +83,9 @@ export function empireMonday(s) {
   s.buzz = Math.max(0, r2(s.buzz - C.BUZZ.fade));
   let sum = 0; const news = [];
   for (const id of Object.keys(s.firms)) { const [got, say] = bizWeek(s, id); sum += got; if (say) news.push(say); }
-  if (sum > 0) { sum = r2(sum * incomeBoost(s)); const tax = r2(sum * firmTax(s) * taxShare(s)); sum = r2(sum - tax); }
+  if (sum > 0) { sum = r2(sum * flair(s) * incomeBoost(s)); const tax = r2(sum * firmTax(s) * taxShare(s)); sum = r2(sum - tax); }
   if (sum) { s.clean = r2(s.clean + sum); if (s.clean < 0) { s.credit = r2(s.credit - s.clean); s.clean = 0; } note(s, `Company profits, after tax. ${news.slice(0, 3).join(' ')}`.trim(), sum, sum > 0 ? 'good' : 'bad'); }
+  for (const id of Object.keys(s.firms)) washWeek(s, id, s.biz[id].last?.sales || 0);
   if (s.credit) {
     const due = r2(s.credit * perks(s).loan);
     if (s.clean >= due) { s.clean = r2(s.clean - due); note(s, 'Interest on your credit line.', -due, 'loan'); }

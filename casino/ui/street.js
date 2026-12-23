@@ -7,7 +7,8 @@ export const PLACE = { crime: 92, home: 292, casino: 640, work: 986, bank: 1226,
 /** Where a place stands. The government road has no gym, so its last building sits closer in. */
 export const placeOf = (s, k) => (s.office && k === 'property' ? 1450 : PLACE[k]);
 const LOT = { studio: 150, house: 214, duplex: 226, building: 224 }, LOTS = 1556;
-export const worldWidth = (s) => s.office ? 1728 : LOTS + Math.max(250, s.props.slice(0, 10).reduce((t, p) => t + LOT[p.type], 0)) + 50;
+const shown = (s) => s.props.filter((p) => LOT[p.type]).slice(0, 10);
+export const worldWidth = (s) => s.office ? 1728 : LOTS + Math.max(250, shown(s).reduce((t, p) => t + LOT[p.type], 0)) + 50;
 
 const rect = (x, y, w, h, f, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${extra}/>`;
 const path = (d, f, extra = '') => `<path d="${d}" fill="${f}" ${extra}/>`;
@@ -101,7 +102,7 @@ export function street(s, W, light, ready) {
   for (let i = 0, p = -20; p < W; i++) { const w = 44 + (i * 37) % 56, h = 130 + D.tall + (i * 53) % 130; far += rect(p, G - h, w, h, D.far) + (i % 4 === 1 && D.tall >= 70 ? rect(p + w / 2, G - h - 26, 2, 26, D.far) : ''); p += w + (D.hills ? 26 : 3); }
   for (let i = 0, p = -10; p < W; i++) { const w = 66 + (i * 41) % 70, h = 90 + D.tall * .7 + (i * 29) % 100; near += rect(p, G - h, w, h, D.near) + (light === 'day' ? '' : many(9, (k) => (on(i * 9 + k) ? rect(p + 10 + (k % 3) * (w - 24) / 3, G - h + 12 + Math.floor(k / 3) * 24, 5, 8, '#d9a35c', 'opacity=".55"') : ''))); p += w + (D.hills ? 40 : 9); }
   const hills = D.hills ? path(`M0 ${G}V210Q160 120 380 190T820 150 1260 190 ${W} 140V${G}Z`, '#56664f') + path(`M0 ${G}V280Q260 190 560 260T1160 240 ${W} 230V${G}Z`, '#3e4e3d') : '';
-  let x = LOTS, lots = ''; s.props.slice(0, 10).forEach((p, i) => { lots += rental(p.type, x, i, p); x += LOT[p.type]; });
+  let x = LOTS, lots = ''; shown(s).forEach((p, i) => { lots += rental(p.type, x, i, p); x += LOT[p.type]; });
   const shed = rect(28, G - 142, 128, 142, '#3a4549') + many(10, (i) => rect(34 + i * 12, G - 142, 2, 142, '#0002')) + path(`M20 ${G - 140}h144l-10-16H30z`, '#1d2528') + rect(44, G - 112, 96, 112, '#151b1d') + many(9, (i) => rect(46, G - 110 + i * 12, 92, 10, s.ops.drug || s.ops.gun ? '#5b6a6c' : '#4d5a5c')) + `<g opacity=".8">${text(92, G - 60, 20, '#20292b', 'UNIT 9')}</g>` + rect(86, G - 134, 12, 7, '#ffcf8a');
   const wall = D.walls, ink = '#f1e6cf';
   const work = j ? shop(986, 220, 262 + Math.max(0, D.tall) * .4, wall[1], { c: mute(j.top === '#ffffff' ? '#0b5563' : j.top, .35), ink, t: j.place.toUpperCase() }, 3) : shop(986, 220, 246, wall[1], { c: s.quit ? '#3a1416' : '#23292c', ink: s.quit ? '#e2c07c' : '#9aa3a3', t: s.quit ? `${(s.who.name || 'Your').toUpperCase().replace(/[<>&]/g, '')} & CO` : 'NOT HIRING' }, 3);

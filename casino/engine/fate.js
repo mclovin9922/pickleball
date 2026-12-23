@@ -3,6 +3,10 @@ import { dropFirm, spent } from './biz.js';
 import * as C from './config.js';
 import { law } from './politics.js';
 import { scandal } from './world.js';
+import { mod } from './self.js';
+import { worth } from './estate.js';
+import { shortValue } from './market.js';
+import { kidSkill } from './kin.js';
 import { r2, rand, note, away, need, fail, feel, usd, week, debt, netWorth, newLife, stockValue, weekday } from './life.js';
 
 const X = C.STRESS;
@@ -17,11 +21,11 @@ export function strains(s) {
 /** Queues something the player must see. Several in one night are shown in turn. */
 export function tell(s, a) { if (!s.alert) { s.alert = a; return; } let x = s.alert; while (x.then) x = x.then; x.then = a; }
 /** Being busted: a hard knock to mood, and stress that takes real rest to clear. */
-export function caught(s) { const c = X.caught; s.record++; if (s.office) scandal(s, 15); feel(s, -c.mood); s.stress = Math.max(s.stress, Math.min(c.cap, s.stress + c.stress)); }
+export function caught(s) { const c = X.caught; s.record++; if (s.office) scandal(s, 15); feel(s, -c.mood); s.stress = Math.max(s.stress, Math.min(c.cap, s.stress + c.stress * mod(s, 'stress'))); }
 export function stressNight(s) {
   for (const [, d] of strains(s)) feel(s, d);
   const was = s.stress;
-  s.stress = Math.max(0, Math.min(100, s.stress + (s.mood < X.below ? X.base + (X.below - s.mood) / X.below * X.more : s.mood >= X.calm ? -X.heal : -1)));
+  s.stress = Math.max(0, Math.min(100, s.stress + (s.mood < X.below ? (X.base + (X.below - s.mood) / X.below * X.more) * mod(s, 'stress') : s.mood >= X.calm ? -X.heal : -1)));
   if (s.stress >= 100) { s.over = 'stress'; note(s, 'Your heart gave out.', 0, 'bad'); }
   else for (const n of X.warn) if (was < n && s.stress >= n) { tell(s, { kind: 'stress', at: n }); note(s, n > 60 ? 'Chest pains. Lift your mood soon, or this kills you.' : 'Your hands shake in the mornings. The stress is building.', 0, 'bad'); }
 }
@@ -32,8 +36,9 @@ export function tableMood(s, diff, had) { if (diff < 0) feel(s, -Math.min(X.gamb
 export function liquidate(s, target) {
   const lots = [];
   if (s.market) for (const k of Object.keys(s.market.pos)) lots.push([r2(s.market.pos[k].shares * s.market.price[k]), k, () => delete s.market.pos[k]]);
+  if (s.market) for (const k of Object.keys(s.market.short || {})) lots.push([shortValue(s, k), `the bet on ${k}`, () => delete s.market.short[k]]);
   for (const id of s.things) lots.push([C.THINGS[id].cost * C.RESALE.thing, C.THINGS[id].name, () => { s.things = s.things.filter((t) => t !== id); }]);
-  for (const p of s.props) lots.push([Math.max(0, r2(C.PROPS[p.type].down - p.loan - (p.broken ? C.PROPS[p.type].repair : 0))), C.PROPS[p.type].name, () => { s.props = s.props.filter((q) => q !== p); }]);
+  for (const p of s.props) lots.push([Math.max(0, r2(worth(p) - p.loan - (p.broken ? C.PROPS[p.type].repair : 0))), C.PROPS[p.type].name, () => { s.props = s.props.filter((q) => q !== p); }]);
   if (!s.credit) for (const id of Object.keys(s.firms)) for (let i = 0; i < s.firms[id]; i++) lots.push([(C.FIRMS[id].cost + (i === s.firms[id] - 1 ? spent(s, id) : 0)) * C.RESALE.firm, C.FIRMS[id].name, () => dropFirm(s, id)]);
   if (s.home) lots.push([C.HOMES[s.home].down, C.HOMES[s.home].name, () => { s.home = 0; }]);
   lots.sort((a, b) => a[0] - b[0]); const sold = [];
@@ -69,6 +74,7 @@ export function inherit(s, seed, who = {}) {
   if (!s.over || !s.kid) fail('There is nobody to carry on.'); if (s.era?.kind === 'chains') fail('Your family was banished.');
   const n = newLife(seed, { name: s.kid.name, ...s.kid.look, ...who }), cash = r2(Math.max(0, s.clean) * (1 - (s.era || law(s, 'estate') ? 0 : C.FAMILY.estate)));
   Object.assign(n, { gen: s.gen + 1, line: [...s.line, { name: s.who.name, weeks: week(s), best: s.stats.best, cause: s.over }], into: null, home: s.home, things: s.things, firms: s.firms, biz: s.biz, credit: s.credit, props: s.props, nextId: s.nextId, market: s.market, deals: s.deals.map((d) => ({ ...d, due: Math.max(1, d.due - s.day) + 1 })), mark: s.mark, quit: s.quit, pet: s.pet, log: [], pol: s.pol && { ...s.pol, influence: Math.round(s.pol.influence / 2), run: null, bill: null, acts: {}, gift: 0 }, world: s.world, office: s.office, era: s.era && { ...s.era, weeks: 0, heir: true } });
+  const up = kidSkill(s.kid); for (const k in n.skill) n.skill[k] = Math.max(n.skill[k], Math.min(9, r2(1 + up[k]))); n.agent = s.agent; n.cheat = s.cheat;
   if (n.office) { n.world.approval = Math.max(15, n.world.approval - 20); n.world.war = null; }
   n.clean = r2(n.clean + cash); n.stats.best = netWorth(n);
   note(n, `${s.who.name} left you ${usd(cash)}${stockValue(n) || Object.keys(n.firms).length || n.props.length ? ' and everything they built' : ' and their name'}.`, cash, 'good');

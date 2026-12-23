@@ -3,6 +3,8 @@ import * as C from './config.js';
 import { r2, rand, note, away, fail, week } from './life.js';
 import { caught, tell } from './fate.js';
 import { incomeBoost } from './family.js';
+import { strip } from './trade.js';
+import { mod } from './self.js';
 
 const P = C.PAGE, between = (s, [a, b]) => a + Math.floor(rand(s) * (b - a + 1));
 export const running = (s) => ['drug', 'gun'].filter((k) => s.ops[k]);
@@ -10,7 +12,7 @@ export const posted = (s) => s.page.last === s.day;
 export const sponsor = (s) => P.deals[s.page.deal - 1] || null;
 export const nextDeal = (s) => P.deals[s.page.deal] || null;
 /** What a kind of post ('safe', 'risky' or 'boom') can gain right now, as [least, most]. */
-export const reach = (s, kind) => P[kind].map((x, i) => Math.round(x + s.page.followers * P.share[kind][i]));
+export const reach = (s, kind) => P[kind].map((x, i) => Math.round((x + s.page.followers * P.share[kind][i]) * mod(s, 'fans')));
 /** Posts once a day. Returns { gain, viral, busted }. A risky post needs a crime running, and shows it. */
 export function post(s, risky) {
   away(s); const g = s.page, ops = running(s);
@@ -22,7 +24,7 @@ export function post(s, risky) {
   g.last = s.day; g.posts = [{ day: s.day, text, gain, viral, busted, likes: Math.round((g.followers + 2 * gain) * (.2 + rand(s) * .5) * (viral ? 9 : 1)) + 1 }, ...g.posts].slice(0, 12);
   if (busted) {
     const slot = ops[Math.floor(rand(s) * ops.length)], o = C.OPS[s.ops[slot].tier], lost = s.dirty[slot];
-    s.ops[slot] = null; s.heat[slot] = 0; s.dirty[slot] = 0; s.fines = { amount: (s.fines?.amount || 0) + o.fine, weeks: P.fineWeeks }; caught(s);
+    s.ops[slot] = null; s.heat[slot] = 0; s.dirty[slot] = 0; strip(s); s.fines = { amount: (s.fines?.amount || 0) + o.fine, weeks: P.fineWeeks }; caught(s);
     note(s, `Your post went viral, and the police saw it. The ${o.name.toLowerCase()} operation is shut down.`, -lost, 'bad');
     tell(s, { kind: 'raid', op: o.name, lost, fine: o.fine });
   } else note(s, `${viral ? 'Your post went viral' : 'Posted to your page'}. ${gain.toLocaleString('en-US')} new followers.`, 0, viral ? 'good' : 'home');

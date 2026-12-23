@@ -5,6 +5,7 @@ import { level, rise } from './empire.js';
 import { follow } from './page.js';
 import { caught } from './fate.js';
 import { defence } from './turf.js';
+import { mod } from './self.js';
 
 const X = C.BOX;
 export const newBox = () => ({ speed: X.start, power: X.start, guard: X.start, joined: false, last: 0, tier: 0, up: 0, belt: false, def: 0, w: 0, l: 0, ko: 0, hurt: 0, ban: 0, card: null, trainer: false, hunt: null, burnt: 0 });
@@ -15,7 +16,7 @@ export const boxMotion = (s) => { const b = s.box; return !b?.joined ? 0 : b.bel
 export const trained = (s) => s.box.last === s.day;
 export const weakest = (s) => Object.keys(X.drills).sort((a, b) => s.box[a] - s.box[b])[0];
 /** What a session of this quality (0 to 1) adds. It slows as you near the top. */
-export const gain = (s, k, score) => r2(Math.min(100 - s.box[k], X.gain * (.3 + .7 * score) * (1 - s.box[k] / 110)));
+export const gain = (s, k, score) => r2(Math.min(100 - s.box[k], X.gain * mod(s, 'box') * (.3 + .7 * score) * (1 - s.box[k] / 110)));
 function learn(s, k, score) { const g = gain(s, k, score); s.box[k] = r2(s.box[k] + g); s.box.last = s.day; s.box.joined = true; return g; }
 export function canDrill(s) { return !s.office && !trained(s) && !s.evening && hoursLeft(s) >= X.hours; }
 export function drill(s, k, score) {

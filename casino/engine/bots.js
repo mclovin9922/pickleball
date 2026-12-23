@@ -13,6 +13,9 @@ import * as W from './world.js';
 import * as B from './trade.js';
 import * as Er from './era.js';
 import * as Tf from './turf.js';
+import * as Rk from './racket.js';
+import * as St from './story.js';
+import * as Cr from './career.js';
 
 /** Bets every dirty dollar once on baccarat banker, in equal hands within the house limit. */
 export function launder(s) {
@@ -30,6 +33,8 @@ const crime = (s) => {
   if (best && C.OPS[best].cost > have) L.startOp(s, best);
   if (s.ops.drug) for (const [k, to, from] of PLAN) { const n = B.nextStep(s, k), daily = C.OPS[s.ops.drug.tier].daily; if (n && s.trade[k] < to && daily >= from && spare(s) > n.cost) B.improve(s, k); }
   if (!s.ops.gun && spare(s) >= C.OPS.guns.cost) L.startOp(s, 'guns');
+  for (const id of Object.keys(Rk.RACKETS)) if (!Rk.noRacket(s, id) && spare(s) > Rk.RACKETS[id].cost * 1.5) Rk.openRacket(s, id);
+  for (const id of Rk.running(s)) { const c = Rk.levelCost(s, id); if (c && spare(s) > c * 2) Rk.growRacket(s, id); }
 };
 const property = (s) => { for (const p of s.props) if (p.broken && spare(s) >= C.PROPS[p.type].repair) L.repair(s, p.id); for (const t of ['building', 'duplex', 'house', 'studio']) while (spare(s) >= C.PROPS[t].down) L.buyProp(s, t); };
 /** Buys influence and laws, clears the record, then runs. */
@@ -85,6 +90,8 @@ export function botDay(s, bot, skill) {
   if (s.offer) E.answerDeal(s, true); if (s.matter) { const q = Q.matterText(s); Q.answerMatter(s, !q.a[1] || spare(s) > q.a[1]); }
   if (s.box.card) Bx.settleFight(s); if (Bx.hunted(s)) Bx.settleHunt(s, .8);
   const step = F.wantsAsking(s); if (step === 'marry') F.marry(s, true); else if (step) F.haveKid(s, 'Micah');
+  if (s.tale) { const all = St.choices(s, s.tale), i = all.findIndex((c) => !c.off); St.choose(s, s.tale, i < 0 ? all.length - 1 : i); }
+  if (Cr.canRise(s)) Cr.promote(s);
   if (s.event) L.answer(s, s.clean > 400 - C.EVENTS[s.event].a[1] || C.EVENTS[s.event].a[1] >= 0 ? /* can afford it */ 'a' : 'b');
   const task = () => { for (const t of L.tasks(s)) t === 'job' ? L.work(s, skill) : L.runOp(s, t, skill); };
   task(); BOTS[bot].day(s); task();

@@ -4,6 +4,8 @@ import { r2, rand, note, away, fail, feel, usd } from './life.js';
 import { tell } from './fate.js';
 import { level, motionBase, firmValue } from './empire.js';
 import { dropFirm } from './biz.js';
+import { mod } from './self.js';
+import { worth } from './estate.js';
 
 const F = C.FAMILY, pick = (s, a) => a[Math.floor(rand(s) * a.length)];
 /** Share of normal tax you pay, and what your weekly income is multiplied by. */
@@ -17,7 +19,7 @@ const single = (s) => !s.partner && !s.meet && level(s) >= F.level && s.mood >= 
 /** Being out somewhere: 'out', 'gym', 'seen' or 'stroll'. At most one chance a day, and it may leave someone in s.meet. */
 export function mingle(s, where) {
   if (!single(s) || s.metDay === s.day) return null;
-  s.metDay = s.day; if (rand(s) >= F.chance[where]) return null;
+  s.metDay = s.day; if (rand(s) >= F.chance[where] * mod(s, 'meet')) return null;
   const sex = s.into === 'f' || s.into === 'm' ? s.into : rand(s) < .5 ? 'f' : 'm', L = F.looks, look = {};
   for (const k of ['skin', 'hairColor', 'top']) look[k] = pick(s, L[k]);
   Object.assign(look, { build: pick(s, L.build[sex]), hair: pick(s, L.hair[sex]), extra: pick(s, L.extra[sex]) });
@@ -61,16 +63,17 @@ export function part(s, why = 'You ended it') {
   const places = other([...s.props, ...(s.home ? [null] : [])].sort((a, b) => val(s, b) - val(s, a)));
   for (const x of places) { if (x) { s.props = s.props.filter((q) => q !== x); lost.push(C.PROPS[x.type].name); } else { lost.push(C.HOMES[s.home].name); s.home = 0; } }
   if (s.market) for (const x of Object.values(s.market.pos)) { x.shares /= 2; x.cost = r2(x.cost / 2); }
+  if (s.market) for (const x of Object.values(s.market.short || {})) { x.shares /= 2; x.stake = r2(x.stake / 2); }
   for (const d of s.deals) d.stake = r2(d.stake / 2);
   s.credit = r2(Math.min(s.credit / 2, firmValue(s) * C.RESALE.firm)); feel(s, -F.divorce);
   note(s, `${why}. ${p.name} divorced you and took half of everything.`, -half, 'bad');
   return { name: p.name, cash: half, lost };
 }
-const val = (s, x) => (x ? C.PROPS[x.type].down - x.loan : C.HOMES[s.home].down);
+const val = (s, x) => (x ? worth(x) - x.loan : C.HOMES[s.home].down);
 /** Each night: the bond fades, faster when you are low or have slipped below the status they met you at. */
 export function familyNight(s) {
   const p = s.partner; if (!p) return; const was = p.bond;
-  p.bond = Math.max(0, p.bond - F.fade - (s.mood < F.mood ? F.low : 0) - (level(s) < p.floor ? F.slipped : 0));
+  p.bond = Math.max(0, p.bond - F.fade * mod(s, 'fade') - (s.mood < F.mood ? F.low : 0) - (level(s) < p.floor ? F.slipped : 0));
   if (p.bond <= 0) { const married = p.married, r = part(s, 'It had been cold for weeks'); tell(s, { kind: married ? 'divorce' : 'breakup', name: p.name, ...r }); }
   else if (was >= F.warn && p.bond < F.warn) { tell(s, { kind: 'cold', name: p.name }); note(s, `${p.name} is pulling away. Make time, or it ends.`, 0, 'bad'); }
 }

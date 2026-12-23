@@ -30,7 +30,7 @@ export const unrest = (s) => Math.min(1, (s.era.weeks + 1) / (s.era.left + 1));
 // ---- the new order
 export function newOrder(s) {
   const given = gift(s); begin(s, 'order');
-  Object.assign(s, { clean: Math.min(s.clean, A.keep), firms: {}, biz: {}, bizq: null, props: [], deals: [], credit: 0, offer: null, office: false, stress: 0, paidWeek: week(s) }); if (s.market) s.market.pos = {};
+  Object.assign(s, { clean: Math.min(s.clean, A.keep), firms: {}, biz: {}, bizq: null, props: [], deals: [], credit: 0, offer: null, office: false, stress: 0, paidWeek: week(s) }); if (s.market) { s.market.pos = {}; s.market.short = {}; }
   for (const l of Object.values(s.world.lands)) Object.assign(l, { tie: 'free', rel: 100 });
   Object.assign(s.era, { given, paid: 0, did: {}, out: Object.fromEntries(ALL.map((id) => [id, base(id)])) }); feel(s, 60);
   note(s, () => `Gave the countries back, and ${usd(given)} with them.`, 0, 'good');

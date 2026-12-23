@@ -36,6 +36,6 @@ export const tracks = (s, list, key, k) => { const all = Object.entries(list).fi
 export function upgrades(s, sel, look) {
   const k = C.TRADE[sel.up] ? sel.up : 'size', now = B.stepOf(s, k), n = B.nextStep(s, k), any = s.ops.drug || s.ops.gun, d = s.ops.drug;
   return [`${room(s, look)}${tracks(s, C.TRADE, 'up', k)}
-    <div class="detail"><p>${WHY[k]}</p>${n ? `<p><b>Next, ${n.name.toLowerCase()}:</b> ${EFFECT[k](n, s).join('. ')}.</p>` : `<p><b>${now.name}: as good as it gets.</b></p>`}${d ? `<p class="soft">${C.OPS[d.tier].name} now brings up to ${usd(Math.round(B.topDay(s, 'drug') * (1 - B.cut(s))))} a day.${B.handsFree(s) ? ' It runs without you.' : ''}</p>` : ''}</div>`,
+    <div class="detail"><p>${WHY[k]}</p>${n ? `<p><b>Next, ${n.name.toLowerCase()}:</b> ${EFFECT[k](n, s).join('. ')}.</p>` : `<p><b>${now.name}: as good as it gets.</b></p>`}${d ? `<p class="soft">${C.OPS[d.tier].name} now brings up to ${usd(Math.round(B.topDay(s, 'drug') * (1 - B.cut(s))))} a day.${B.handsFree(s) ? '' : ''}</p>` : ''}</div>`,
   `<button class="main" data-act="improve" data-v="${k}" ${!n || !any || s.clean < n.cost ? 'disabled' : ''}>${!n ? 'Nothing better to buy' : !any ? 'Set up a side job first' : `Upgrade for ${usd(n.cost)}`}</button>`];
 }

@@ -2,12 +2,13 @@
 import * as C from './config.js';
 import { r2, rand, note, need, away, fail, feel, usd, week, weekday } from './life.js';
 import { stepOf } from './trade.js';
+import { mod } from './self.js';
 
 const U = C.TURF, ALL = Object.keys(U.districts);
 export const newTurf = () => ({ own: [], moved: 0, grudge: false });
 const odds = (a, b) => Math.max(.03, Math.min(.97, .5 + (a - b) / (a + b || 1) * U.edge));
 /** Guards fight anywhere. Walls only help at home. */
-export const muscle = (s) => stepOf(s, 'guard').x;
+export const muscle = (s) => Math.round(stepOf(s, 'guard').x * mod(s, 'raid'));
 export const defence = (s) => stepOf(s, 'wall').x + muscle(s);
 export const mine = (s, id) => s.turf.own.includes(id);
 
