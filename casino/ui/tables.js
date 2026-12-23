@@ -1,6 +1,6 @@
 // The casino floor. Each game is a table you put chips on, then one button plays it. Money only moves in engine/casino.js.
 import * as K from '../engine/casino.js';
-import { SLOT, HOMES, NUMBER } from '../engine/config.js';
+import { SLOT, HOMES, NUMBER, WAR_PAYS } from '../engine/config.js';
 import { usd, r2, dirtyTotal } from '../engine/life.js';
 import { wheel, angleFor, cards, symbol, chip, pile, short } from './art.js';
 
@@ -78,7 +78,7 @@ function slotsView(s) {
 }
 function warView(s) {
   const w = s.casino.war, r = T.res, c = w || (r?.p !== undefined && !sum(bets()) ? r : null), side = (k, name, x, d) => `<div class="seat"><h3>${name}</h3>${c ? hand(k, [x], false, () => d) : '<div class="cards empty"><div class="card slot"></div></div>'}</div>`;
-  return `<div class="war"><div class="hands two">${side('you', 'You', c?.p, 0)}<span class="vs">vs</span>${side('dealer', 'Dealer', c?.d, 420)}</div><div class="spots one">${spot('main', '1 to 1', w ? w.bet : T.busy ? sum(T.last.war) : bets().main, w || T.busy)}</div></div>
+  return `<div class="war"><div class="hands two">${side('you', 'You', c?.p, 0)}<span class="vs">vs</span>${side('dealer', 'Dealer', c?.d, 420)}</div><div class="spots one">${spot('main', `${WAR_PAYS} to 1`, w ? w.bet : T.busy ? sum(T.last.war) : bets().main, w || T.busy)}</div></div>
    ${w && !T.busy ? `<p class="msg" aria-live="polite"><b>Tie</b><span>Match your bet and draw again, or give up half.</span></p><div class="moves two"><button class="play" data-act="fight" ${K.bankroll(s) < w.bet ? 'disabled' : ''}>Go to war, ${usd(w.bet)}</button><button data-act="yield">Give up half</button></div>` : message(s, sum(bets()) ? 'Ready to flip.' : 'High card wins, and you win 3 in 4. Tap chips to bet.') + rail(s)}`;
 }
 const VIEW = { roulette, blackjack, baccarat, slots: slotsView, war: warView };

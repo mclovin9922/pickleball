@@ -249,6 +249,8 @@ export const NUMBER = 49;
 export const ODDS = { zero: 2, natural: 3.25, player: 2.09, banker: 2.03, tie: 10.8, rakeback: .2 };
 /** Chance the player wins a hand of war that is not tied, and a war after a tie. */
 export const WAR = .75;
+/** What a won hand of war pays, to 1. After a tie both bets pay it. */
+export const WAR_PAYS = 100;
 export const SLOT = { // weights per 20-stop reel; `pay` (three alike) and `pair` (exactly two, anywhere) are the total returned per $1. Returns 102.6%, and 51% of spins win.
   symbols: [
     { id: 'seven', weight: 1, pay: 450, pair: 5 }, { id: 'bar', weight: 2, pay: 75, pair: 2 }, { id: 'bell', weight: 3, pay: 26, pair: 1.5 },
