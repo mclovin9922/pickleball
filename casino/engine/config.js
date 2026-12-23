@@ -260,6 +260,10 @@ export const BOX = {
 export const NUMBER = 49;
 export const ODDS = { zero: 2, natural: 3.25, player: 2.09, banker: 2.03, tie: 10.8, rakeback: .2 };
 /** War is an honest flip, about 1% to the player. With the tester's code on, it is won `win` of the time and pays `pays` to 1. */
+/** Casino war: how often the player wins, and what it pays. */
+export const WAR = { win: .6, pays: 1 };
+/** Win more than this many table limits in one night and the casino stops dealing to you until tomorrow. */
+export const WATCH = 40;
 export const CHEAT = { code: 'HIGHCARD', win: .75, pays: 100 };
 export const SLOT = { // weights per 20-stop reel; `pay` (three alike) and `pair` (exactly two, anywhere) are the total returned per $1. Returns 102.6%, and 51% of spins win.
   symbols: [

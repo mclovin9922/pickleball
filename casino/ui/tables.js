@@ -79,15 +79,15 @@ function slotsView(s) {
 function warView(s) {
   const w = s.casino.war, r = T.res, c = w || (r?.p !== undefined && !sum(bets()) ? r : null), side = (k, name, x, d) => `<div class="seat"><h3>${name}</h3>${c ? hand(k, [x], false, () => d) : '<div class="cards empty"><div class="card slot"></div></div>'}</div>`;
   return `<div class="war"><div class="hands two">${side('you', 'You', c?.p, 0)}<span class="vs">vs</span>${side('dealer', 'Dealer', c?.d, 420)}</div><div class="spots one">${spot('main', `${K.warPays(s)} to 1`, w ? w.bet : T.busy ? sum(T.last.war) : bets().main, w || T.busy)}</div></div>
-   ${w && !T.busy ? `<p class="msg" aria-live="polite"><b>Tie</b><span>Match your bet and draw again, or give up half.</span></p><div class="moves two"><button class="play" data-act="fight" ${K.bankroll(s) < w.bet ? 'disabled' : ''}>Go to war, ${usd(w.bet)}</button><button data-act="yield">Give up half</button></div>` : message(s, sum(bets()) ? 'Ready to flip.' : (s.cheat ? 'High card wins, and you win 3 in 4. Tap chips to bet.' : 'High card wins. Tap chips to bet.')) + rail(s)}`;
+   ${w && !T.busy ? `<p class="msg" aria-live="polite"><b>Tie</b><span>Match your bet and draw again, or give up half.</span></p><div class="moves two"><button class="play" data-act="fight" ${K.bankroll(s) < w.bet ? 'disabled' : ''}>Go to war, ${usd(w.bet)}</button><button data-act="yield">Give up half</button></div>` : message(s, sum(bets()) ? 'Ready to flip.' : (s.cheat ? 'High card wins, and you win 3 in 4. Tap chips to bet.' : 'High card wins, and you win 6 in 10. Tap chips to bet.')) + rail(s)}`;
 }
 const VIEW = { roulette, blackjack, baccarat, slots: slotsView, war: warView };
 const purse = (s) => ({ d: dirtyTotal(s), chips: s.casino.chips, clean: s.clean });
 
 export function floor(s) {
   if (s.casino.bj && !s.casino.bj.over) T.game = 'blackjack'; if (s.casino.war) T.game = 'war';
-  const h = HOMES[s.home], p = T.hold || purse(s); if (!T.hold && !locked(s)) T.rake = K.rakeback(r2(s.table + p.d + p.chips + p.clean - s.casino.start)); const side = T.game === 'blackjack' ? `, side bets ${usd(K.sideMax(s))}` : '';
-  return `<div class="floor d${s.home}"><header class="top"><div class="sign"><b>${h.casino}</b><span>Limit ${usd(cap(s))}${side}${T.game === 'roulette' ? ' inside, same again outside' : ''}</span>${T.rake ? `<span>Rakeback Monday ${usd(T.rake)}</span>` : ''}</div>
+  const h = HOMES[s.home], p = T.hold || purse(s), up = r2(K.upTonight(s) + (T.hold ? p.d + p.chips + p.clean - K.bankroll(s) : 0)); if (!T.hold && !locked(s)) T.rake = K.rakeback(r2(s.table + p.d + p.chips + p.clean - s.casino.start)); const side = T.game === 'blackjack' ? `, side bets ${usd(K.sideMax(s))}` : '';
+  return `<div class="floor d${s.home}"><header class="top"><div class="sign"><b>${h.casino}</b><span>Limit ${usd(cap(s))}${side}${T.game === 'roulette' ? ' inside, same again outside' : ''}</span>${!s.cheat && up > 0 ? `<span class="${up > K.watchLine(s) * .7 ? 'hot' : ''}">Up ${usd(up)} tonight. They step in at ${usd(K.watchLine(s))}</span>` : T.rake ? `<span>Rakeback Monday ${usd(T.rake)}</span>` : ''}</div>
     <div class="cash"><div class="dirt ${p.d ? '' : 'none'}"><span>Dirty</span><b class="num">${usd(p.d)}</b></div><div><span>Chips</span><b class="num">${usd(p.chips)}</b></div><div><span>Clean</span><b class="num">${usd(p.clean)}</b></div></div>
     <button class="out" data-act="leave" ${locked(s) ? 'disabled' : ''}>Cash out</button></header>
    <nav aria-label="Games">${Object.entries(GAMES).map(([k, n]) => `<button data-act="game" data-v="${k}" ${T.game === k ? 'aria-current="page"' : ''} ${locked(s) && T.game !== k ? 'disabled' : ''}>${n}</button>`).join('')}</nav>
@@ -120,11 +120,13 @@ export async function act(s, name, v, draw, save) {
     case 'deal': await round(s, before, draw, save); break;
     case 'bj': { const g = K.bjAct(s, v); save(); if (g.over) { bjResult(g); if (!sum(T.last.blackjack)) T.last.blackjack = { main: g.main, ...Object.fromEntries(Object.entries(g.side || {}).map(([k, x]) => [k, x.bet])) }; await reveal(before, 500 + Math.max(0, g.dealer.length - 1) * 420, draw); } break; }
     case 'fight': case 'yield': { T.last.war = { main: s.casino.war?.bet || 0 }; const r = K.warTie(s, name === 'fight'); save(); T.res = { ...r, text: r.gaveUp ? 'You gave up half.' : r.back ? 'You won the war.' : 'The dealer won the war.' }; if (!r.gaveUp) { T.seen = {}; await reveal(before, 950, draw); } break; }
-    case 'leave': { const r = K.leave(s); Object.assign(T, { res: null, bets: fresh(), last: fresh(), past: [], hist: [], road: [], seen: {}, n: null }); draw(); return r; }
+    case 'leave': return out(s, draw);
     default: return;
   }
+  if (!locked(s) && K.shownOut(s)) { T.busy = true; try { draw(); await wait(name === 'deal' && T.game === 'roulette' ? 0 : 1500); } finally { T.busy = false; } return out(s, draw); } // the result first, then the tap on the shoulder
   draw(); const same = document.querySelector(`.floor [data-act="${name}"]${v ? `[data-v="${v}"]` : ''}:not(:disabled)`) || document.querySelector('.floor .play:not(:disabled)'); same?.focus({ preventScroll: true });
 }
+function out(s, draw) { const r = K.leave(s); Object.assign(T, { res: null, bets: fresh(), last: fresh(), past: [], hist: [], road: [], seen: {}, n: null }); draw(); return r; }
 function bjResult(g) {
   const sides = Object.values(g.side || {}); T.res = { total: r2(g.staked + sides.reduce((t, x) => t + x.bet, 0)), back: r2(g.back + sides.reduce((t, x) => t + x.back, 0)), text: [...new Set(g.hands.map((h) => h.result))].join(', ') + (sides.some((x) => x.back) ? ', side bet paid' : '') };
 }
@@ -133,7 +135,7 @@ async function round(s, before, draw, save) {
   const done = () => { T.last[G] = b; T.bets[G] = {}; T.past = []; T.seen = {}; };
   if (G === 'roulette') {
     T.busy = true;
-    try { for (let again = true; again;) { const r = K.roulette(s, b), from = T.n; done(); T.n = r.n; T.hist = [r.n, ...T.hist].slice(0, 14); T.res = { ...r, text: `${r.n}${r.n ? ' ' + K.colour(r.n) : ''}` }; save(); T.hold = before; draw(); again = await spinView(s, b, r, from); T.hold = null; before = purse(s); } }
+    try { for (let again = true; again;) { const r = K.roulette(s, b), from = T.n; done(); T.n = r.n; T.hist = [r.n, ...T.hist].slice(0, 14); T.res = { ...r, text: `${r.n}${r.n ? ' ' + K.colour(r.n) : ''}` }; save(); T.hold = before; draw(); again = await spinView(s, b, r, from) && !K.shownOut(s); T.hold = null; before = purse(s); } }
     finally { T.busy = false; T.hold = null; }
   } else if (G === 'blackjack') {
     const { main = 0, ...sides } = b, g = K.bjDeal(s, main, sides); done(); save(); T.res = null; if (g.over) bjResult(g); await reveal(before, g.over ? 1500 : 1050, draw);
@@ -163,7 +165,7 @@ function sheet(title, body) {
 
 /** The wheel, full screen. The ball runs against the rotor, drops, hops and settles in r.n. Resolves true to spin the same bets again. */
 function spinView(s, b, r, from) {
-  const el = document.createElement('div'), col = K.colour(r.n), net = r2(r.back - r.total), pocket = -angleFor(r.n), again = K.bankroll(s) >= r.total;
+  const el = document.createElement('div'), col = K.colour(r.n), net = r2(r.back - r.total), pocket = -angleFor(r.n), again = K.bankroll(s) >= r.total && !K.shownOut(s);
   const on = Object.entries(b).sort((x, y) => y[1] - x[1]), ride = (list) => list.slice(0, 5).map(([k, x]) => `<span class="${K.returns(k, r.n) ? 'yes' : ''}">${chip(x)}${label(k)}</span>`).join('') + (on.length > 5 ? `<span>+${on.length - 5} more</span>` : '');
   el.className = `spinview d${s.home}`; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Roulette wheel');
   el.innerHTML = `<div class="wheelroom"><div class="cam">${wheel(0, true)}</div></div><div class="call"><div class="riding">${ride(on)}</div><div class="verdict" aria-live="assertive"></div><div class="foot"></div></div>`;

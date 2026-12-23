@@ -72,7 +72,8 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 ## At the tables
 
 - Tap a chip, tap the felt, press the big button. The button then repeats the same bet. The gold chip reads DIRTY while you hold less dirty cash than the limit, and bets all of it; otherwise it reads MAX and bets as much as the limit or your money allows.
-- Apart from roulette numbers and the war code, every game leans to the player by 2.5 to 3%: roulette, slots, baccarat, blackjack played well, and the side bets. War is a fair deal at about 1% to the player. A tester's code (`CHEAT` in `engine/config.js`, typed under You) makes it 75% at 100 to 1. On zero every outside roulette bet pays double. A number pays 48 to 1 on a 1 in 37 chance, a 32% edge. Numbers and outside bets each have their own full limit. On the slots any pair pays, so 51% of spins win. Blackjacks pay 9 to 4. Baccarat pays 1.09 on player, 1.03 on banker, 9.8 on a tie. Winning a war pays both bets.
+- Apart from roulette numbers and the war code, every game leans to the player by 2.5 to 3%: roulette, slots, baccarat, blackjack played well, and the side bets. War is won 60% of the time at even money, a 21% edge. A tester's code (`CHEAT` in `engine/config.js`, typed under You) makes it 75% at 100 to 1. On zero every outside roulette bet pays double. A number pays 48 to 1 on a 1 in 37 chance, a 32% edge. Numbers and outside bets each have their own full limit. On the slots any pair pays, so 51% of spins win. Blackjacks pay 9 to 4. Baccarat pays 1.09 on player, 1.03 on banker, 9.8 on a tie. Winning a war pays both bets.
+- Win more than 40 table limits in one night ($20,000 at Lucky's, more at each better casino and with Motion) and the casino calls you an advantage player: you keep the money and it will not deal to you again until tomorrow. Separate visits in a night add up. The tester's code is let off.
 - Rakeback: 20% of a losing week at the tables is paid in clean cash on Monday. Wins and losses in the week are netted first.
 - Roulette spins full screen; the ball lands in the number the engine drew.
 - Blackjack side bets have their own limit, half the table limit each, outside the round's limit, and need a main bet. Pairs, on your first two cards: 27 to 1 for the same rank and suit, 13 for the same colour, 7 for the rest. A flat 25 on any pair would pay the player 92% a hand. Straight, on your two and the dealer's first: 30 to 1.
@@ -142,6 +143,11 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
   - A new order: companies, stocks, rentals and all but $100M are given away, you leave office, and 0.5% of what every country earns (about $10B a week to start) is yours for good. Paying for projects makes countries earn more. Old age comes some time after week 110 of it, and the heir takes over the lot untaxed.
 - If you die in office, an heir keeps the chair with 20 less approval.
 - The scripted player enters politics around week 110, takes office around 134 and rules everything around 185. A trillion arrives around week 153, inside that.
+
+## Saves
+
+- `ui/store.js` keeps the current life in this browser, a copy from the day before, and a list of past lives. Each open copy of the game signs its saves, so an old tab cannot overwrite a newer life: it stops and offers to load the newest. A save that will not open falls back to the day before, and is never silently replaced.
+- Every life that ends gets a death card with the cause and what led to it. If a life is gone and is not under Past lives, it did not die: the browser lost its storage.
 
 ## Failing
 

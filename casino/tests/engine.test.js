@@ -184,7 +184,7 @@ test('blackjack side bets: what pays, their own limit, and the house edge', () =
   const s = life({ clean: 1e6 }), max = K.maxBet(s), side = K.sideMax(s); K.enter(s); assert.equal(side, max / 2);
   assert.throws(() => K.bjDeal(s, max, { pair: side + 1 }), /limit/); assert.throws(() => K.bjDeal(s, 0, { pair: 5 }), /main bet/); assert.equal(K.bankroll(s), 1e6);
   const g = K.bjDeal(s, max, { pair: side, straight: side }); assert.equal(g.staked, max); assert.equal(K.bankroll(s), L.r2(1e6 - 2 * max + g.side.pair.back + g.side.straight.back + g.back));
-  const N = 400000, sum = { pair: 0, straight: 0 }, q = life({ clean: 1e12, quiet: true }); K.enter(q);
+  const N = 400000, sum = { pair: 0, straight: 0 }, q = life({ clean: 1e12, quiet: true, cheat: true }); K.enter(q);
   for (let i = 0; i < N; i++) { q.casino.bj = null; const h = K.bjDeal(q, 1, { pair: 100, straight: 100 }); sum.pair += h.side.pair.back; sum.straight += h.side.straight.back; }
   near(1 - sum.pair / N / 100, -.029, .03, 'pairs'); near(1 - sum.straight / N / 100, -.025, .03, 'straight');
 });

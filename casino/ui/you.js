@@ -1,4 +1,5 @@
 // Who you are and who you know: the character sheet, the people, and the work ladder.
+import { lives } from './store.js';
 import * as L from '../engine/life.js';
 import * as M from '../engine/self.js';
 import * as P from '../engine/people.js';
@@ -16,7 +17,7 @@ export function you(s, look) {
     ${skillBars(s.skill)}
     <div class="rows">${a ? trait(a.name, a.up, a.down) : ''}${s.traits.map((k) => trait(M.TRAITS[k].name, M.TRAITS[k].up, M.TRAITS[k].down)).join('')}</div>
     ${x ? `<div class="own"><div><b>${x.name}</b><span>${Math.round(at * 100)}%</span></div>${meter(at * 100)}<p>${x.line} ${x.goal ? `${x.goal}.` : ''}</p>${step ? `<div class="acts">${act('aimstep', '', `${step[0]}, ${usd(step[1])}`, s.clean < step[1])}</div>` : ''}</div>` : s.aims.length ? `<p class="soft">${s.aims.length === 1 ? 'One promise' : `${s.aims.length} promises`} kept.${s.aims.length < 6 ? ' There is room for another.' : ''}</p>` : ''}`,
-  `${act('go', 'people', 'People', false, 'main')}${!x && s.aims.length < 6 ? act('newaim', '', 'Choose a goal', false, '') : ''}${act('code', '', 'Enter a code', false, 'pale')}`];
+  `${act('go', 'people', 'People', false, 'main')}${!x && s.aims.length < 6 ? act('newaim', '', 'Choose a goal', false, '') : ''}${lives().length ? act('graves', '', 'Past lives', false, 'pale') : ''}${act('code', '', 'Code', false, 'pale')}`];
 }
 const feelsLike = (t) => (t >= 80 ? 'Would take a bullet' : t >= 60 ? 'Trusts you' : t >= 40 ? 'Knows you' : t >= 20 ? 'Wary of you' : 'Done with you');
 export function people(s, sel) {

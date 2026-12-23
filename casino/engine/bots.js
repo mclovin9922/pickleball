@@ -20,8 +20,8 @@ import * as Cr from './career.js';
 /** Bets every dirty dollar once on baccarat banker, in equal hands within the house limit. */
 export function launder(s) {
   let left = L.dirtyTotal(s); if (left < 1) return;
-  K.enter(s); const unit = Math.min(K.maxBet(s), Math.max(1, L.r2(left / 20)));
-  while ((left = L.dirtyTotal(s)) > 0) K.baccarat(s, { banker: Math.min(unit, left) });
+  if (K.shownOut(s)) return; K.enter(s); const unit = Math.min(K.maxBet(s), Math.max(1, L.r2(left / 20)));
+  while ((left = L.dirtyTotal(s)) > 0 && !K.shownOut(s)) K.baccarat(s, { banker: Math.min(unit, left) });
   K.leave(s);
 }
 const spare = (s) => s.clean - L.billsTotal(s) - 150;

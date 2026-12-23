@@ -4,21 +4,28 @@ import { law } from './politics.js';
 import { perks } from './empire.js';
 import { mod } from './self.js';
 import { tableMood } from './fate.js';
-import { SLOT, HOMES, ODDS, NUMBER, CHEAT } from './config.js';
+import { SLOT, HOMES, ODDS, NUMBER, CHEAT, WAR, WATCH } from './config.js';
 import { r2, rand, dirtyTotal, note, usd } from './life.js';
 
 const fail = (m) => { throw new Error(m); };
 export const bankroll = (s) => r2(dirtyTotal(s) + s.casino.chips + s.clean);
 
-export function enter(s) { s.casino.inside = true; s.casino.chips = 0; s.casino.start = bankroll(s); note(s, 'Walked into the casino.', 0, 'casino'); }
+/** What you are up at this casino tonight, counting earlier visits. */
+const here = (s) => (s.tonight?.day === s.day && s.tonight.home === s.home ? s.tonight : null);
+export const upTonight = (s) => r2((here(s)?.won || 0) + (s.casino.inside ? bankroll(s) - s.casino.start : 0));
+export const watchLine = (s) => maxBet(s) * WATCH;
+/** Have they decided you are an advantage player? The tester's code is let off. */
+export const shownOut = (s) => !s.cheat && (!!here(s)?.out || upTonight(s) > watchLine(s));
+
+export function enter(s) { if (!s.cheat && here(s)?.out) fail(`${HOMES[s.home].casino} will not deal to you again tonight.`); s.casino.inside = true; s.casino.chips = 0; s.casino.start = bankroll(s); note(s, 'Walked into the casino.', 0, 'casino'); }
 export function leave(s) {
   if (s.casino.bj && !s.casino.bj.over) fail('Finish your blackjack hand first.');
   if (s.casino.war) fail('Settle your war hand first.');
-  const out = s.casino.chips, diff = r2(bankroll(s) - s.casino.start);
+  const barred = shownOut(s), won = upTonight(s), out = s.casino.chips, diff = r2(bankroll(s) - s.casino.start);
   s.clean = r2(s.clean + out); s.table = r2(s.table + diff); tableMood(s, diff, s.casino.start);
-  s.casino = { inside: false, chips: 0, bj: null, war: null };
-  note(s, () => `Left the casino ${diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(diff))}.`, out, 'casino');
-  return { out, diff };
+  s.casino = { inside: false, chips: 0, bj: null, war: null }; s.tonight = { day: s.day, home: s.home, won, out: barred };
+  note(s, () => `${barred ? `${HOMES[s.home].casino} called you an advantage player and asked you to leave,` : 'Left the casino'} ${diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(diff))}.`, out, 'casino');
+  return { out, diff, barred, won };
 }
 /** What Monday pays back if the week ends `net` down at the tables. */
 export const rakeback = (net, s) => r2(Math.max(0, -net) * ODDS.rakeback * (s ? mod(s, 'rake') : 1));
@@ -28,7 +35,7 @@ export function rakebackMonday(s) {
 }
 /** The house limit: the most you may put on one round. Doubling and splitting may go past it. */
 export const maxBet = (s) => Math.round(HOMES[s.home].max * perks(s).limit * (law(s, 'gaming') ? 5 : 1));
-const limit = (s, x) => { if (x > maxBet(s)) fail(`The limit at ${HOMES[s.home].casino} is ${usd(maxBet(s))} a round.`); };
+const limit = (s, x) => { if (shownOut(s)) fail('They have stopped dealing to you. Cash out.'); if (x > maxBet(s)) fail(`The limit at ${HOMES[s.home].casino} is ${usd(maxBet(s))} a round.`); };
 /** Dirty money goes first, then chips already won, then clean cash. */
 export function stake(s, amount) {
   amount = r2(amount);
@@ -193,13 +200,13 @@ export function slots(s, bet) {
 // ---- casino war: 6 decks, ace high. On a tie, surrender half or match the bet and go to war.
 const high = (c) => (rankOf(c) + 12) % 13;
 const TIE = 23 / 311; // two cards of one rank from six decks
-export const warPays = (s) => (s.cheat ? CHEAT.pays : 1);
+export const warPays = (s) => ((s.cheat ? CHEAT : WAR).pays);
 /** Two cards, the higher one to the player `p` of the time. */
 function flip(s, used, p) { const a = draw(s, used, 6), b = draw(s, used, 6), mine = rand(s) < p; return (high(a) > high(b)) === mine ? [a, b] : [b, a]; }
 export function war(s, bet) {
   if (s.casino.war) fail('Settle the tie first.');
   bet = r2(bet); limit(s, bet); stake(s, bet);
-  const used = [], [p, d] = s.cheat ? flip(s, used, CHEAT.win) : [draw(s, used, 6), draw(s, used, 6)];
+  const used = [], [p, d] = flip(s, used, (s.cheat ? CHEAT : WAR).win);
   if (high(p) === high(d)) { s.casino.war = { used, p, d, bet }; return { p, d, tie: true, total: bet, back: 0 }; }
   const back = high(p) > high(d) ? r2(bet * (warPays(s) + 1)) : 0; pay(s, back);
   return { p, d, total: bet, back };
@@ -208,7 +215,7 @@ export function warTie(s, fight) {
   const w = s.casino.war || fail('No tie to settle.');
   if (!fight) { const back = r2(w.bet / 2); pay(s, back); s.casino.war = null; return { p: w.p, d: w.d, total: w.bet, back, gaveUp: true }; }
   stake(s, w.bet);
-  const [p, d] = s.cheat ? flip(s, w.used, (CHEAT.win - TIE) / (1 - TIE)) : [draw(s, w.used, 6), draw(s, w.used, 6)]; // a second tie wins too, and counts in the 75%
+  const [p, d] = flip(s, w.used, ((s.cheat ? CHEAT : WAR).win - TIE) / (1 - TIE)); // a second tie wins too, and counts in the win rate
   const back = high(p) >= high(d) ? r2(w.bet * 2 * (warPays(s) + 1)) : 0; // both bets pay
   pay(s, back); s.casino.war = null;
   return { p, d, total: r2(w.bet * 2), back };

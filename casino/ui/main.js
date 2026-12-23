@@ -12,6 +12,7 @@ import { street, homeArt, worldWidth, PLACE, placeOf, FEET, H } from './street.j
 import { avatar, portrait, figure, bust, pet, modernise, LOOK, NAMES, randomLook } from './avatar.js';
 import { play, about } from './games.js';
 import * as T from './tables.js';
+import * as Store from './store.js';
 import * as Q from '../engine/politics.js';
 import * as W from '../engine/world.js';
 import * as V from './world.js';
@@ -36,13 +37,20 @@ import { you, people, ladder, hunt as huntBtn } from './you.js';
 import { heist, rackets } from './crew.js';
 import { rentals, stocks, family, readChart } from './wealth.js';
 
-const { usd, r2 } = L, KEY = 'clean-money-v2', $ = (q) => document.querySelector(q);
+const { usd, r2 } = L, $ = (q) => document.querySelector(q);
 const app = $('#app'), modal = $('#modal'), toastEl = $('#toast');
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, wait = (ms) => new Promise((f) => setTimeout(f, ms));
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), cap = (x) => x[0].toUpperCase() + x.slice(1);
 let s = null, panel = null, busy = false, me = PLACE.home, sel = { op: 'weed', prop: 'studio', nth: 0, stock: 'GRID', home: 1, firm: 'truck', thing: 'suit', page: 0, pol: 'favour', law: 'contracts', land: 'home', side: 'jobs', up: 'size', fort: 'wall', turf: 'flats', biz: 'run', biztrack: 'cap', person: 'sam', heist: 'pawn', racket: 'chop', fam: 'us', child: 0 };
 
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: play on without saving */ } };
+const save = () => { if (!Store.save(s)) elsewhere(); };
+/** Another open copy of the game holds the newer life: stop this one before it can do any harm. */
+function elsewhere() {
+  if ($('#away')) return; const d = document.createElement('div'); d.id = 'away'; d.innerHTML = '<div class="sheet start" role="alertdialog" aria-modal="true"><h2>You played on somewhere else</h2><p>The game is open in another tab or window, and that copy is further along. Nothing is lost.</p><div class="foot"><button>Load the newest</button></div></div>';
+  document.body.append(d); d.querySelector('button').onclick = () => location.reload(); d.querySelector('button').focus();
+}
+addEventListener('storage', () => { if (s && Store.isStale()) elsewhere(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && s && Store.isStale()) elsewhere(); });
 let toastT; const toast = (m) => { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2600); };
 const pc = (x) => +(x * 100).toFixed(2) + '%';
 const amt = (a, kind) => (a ? `<b class="${kind === 'dirty' ? 'dirty-t' : a > 0 ? 'good-t' : 'red-t'}">${a > 0 ? '+' : ''}${usd(a)}</b>` : '');
@@ -256,12 +264,12 @@ function ask(html, buttons, cls = '') {
 }
 const sure = async (title, text, yes) => (await ask(`<h2>${title}</h2><p>${text}</p>`, [['y', yes, 'red'], ['n', 'Never mind', 'pale']])) === 'y';
 
-function design(who, title, done) { // the character creator
+function design(who, title, done, hint = '') { // the character creator
   who = { name: NAMES[Math.floor(Math.random() * NAMES.length)], ...randomLook(), ...who };
   const step = (k, label) => `<div class="step"><span>${label}</span><button class="pale" data-k="${k}" data-d="-1" aria-label="Previous ${label}">‹</button><b>${cap(who[k])}</b><button class="pale" data-k="${k}" data-d="1" aria-label="Next ${label}">›</button></div>`;
   const row = (k, label) => `<div class="sw"><span>${label}</span>${LOOK[k].map((c, i) => `<button data-k="${k}" data-i="${i}" style="background:${c}" aria-label="${label} ${i + 1}" aria-pressed="${who[k] === c}"></button>`).join('')}</div>`;
   return new Promise((ok) => {
-    const show = () => { modal.innerHTML = `<div class="sheet maker" role="dialog" aria-modal="true"><h2>${title}</h2><div class="stand">${figure(who, { mood: 60 })}${bust(who, { mood: 60 })}</div><label class="nm"><span>Name</span><input id="nm" maxlength="14" autocomplete="off" value="${esc(who.name)}"></label>${step('build', 'Build')}${row('skin', 'Skin')}${step('hair', 'Hair')}${row('hairColor', 'Colour')}${step('extra', 'Details')}${row('top', 'Jacket')}<div class="foot"><button class="pale" data-r>Surprise me</button><button data-ok>${done}</button></div></div>`; };
+    const show = () => { modal.innerHTML = `<div class="sheet maker" role="dialog" aria-modal="true"><h2>${title}</h2>${hint ? `<p class="soft">${hint}</p>` : ''}<div class="stand">${figure(who, { mood: 60 })}${bust(who, { mood: 60 })}</div><label class="nm"><span>Name</span><input id="nm" maxlength="14" autocomplete="off" value="${esc(who.name)}"></label>${step('build', 'Build')}${row('skin', 'Skin')}${step('hair', 'Hair')}${row('hairColor', 'Colour')}${step('extra', 'Details')}${row('top', 'Jacket')}<div class="foot"><button class="pale" data-r>Surprise me</button><button data-ok>${done}</button></div></div>`; };
     app.inert = true; show();
     modal.oninput = (e) => { who.name = e.target.value; };
     modal.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const { k, i, d } = b.dataset;
@@ -287,10 +295,10 @@ async function origin(just) {
   });
   if (!just) M.become(s, arch, traits); M.setAim(s, aim); save();
 }
-async function begin() {
+async function begin(first) {
   app.innerHTML = '<div class="blank"><h1>Clean Money</h1></div>'; panel = null; me = PLACE.home;
-  const who = await design({}, 'Who are you?', 'That’s me');
-  const cheat = !!s?.cheat; s = L.newLife(seed(), who); s.cheat = cheat; await origin(); await spinJob(); draw(); toast('Hold either side of your character to walk.');
+  const who = await design({}, 'Who are you?', 'That’s me', !Store.works() ? 'This browser is blocking saves, so this life will be lost when you close the game.' : first === true ? 'Lives are saved in this browser only. Already have one? Open the game where you last played it.' : '');
+  const cheat = !!s?.cheat; s = L.newLife(seed(), who); s.id = seed().toString(36); s.cheat = cheat; await origin(); await spinJob(); draw(); toast('Hold either side of your character to walk.');
 }
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 async function spinJob() {
@@ -300,14 +308,29 @@ async function spinJob() {
   $('#jt').textContent = j ? `${usd(j.gross)} a week before tax. After tax and bills, about ${usd(C.BILLS.left(s.roll, j.gross * (1 - L.taxRate(j.gross))))} is yours. You have ${usd(s.clean)} saved.` : `No wage and no shifts, but you have ${usd(s.clean)}. Bills run ${usd(L.billsTotal(s))} a week.`;
   b.disabled = false; b.focus(); await p;
 }
-const ENDS = { revolt: ['is overthrown', 'They came over the walls at dawn, from every country at once. Nobody on the gate raised a rifle.'], age: ['dies at', 'In bed, at home, very old, with the window open. Flags flew low in fourteen capitals.'], stress: ['dies at', 'The doctors called it a heart attack. Everyone who knew you called it stress.'], sharks: ['is gone', 'The money was due and it was not there. Two men, one car, and nobody saw anything.'], evicted: ['leaves town', 'Nothing left to sell and nobody left to ask. One suitcase, the 6am bus.'] };
+const ENDS = {
+  revolt: ['The revolt', 'They came over the walls at dawn, from every country at once. Nobody on the gate raised a rifle.', 'Dead'],
+  age: ['Old age', 'In bed, at home, very old, with the window open. Flags flew low in fourteen capitals.', 'Dead'],
+  stress: ['Heart attack', 'Stress reached 100%. The doctors blamed the heart. Everyone who knew you blamed the life.', 'Dead'],
+  sharks: ['The loan sharks', 'The money was due and it was not there. Two men, one car, and nobody saw anything.', 'Dead'],
+  evicted: ['Out of road', 'Nothing left to sell, and you turned down the last loan. One suitcase, the 6am bus.', 'Gone'],
+  left: ['Walked away', 'You started someone new.', 'Left'],
+};
+const record = (x) => ({ id: s.id, name: s.who.name, weeks: L.week(s), best: Math.round(s.stats.best), end: x, shifts: s.stats.shifts });
+/** The death card: who, when, what killed them, and what led up to it. Its buttons wait a moment, so a stray tap cannot skip it. */
 async function funeral() {
-  let best = 0; const w = L.week(s), [verb, how] = ENDS[s.over] || ENDS.evicted; try { best = +localStorage.getItem(KEY + '-best') || 0; localStorage.setItem(KEY + '-best', Math.max(best, w)); } catch { /* no storage, no record */ }
+  const w = L.week(s), [cause, how, verb] = ENDS[s.over] || ENDS.evicted, best = Store.bury(record(s.over));
   panel = null; draw(); const k = R.chained(s) ? null : s.kid, exile = R.chained(s) && s.kid;
-  const v = await ask(`<div class="stand">${bust(s.who, look({ mood: 5 }))}</div><h2>${esc(s.who.name)} ${verb === 'dies at' ? 'is dead' : verb}</h2><p>${how}</p><p>${w} weeks and ${s.stats.shifts} shifts. At best, worth ${usd(Math.round(s.stats.best))}. ${w > best ? 'Your longest life so far.' : `Your longest life is ${best} weeks.`}</p>${k ? `<p><b>Years pass. ${esc(k.name)} is grown now, and everything left is theirs${s.office ? ', the presidency included' : ''}${s.era ? ', in good standing and free of estate tax.' : Q.law(s, 'estate') ? '.' : ', less 40% of the cash in estate tax.'}</b></p>` : exile ? `<p><b>${esc(exile.name)} was put on a boat that night and never allowed back. Your line ends here.</b></p>` : ''}`, [...(k ? [['heir', `Carry on as ${esc(k.name)}`]] : []), ['new', 'Someone new', k ? 'pale' : '']], 'start');
-  if (v !== 'heir') return begin();
-  const who = await design({ ...k.look, name: k.name }, `${esc(k.name)}, all grown up`, 'Carry on'); s = D.inherit(s, seed(), who); me = PLACE.home; save(); await origin(); if (!s.quit) await spinJob(); draw();
+  const why = s.over === 'age' || s.over === 'revolt' ? [] : s.log.filter((l) => l.kind === 'bad' && s.day - l.day < 28).slice(k ? -3 : -5, -1);
+  const done = ask(`<div class="reaper ${s.over}"><div class="ends"><i></i>${verb}<i></i></div><div class="cameo">${bust(s.who, look({ mood: 25 }))}</div><h2>${esc(s.who.name)}</h2><p class="span">Week 1 to week ${w}</p><h3>${cause}</h3><p>${how}</p>
+    ${why.length ? `<div class="why"><b>What led here</b>${why.map((l) => `<div><span>Week ${Math.floor((l.day - 1) / 7) + 1}</span><span>${esc(l.text)}</span></div>`).join('')}</div>` : ''}
+    <div class="tally"><div><b>${usd(Math.round(s.stats.best))}</b><span>most ever worth</span></div><div><b>${s.stats.shifts}</b><span>shifts worked</span></div><div><b>${Math.max(best, w)} wk</b><span>${w > best ? 'your longest life' : 'longest life'}</span></div></div></div>
+    ${k ? `<p><b>Years pass. ${esc(k.name)} is grown now, and everything left is theirs${s.office ? ', the presidency included' : ''}${s.era ? ', in good standing and free of estate tax.' : Q.law(s, 'estate') ? '.' : ', less 40% of the cash in estate tax.'}</b></p>` : exile ? `<p><b>${esc(exile.name)} was put on a boat that night and never allowed back. Your line ends here.</b></p>` : ''}`, [...(k ? [['heir', `Carry on as ${esc(k.name)}`]] : []), ['new', k ? 'Someone new' : 'Start a new life', k ? 'pale' : '']], 'start dead');
+  const taps = [...modal.querySelectorAll('.foot button')]; taps.forEach((b) => { b.disabled = true; }); setTimeout(() => { taps.forEach((b) => { b.disabled = false; }); taps[0]?.focus({ preventScroll: true }); }, 1500);
+  if (await done !== 'heir') return begin();
+  const who = await design({ ...k.look, name: k.name }, `${esc(k.name)}, all grown up`, 'Carry on'); s = D.inherit(s, seed(), who); s.id = seed().toString(36); me = PLACE.home; save(); await origin(); if (!s.quit) await spinJob(); draw();
 }
+const graves = () => ask(`<h2>Past lives</h2><div class="list graves">${Store.lives().slice(0, 8).map((x) => `<div><span><b>${esc(x.name)}</b> ${(ENDS[x.end] || ENDS.evicted)[0]}, week ${+x.weeks}</span><b>${usd(+x.best || 0)}</b></div>`).join('')}</div><p class="soft">What each was worth at best.</p>`, [['ok', 'Close']]);
 async function shark() {
   const t = D.sharkTerms(s.sharkOffer);
   D.answerShark(s, await ask(`<div class="stand night-in">${bust({ build: 'broad', skin: '#bd8257', hair: 'slick', hairColor: '#15110f', extra: 'moustache', top: '#5a1c1a' }, { mood: 45 })}</div><h2>A last way out</h2><p>Everything is sold and you still owe ${usd(s.sharkOffer)}. A man in a parked car will lend you <b>${usd(t.loan)}</b>.</p><p>He wants <b>${usd(t.owe)}</b> back in ${C.SHARK.weeks} weeks. There is no second loan, and he does not send letters.</p>`, [['y', 'Take the money', 'red'], ['n', 'Walk away, and leave town', 'pale']], 'start') === 'y');
@@ -462,7 +485,7 @@ async function night(v) {
 const two = (v) => v.split(':');
 const ACT = {
   spot: async () => { if (!s.spot) return; panel = null; if (!$('#world')) draw(); await walk(s.spot.x - 46 * Math.sign(s.spot.x - me || 1)); await tale(s.spot.id, true); },
-  code: async () => { let v = ''; const p = ask('<h2>Enter a code</h2><label class="nm"><span>Code</span><input id="cc" maxlength="20" autocomplete="off" autocapitalize="characters"></label>', [['y', 'Enter'], ['n', 'Never mind', 'pale']], 'start'); modal.oninput = (e) => { v = e.target.value; }; const ok = await p; modal.oninput = null; if (ok !== 'y') return; if (v.trim().toUpperCase() !== C.CHEAT.code) return toast('Nothing happens.'); s.cheat = !s.cheat; toast(s.cheat ? 'War pays 100 to 1 for you now.' : 'War is fair again.'); },
+  code: async () => { let v = ''; const p = ask('<h2>Enter a code</h2><label class="nm"><span>Code</span><input id="cc" maxlength="20" autocomplete="off" autocapitalize="characters"></label>', [['y', 'Enter'], ['n', 'Never mind', 'pale']], 'start'); modal.oninput = (e) => { v = e.target.value; }; const ok = await p; modal.oninput = null; if (ok !== 'y') return; if (v.trim().toUpperCase() !== C.CHEAT.code) return toast('Nothing happens.'); s.cheat = !s.cheat; toast(s.cheat ? 'War pays 100 to 1 for you now.' : 'War is back to normal.'); },
   aimstep: () => { M.aimStep(s); toast('One step closer.'); }, newaim: () => origin(true), ring: (v) => { Pe.ring(s, v); toast(`+${Pe.FAVOUR.call} trust or so. It was good to talk.`); }, favour: (v) => toast(Pe.askFavour(s, v)),
   rise: () => toast(`You are ${/^[aeiou]/i.test(J.rankOf(s).name) ? 'an' : 'a'} ${J.promote(s).name.toLowerCase()} now.`), hunt: () => { J.lookForWork(s); },
   plan: (v) => He.plan(s, v), prep: (v) => toast(He.prepare(s, v) ? 'That part is done.' : 'They got cold feet.'), enlist: (v) => He.enlist(s, v), heistgo: () => bigNight(), burn: async () => { if (await sure('Burn the plans?', 'Everything you prepared is lost.', 'Burn them')) He.dropPlan(s); },
@@ -496,12 +519,12 @@ const ACT = {
   evening: (v) => { L.evening(s, v); toast(C.EVENINGS[v].line); }, pay: () => { L.payBills(s); panel = null; toast('Paid up for another week.'); },
   part: async () => { if (await sure(s.strikes >= 2 ? 'Let them sell it all?' : 'Take a notice?', s.strikes >= 2 ? 'This is the third notice in a row. Whatever you own is sold until the bills are covered. If that is not enough, there is one place left to borrow.' : `All your clean cash goes, and the rest rolls into next week with a 10% late fee. You can still gamble or sell something tonight instead.`, s.strikes >= 2 ? 'Let them' : 'Take it')) { L.payPart(s); panel = null; } },
   askquit: async () => { if (await sure('Quit for good?', `${L.job(s) ? `No more ${usd(L.job(s).gross)} a week. ` : ''}No more shifts, your people make the runs, and the stock market and companies open. You cannot go back.`, 'Quit')) { L.quitJob(s); panel = null; toast('You are free.'); } },
-  restyle: async () => { s.who = await design(s.who, 'A new look', 'Done'); }, asknew: async () => { if (await sure('Leave this life?', `${esc(s.who.name)}'s story ends here and you make someone new.`, 'Leave')) await begin(); },
+  restyle: async () => { s.who = await design(s.who, 'A new look', 'Done'); }, asknew: async () => { if (await sure('Leave this life?', `${esc(s.who.name)}'s story ends here and you make someone new.`, 'Leave')) { Store.bury(record('left')); await begin(); } }, graves,
 };
 async function press(el) {
   if (busy) return; busy = true; const { act, v } = el.dataset;
   try {
-    if (T.isCasino(act)) { const r = await T.act(s, act, v, draw, save); if (r) toast(`You leave ${r.diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(r.diff))}. ${usd(r.out)} is clean.${K.rakeback(s.table, s) ? ` ${usd(K.rakeback(s.table, s))} rakeback on Monday.` : ''}`); if (r) { await pending(); await honour(); draw(); } }
+    if (T.isCasino(act)) { const r = await T.act(s, act, v, draw, save); if (r?.barred) await ask(`<div class="stand night-in">${bust({ build: 'broad', skin: '#8d5a3a', hair: 'bald', hairColor: '#15110f', extra: 'beard', top: '#15191b' }, { mood: 30, suit: true })}</div><h2>“That is enough for tonight.”</h2><p>You are up <b class="good-t">${usd(r.won)}</b> at ${C.HOMES[s.home].casino}, and they have you down as an advantage player. Two men walk you to the door.</p><p>You keep every cent. ${usd(r.out)} is clean. They will deal to you again tomorrow.</p>`, [['ok', 'Take the money and go']], 'start'); else if (r) toast(`You leave ${r.diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(r.diff))}. ${usd(r.out)} is clean.${K.rakeback(s.table, s) ? ` ${usd(K.rakeback(s.table, s))} rakeback on Monday.` : ''}`); if (r) { await pending(); await honour(); draw(); } }
     else if (ACT[act]) { await ACT[act](v); save(); await pending(); await honour(); draw(); const same = [...app.querySelectorAll('[data-act]')].find((e) => e.dataset.act === act && e.dataset.v === v); (same || app.querySelector('.main'))?.focus({ preventScroll: true }); }
   } catch (e) { toast(e.message); } finally { busy = false; }
 }
@@ -522,8 +545,8 @@ app.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' '
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (s) paint(); }, 120); });
 
 async function start(data) {
-  try { s = data?.s?.v === 2 ? data.s : JSON.parse(localStorage.getItem(KEY)); } catch { s = null; }
-  window.claude?.hot?.snapshot?.(() => ({ s }));
-  busy = true; try { if (s?.v === 2) { L.upgrade(s); modernise(s.who); draw(); if (!s.arch && !s.over) await origin(); await pending(); draw(); } else { s = null; await begin(); } } finally { busy = false; }
+  const got = Store.load(data); s = got.s; window.claude?.hot?.snapshot?.(() => Store.snapshot(s));
+  if (got.old) toast('Your last save would not open. This is the day before.');
+  busy = true; try { if (s?.v === 2) { L.upgrade(s); modernise(s.who); draw(); if (!s.arch && !s.over) await origin(); await pending(); draw(); } else { s = null; if (got.lost) await ask('<h2>Your save would not open</h2><p>This is a fault, not a death. A copy of it has been kept in this browser.</p>', [['ok', 'Start a new life']], 'start'); await begin(!got.lost); } } finally { busy = false; }
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
