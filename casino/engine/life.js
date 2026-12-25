@@ -21,6 +21,8 @@ import { checkPolitics, politicsMonday } from './politics.js';
 import { worldMonday } from './world.js';
 import { eraMonday } from './era.js';
 import { homeOf, sagaMonday, sagaMorning, upgradeSaga } from './saga.js';
+import { pawnNight } from './shops.js';
+import { stuffNight, filmBonus } from './goods.js';
 import { firmValue, dealValue, empireMonday, upkeep, level, perks } from './empire.js';
 
 export const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
@@ -45,7 +47,7 @@ export function newLife(seed, who = {}) {
     v: 2, seed: seed >>> 0, rng: seed | 0, day: 1, who, clean: 0, roll: 0, quit: false, earned: 0,
     mood: C.MOOD.start, pet: null, evening: false, hours: 0, did: [], weekly: {}, event: null, seen: [],
     done: {}, dirty: { drug: 0, gun: 0, loose: 0 }, ops: { drug: null, gun: null }, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, era: null, crown: false, heat: { drug: 0, gun: 0 }, court: 0,
-    home: 0, paidWeek: 0, owed: 0, strikes: 0, over: false,
+    home: 0, stuff: [], paidWeek: 0, owed: 0, strikes: 0, over: false,
     things: [], buzz: 0, firms: {}, biz: {}, bizq: null, credit: 0, offer: null, deals: [], mark: 0, props: [], nextId: 1, market: null, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: 1, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), box: newBox(), fines: null, record: 0, past: false, pol: null, matter: null, office: false, world: null, table: 0, casino: { inside: false, chips: 0, bj: null, war: null },
     stats: { shifts: 0, perfect: 0, best: 0 }, log: [], quiet: false, ...newBits(),
   };
@@ -112,6 +114,17 @@ export const need = (s, amount) => { if (!(amount > 0)) fail('Enter an amount ab
 export const away = (s) => { if (s.over) fail('This life is over.'); if (s.casino.inside) fail('Leave the casino first.'); if (s.jail) fail('Not from in here.'); if (s.charge) fail('You are due in court.'); };
 export const feel = (s, d) => { s.mood = Math.max(0, Math.min(100, s.mood + d)); };
 
+// ---- skipping the rest of the week
+const clockIn = (s) => { if (s.wk?.w !== week(s)) s.wk = { w: week(s), n: 0 }; s.wk.n++; };
+export const shiftsDone = (s) => (s.wk?.w === week(s) ? s.wk.n : 0);
+/** Shifts a week asks of you before you can skip it. Crime runs count only when they are the only work you do. */
+export const shiftsOwed = (s) => (s.quit || s.office ? 0 : job(s) || ['drug', 'gun'].some((k) => s.ops[k] && hands(s, k) === null) ? C.SKIP.shifts : 0);
+export const canSkip = (s) => shiftsDone(s) >= shiftsOwed(s);
+export const skipping = (s) => s.skipped === week(s);
+/** Once a week is skipped its income is cut, however many days were left. The presidency pays the same either way. */
+export function startSkip(s) { away(s); if (!canSkip(s)) fail(`Work ${shiftsOwed(s) - shiftsDone(s)} more ${shiftsOwed(s) - shiftsDone(s) === 1 ? 'shift' : 'shifts'} first.`); if (!s.office) s.skipped = week(s); }
+const kept = (s) => (skipping(s) ? 1 - C.SKIP.cut : 1);
+
 // ---- work
 const quality = (score) => C.PAY.floor + (1 - C.PAY.floor) * Math.max(0, Math.min(1, score));
 export function work(s, score) {
@@ -120,7 +133,7 @@ export function work(s, score) {
   const j = job(s), perfect = score >= C.PAY.perfect;
   const m = s.mood >= C.MOOD.high ? 1 + C.MOOD.bonus : s.mood < C.MOOD.low ? 1 - C.MOOD.penalty : 1;
   const pay = r2(wageOf(s) / shiftsAWeek(s) * quality(score) * m * (perfect ? 1 + C.PAY.tip : 1));
-  s.earned = r2(s.earned + pay); s.done.job = true; s.stats.shifts++;
+  s.earned = r2(s.earned + pay); s.done.job = true; s.stats.shifts++; clockIn(s);
   if (perfect) s.stats.perfect++;
   feel(s, perfect ? 4 : score < 0.4 ? -5 : 1);
   note(s, perfect ? 'A perfect shift, tip included. Paid on Friday.' : score < 0.4 ? 'A rough shift. Paid on Friday.' : 'Shift done. Paid on Friday.', pay, 'soon');
@@ -129,15 +142,15 @@ export function work(s, score) {
 }
 export function payday(s) {
   if (!s.earned) return;
-  const gross = r2(s.earned * incomeBoost(s)), tax = r2(gross * taxRate(s.earned) * taxShare(s)), net = r2(gross - tax);
+  const gross = r2(s.earned * incomeBoost(s) * kept(s)), tax = r2(gross * taxRate(s.earned) * taxShare(s)), net = r2(gross - tax);
   s.clean = r2(s.clean + net); s.earned = 0;
-  note(s, () => `Payday. ${usd(tax)} went to tax.`, net, 'good');
+  note(s, () => `Payday. ${usd(tax)} went to tax.${skipping(s) ? ' They docked you for the days you let slide.' : ''}`, net, 'good');
 }
 export function runOp(s, slot, score) {
   away(s);
   if (!tasks(s).includes(slot)) fail('Nothing to run.');
   const o = C.OPS[s.ops[slot].tier], pay = r2(topDay(s, slot) * quality(score) * (1 - cut(s)));
-  s.dirty[slot] = r2(s.dirty[slot] + pay); s.done[slot] = true;
+  s.dirty[slot] = r2(s.dirty[slot] + pay); s.done[slot] = true; if (!job(s)) clockIn(s);
   const sloppy = score < C.SLOPPY.below; if (sloppy) s.heat[slot]++;
   if (sloppy) feel(s, -1); learn(s, 'nerve', .05);
   note(s, `${o.name} run ${sloppy ? 'went badly. People noticed.' : 'done.'}`, pay, 'dirty');
@@ -199,7 +212,7 @@ export function evening(s, id) {
   const cost = eveningCost(s, e); if (cost) need(s, cost);
   s.clean = r2(s.clean - cost); spend(s, e.hours || hoursLeft(s)); s.did.push(id); if (e.weekly) s.weekly[id] = week(s);
   if (e.social) s.social = s.day; if (e.bond && s.partner) s.partner.bond = Math.min(100, s.partner.bond + e.bond); if (e.stress) s.stress = Math.max(0, s.stress - e.stress);
-  feel(s, e.mood); note(s, e.line, -cost, 'home'); if (id === 'out' || id === 'gym') mingle(s, id); if (id === 'read') learn(s, 'brains', .12); if (id === 'out' || id === 'cards') learn(s, 'charm', .1);
+  feel(s, e.mood + (id === 'film' ? filmBonus(s) : 0)); note(s, e.line, -cost, 'home'); if (id === 'out' || id === 'gym') mingle(s, id); if (id === 'read') learn(s, 'brains', .12); if (id === 'out' || id === 'cards') learn(s, 'charm', .1);
 }
 export function answer(s, side) {
   const e = C.EVENTS[s.event] || fail('Nothing to answer.'), [label, cash, mood, extra] = e[side];
@@ -287,13 +300,13 @@ export function sleep(s) {
   if (s.matter) fail('Something is on your desk.'); if (s.jailed.length) fail('One of your runners is in a cell.'); if (s.raid) fail('There are people at the gate.'); if (s.box.card) fail('There is a contract to answer.'); if (hunted(s)) fail('Someone is at the door.');
   if (billsNight(s)) fail('The bills are due tonight.'); if (s.saga?.queue.length || s.saga?.jump) fail('Somebody is waiting for you.');
   for (const slot of ['drug', 'gun']) if (s.ops[slot] && opReady(s, s.ops[slot]) && !s.done[slot] && (s.quit || hands(s, slot) !== null)) {
-    const o = C.OPS[s.ops[slot].tier], pay = r2(topDay(s, slot) * quality(Math.max(s.quit ? C.FREEDOM.crew : 0, hands(s, slot) || 0)) * (1 - cut(s))); s.dirty[slot] = r2(s.dirty[slot] + pay); note(s, `Your people handled the ${o.name.toLowerCase()}.`, pay, 'dirty');
+    const o = C.OPS[s.ops[slot].tier], pay = r2(topDay(s, slot) * quality(Math.max(s.quit ? C.FREEDOM.crew : 0, hands(s, slot) || 0)) * (1 - cut(s)) * kept(s)); s.dirty[slot] = r2(s.dirty[slot] + pay); note(s, `Your people handled the ${o.name.toLowerCase()}.`, pay, 'dirty');
   }
   trainerNight(s); cool(s); s.meet = null; s.day++; s.done = {}; s.evening = false; s.hours = 0; s.did = []; feel(s, C.HOMES[s.home].mood - drift(s));
   s.stats.best = Math.max(s.stats.best, netWorth(s)); checkPolitics(s);
   if (weekday(s) === 0) monday(s);
   if (!s.over) { familyNight(s); stressNight(s); turfNight(s); }
-  if (s.over || s.jail) return; fightDay(s); { const t = firing(s); if (t) tell(s, { kind: 'say', title: 'Fired', text: `Marge put your things in a box herself. You are not a ${t} any more.`, more: 'Look for work from the Work screen, any evening.' }); }
+  if (s.over || s.jail) return; fightDay(s); pawnNight(s); stuffNight(s); { const t = firing(s); if (t) tell(s, { kind: 'say', title: 'Fired', text: `Marge put your things in a box herself. You are not a ${t} any more.`, more: 'Look for work from the Work screen, any evening.' }); }
   if (s.office ? weekday(s) === 5 && rand(s) < 0.3 : (weekday(s) === 2 || weekday(s) === 5) && rand(s) < 0.4) {
     const ids = Object.keys(C.EVENTS).filter((k) => { const e = C.EVENTS[k]; return !(e.once && s.seen.includes(k)) && !(e.noPet && s.pet) && !(e.partner && !s.partner) && level(s) >= (e.min || 0) && level(s) <= (e.max ?? 99) && s.seen.at(-1) !== k; });
     s.event = ids[Math.floor(rand(s) * ids.length)] || null; if (s.event) s.seen.push(s.event); if (s.seen.length > 40) s.seen = [...new Set(s.seen)];
@@ -307,10 +320,12 @@ export function milestone(s) { let hit = null; const n = netWorth(s); while (C.M
 export function upgrade(s) {
   upgradeSaga(s);
   s.record ??= s.log.filter((l) => /^Busted\.|the police saw it/.test(l.text)).length; // older saves kept no count, so read it from the feed
-  for (const [k, v] of Object.entries({ home: 0, things: [], buzz: 0, firms: {}, biz: {}, bizq: null, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), box: newBox(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {}, past: false, pol: null, matter: null, office: false, world: null, table: 0, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, era: null, crown: !!s.world?.won, ...newBits() })) s[k] ??= v; s.id ||= `${s.day}-${s.rng}`; s.trade = { ...newTrade(), ...s.trade }; if (s.box.camp) s.box.trainer = true; delete s.box.camp; for (const [k, v] of Object.entries(newBox())) s.box[k] ??= v; if (s.office && (s.ops.drug || s.ops.gun)) shutDown(s); mend(s); flesh(s); return s; }
+  for (const [k, v] of Object.entries({ home: 0, stuff: [], things: [], buzz: 0, firms: {}, biz: {}, bizq: null, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), box: newBox(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {}, past: false, pol: null, matter: null, office: false, world: null, table: 0, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, era: null, crown: !!s.world?.won, ...newBits() })) s[k] ??= v; s.id ||= `${s.day}-${s.rng}`; s.trade = { ...newTrade(), ...s.trade }; if (s.box.camp) s.box.trainer = true; delete s.box.camp; for (const [k, v] of Object.entries(newBox())) s.box[k] ??= v; if (s.office && (s.ops.drug || s.ops.gun)) shutDown(s); mend(s); flesh(s); return s; }
 function monday(s) {
-  rakebackMonday(s); sagaMonday(s);
-  eraMonday(s); if (s.over) return; worldMonday(s); politicsMonday(s); pageMonday(s); empireMonday(s); sharkMonday(s); if (s.over) return;
+  // the week that just ended was skipped: every source pays, less the cut, and one line says so
+  const docked = s.skipped === week(s) - 1; let held = 0; const paid = (f) => { const was = r2(s.clean + dirtyTotal(s)), c = s.clean; f(s); if (!docked || s.office) return; const up = r2(s.clean + dirtyTotal(s) - was); if (up <= 0) return; const x = r2(up * C.SKIP.cut); if (s.clean - c >= x) s.clean = r2(s.clean - x); else s.dirty.loose = r2(Math.max(0, s.dirty.loose - x)); held = r2(held + x); };
+  rakebackMonday(s); paid(sagaMonday);
+  eraMonday(s); if (s.over) return; worldMonday(s); politicsMonday(s); paid(pageMonday); paid(empireMonday); sharkMonday(s); if (s.over) return;
   for (const slot of ['drug', 'gun']) {
     const op = s.ops[slot]; if (!op) continue;
     const o = C.OPS[op.tier], chance = bustChance(s, slot), hit = rand(s) < chance;
@@ -330,5 +345,5 @@ function monday(s) {
     if (s.clean >= due) { s.clean = r2(s.clean - due); note(s, `Interest on the ${d.name.toLowerCase()} loan.`, -due, 'loan'); }
     else { s.props = s.props.filter((x) => x !== p); feel(s, -15); note(s, `Missed the interest. The bank took the ${d.name.toLowerCase()}.`, 0, 'bad'); }
   }
-  rentMonday(s); marketMonday(s); racketMonday(s); crewMonday(s); kinMonday(s); peopleMonday(s); fugitiveMonday(s); s.shade = 0; s.rush = 0; // favours run out on Monday, after its takings and raids are settled
+  paid(rentMonday); paid(marketMonday); paid(racketMonday); if (held >= 1) note(s, () => `You skipped the end of last week, so everyone paid ${pct(C.SKIP.cut)} less.`, -held, 'bad'); crewMonday(s); kinMonday(s); peopleMonday(s); fugitiveMonday(s); s.shade = 0; s.rush = 0; // favours run out on Monday, after its takings and raids are settled
 }

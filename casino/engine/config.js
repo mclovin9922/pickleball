@@ -342,3 +342,8 @@ export const AFFAIRS = [
   { text: 'The harvest failed in two provinces.', a: ['Open the reserves', { money: -.003, approval: 7 }], b: ['Prices will settle', { approval: -9 }] },
   { text: 'A border village has voted to join you. Nobody asked it to.', a: ['Welcome them', { approval: 5, alarm: 8 }], b: ['Hand it back', { approval: -4, rel: 6 }] },
 ];
+
+/** Letting the rest of a week go by: the shifts you owe it first, and what everybody holds back from your pay. */
+// The pawn shop lends less than a sale would pay, so it is only ever for things you want back. The agency's push counts as so many safe posts.
+export const PAWN = { lend: .45, owe: .55, days: 14, bargain: .75, top: 5e6 }, AGENCY = { cost: 300, per: .15, posts: 12 };
+export const SKIP = { shifts: 3, cut: .25 };

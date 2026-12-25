@@ -1,117 +1,122 @@
-// The paper town: three streets, two roads between them, and you walking in any direction. The places you use most stand
-// in the middle of Main Street. Everything is laid out in units: a person is about 118 tall and a door 104.
+// The paper town: walk it in any direction and look at it from as near or as far as you like. plan.js says where things
+// are, ground.js paints what is underfoot, facades.js draws what stands up. A person is about 118 units tall and a door 104.
 import * as C from '../engine/config.js';
 import { rnd } from './cut.js';
-import { facade, board, drawn, sheets, thing } from './facades.js';
+import { mix } from './kit.js';
+import { facade, board, drawn, forget, sheets, thing, SHOPS } from './facades.js';
+import { ground } from './ground.js';
 import { PEOPLE, known } from '../engine/people.js';
 import { avatar } from './avatar.js';
 import { who } from './trade.js';
-import { quarter, hqName } from '../engine/saga.js';
+import { quarter, hqName, areaOf } from '../engine/saga.js';
 import { spotName } from '../engine/story.js';
+import * as Plan from './plan.js';
 
-export const W = 2400, H = 1690;
-const BASE = [420, 950, 1480], ROADS = [690, 1710], HALF = 54; // the foot of each row of buildings, and the middle of each cross street
-const many = (n, f) => Array.from({ length: Math.max(0, n) }, (_, i) => f(i)).join('');
-/** The town is mirrored in every other district, so moving house means learning the streets again. */
-const flip = (s) => (s.saga?.ch || s.home + 1) % 2 === 0, X = (s, x) => (flip(s) ? W - x : x);
-const LOT = { studio: 160, house: 208, duplex: 208, building: 222 }, SC = .69;
+export const { W, H } = Plan;
+const VACANT = 4, LOT = { studio: 1, house: 1, duplex: 1, building: 1 }, SC = .69, here = (s) => Plan.plan(areaOf(s)), clear = (x) => x.replace(/[<>&"]/g, '');
 
-/** Everything standing in town: { id, row, x, w, name, act, v }. */
+/** Everything standing in town: { id, x, y, w, h, name, act, v }. */
 export function sites(s) {
-  const out = [], add = (id, row, x, w, name, act, v, o = {}) => out.push({ id, row, x: X(s, x), y: BASE[row], w, name, act, v, ...o });
-  add('home', 1, 884, 216, 'Home', 'go', 'home', { main: 1 }); add('casino', 1, 1144, 276, quarter(s).casino, 'go', 'casino', { main: 1 }); add('work', 1, 1402, 207, s.quit ? 'Your office' : 'Work', 'go', s.quit ? 'firms' : 'work', { main: 1 });
-  if (s.saga?.ch > 1) add('hq', 1, 470, 248, hqName(s), 'go', 'hq', { main: 1 }); else add('lot', 1, 470, 207, 'Empty lot', 'sign', 'lot');
-  add('bank', 1, 1900, 228, 'The exchange', 'go', 'stocks', { main: 1 }); add('crime', 2, 500, 186, 'Unit 9', 'go', 'crime', { main: 1 }); add('box', 2, 1296, 220, 'Boxing gym', 'go', 'box', { main: 1 }); add('property', 0, 1512, 193, 'Property office', 'go', 'property', { main: 1 });
-  add('police', 0, 880, 200, 'Police', 'sign', 'police'); add('church', 0, 1080, 166, 'St. Jude’s', 'sign', 'church'); add('pell', 0, 1288, 214, 'Pell & Daughters', 'sign', 'pell'); add('diner', 2, 878, 200, 'Rosa’s bar', 'sign', 'diner'); add('laundry', 2, 1080, 172, 'Laundry', 'sign', 'laundry'); add('pawn', 1, 2116, 180, 'Pawn shop', 'sign', 'pawn'); add('doctor', 1, 120, 180, 'Doctor', 'sign', 'doctor');
-  // what you own fills the outer lots: companies along the top, rentals along the bottom
-  const slots = [[0, 1860], [0, 2060], [0, 540], [0, 340], [0, 2264], [0, 140]], low = [[2, 1900], [2, 2126], [2, 160], [2, 1524]], firms = Object.entries(s.firms).filter(([, n]) => n).slice(-6), lets = s.props.filter((p) => LOT[p.type]).slice(-4);
-  firms.forEach(([k], i) => add('firm-' + k, ...slots[i], 180, C.FIRMS[k].name, 'go', 'firms', { firm: k })); lets.forEach((p, i) => add('let-' + p.id, ...low[i], LOT[p.type] - 16, C.PROPS[p.type].name, 'go', 'property', { let: p }));
-  [...slots.slice(firms.length), ...low.slice(lets.length), [1, 1568], [1, 294], [1, 2284], [2, 330], [2, 2300]].forEach(([r, x], i) => add('house-' + r + x, r, x, 125, '', '', '', { house: Math.round(x / 10) + r }));
+  const P = here(s), out = [], add = (id, name, act, v, main) => out.push({ id, ...P.spots[id], name, act, v, main });
+  add('home', 'Home', 'go', 'home', 1); add('casino', quarter(s).casino, 'go', 'casino', 1); const first = P.n === 0, fair = first && !s.quit; add('work', s.quit ? 'Your office' : fair ? 'Job fair' : 'Work', 'go', s.quit ? 'firms' : 'work', 1); if (fair) out.at(-1).fair = true;
+  if (first) { add('hq', 'Your garage', 'go', 'crime', 1); out.at(-1).garage = true; } else { add('hq', hqName(s), 'go', 'hq', 1); add('crime', 'Unit 9', 'go', 'crime', 1); }
+  if (first && !s.market) add('bank', 'The exchange', 'enter', 'bank'); else add('bank', 'The exchange', 'go', 'stocks', 1);
+  add('box', 'Gym', 'go', 'box', 1); add('property', 'Rental office', 'go', 'property', 1); add('store', 'Motion store', 'go', 'motion', 1); add('media', 'Media agency', 'go', 'media', 1); add('pawn', 'Pawn shop', 'go', 'pawn', 1);
+  for (const [id, name] of [['police', 'Police'], ['church', 'St. Jude’s'], ['pell', 'Pell & Daughters'], ['diner', 'Rosa’s bar'], ['laundry', 'Laundry'], ['doctor', 'Doctor']]) add(id, name, 'enter', id);
+  // what you own takes the big plots nearest home, companies and rentals in turn; shops, blocks and houses have the rest
+  const big = P.slots.filter((q) => q.big), room = Math.max(2, Math.floor((big.length - 8) / 2)), firms = Object.entries(s.firms).filter(([, n]) => n).slice(-room), lets = s.props.filter((p) => LOT[p.type]).slice(-room), mine = new Map();
+  firms.forEach(([k], i) => mine.set(big[i * 2], { id: 'firm-' + k, name: C.FIRMS[k].name, act: 'enter', v: 'firm-' + k, firm: k })); lets.forEach((p, i) => mine.set(big[i * 2 + 1], { id: 'let-' + p.id, name: C.PROPS[p.type].name, act: 'enter', v: 'let-' + p.id, let: p }));
+  // a few plots beside them stay fenced off until you put your name on something
+  let vac = 0; for (const q of big) if (vac < VACANT && !mine.has(q)) mine.set(q, { id: 'vac' + vac++, vacant: true, name: 'Vacant lot', act: 'sign', v: 'lot' });
+  let shop = 0; P.slots.forEach((q, i) => { const n = Math.round(q.x / 10 + q.y / 7), k = shop; out.push({ ...q, ...(mine.get(q) || (q.big && i % 4 !== 3 && shop < SHOPS.length ? { id: 'shop' + shop++, shop: k, area: P.n, name: SHOPS[k][0][0] + SHOPS[k][0].slice(1).toLowerCase(), act: 'enter', v: 'shop' + k } : { id: 'house' + i, house: n % 14, area: P.n, name: 'Somebody’s house', act: 'enter', v: 'house' + i })) }); });
   return out;
 }
+const stand = (s, x, y) => Plan.settle(here(s), { x, y }), front = (P, id, dx) => Plan.settle(P, { x: P.spots[id].x + dx, y: P.spots[id].y + 26 });
+const P0 = (s) => areaOf(s) === 0;
 /** Where you stand to use a place. */
-export const spotFor = (s, id) => { const q = sites(s).find((x) => x.id === ({ stocks: 'bank', politics: 'bank', firms: 'work' }[id] || id)) || sites(s).find((x) => x.id === 'home'); return { x: q.x, y: q.y + 36 }; };
-/** The person waiting for you somewhere in town today. */
-export const strangerAt = (s) => (s.spot ? { x: X(s, s.spot.x + 420), y: BASE[s.day % 3] + 62 } : null);
+export const spotFor = (s, id) => { const l = sites(s), q = l.find((x) => x.id === ({ stocks: 'bank', politics: 'bank', firms: 'work', motion: 'store', crime: P0(s) ? 'hq' : 'crime' }[id] || id)) || l[0]; return stand(s, q.x, q.y + 34); };
+/** Points along the pavements, for anybody with somewhere to be. */
+const kerbside = (P, n) => { const l = P.roads.filter((q) => q.kind === 'road'), q = l[Math.floor(rnd(n, 31) * l.length)], [x, y] = q.line[3 + Math.floor(rnd(n, 32) * (q.line.length - 6))]; return Plan.settle(P, { x, y: y + (n % 2 ? 1 : -1) * (q.w / 2 + 20) }); };
+/** The person waiting for you somewhere in town today, never far from the middle of it. */
+export function strangerAt(s) { if (!s.spot) return null; const P = here(s), m = P.spots.home; let p = null; for (let i = 0; i < 12; i++) { p = kerbside(P, s.day * 13 + i + s.spot.x); const d = Math.hypot(p.x - m.x, p.y - m.y); if (d > 220 && d < 900 && Object.values(P.spots).every((q) => Math.hypot(q.x - p.x, q.y + 30 - p.y) > 100)) break; } return p; }
+const SEAT = { boss: ['work', -84], teddy: ['casino', -118], okafor: ['home', -92], rosa: ['diner', 74], voss: ['police', 76], cricket: ['crime', -84], sam: ['home', 100], crane: ['bank', -92] };
 /** The people you know who are out today, each with a place they keep coming back to. */
-export function locals(s) {
-  const seat = { boss: [1, 1500], teddy: [1, 1330], okafor: [1, 780], rosa: [2, 960], voss: [0, 985], cricket: [2, 390], sam: [1, 1016], crane: [1, 1790] };
-  return Object.keys(PEOPLE).filter((k, i) => seat[k] && known(s, k) && !s.saga?.behind.includes(k) && (s.day * 3 + i * 5) % 4).map((k) => ({ k, x: X(s, seat[k][1]), y: BASE[seat[k][0]] + 24 }));
-}
-const inRow = (y) => BASE.findIndex((b) => y >= b + 14 && y <= b + 128);
-const onRoad = (x) => ROADS.some((c) => Math.abs(x - c) < HALF - 8);
-export const canStand = (x, y) => x > 40 && x < W - 40 && y >= BASE[0] + 14 && y <= BASE[2] + 128 && (inRow(y) >= 0 || onRoad(x));
-/** Pulls any point to the nearest place a person can stand. */
-export function settle(p) {
-  const x = Math.max(44, Math.min(W - 44, p.x)); if (canStand(x, p.y)) return { x, y: p.y };
-  const b = [...BASE].sort((a, c) => Math.abs(p.y - a - 70) - Math.abs(p.y - c - 70))[0]; return { x, y: Math.max(b + 16, Math.min(b + 126, p.y)) };
-}
-/** The corners to turn on the way from one place to another. */
-export function route(a, b) {
-  const r = inRow(a.y), q = inRow(b.y); if (r >= 0 && r === q) return [b];
-  if (r < 0 && q < 0 && Math.abs(a.x - b.x) < HALF * 2) return [b];
-  const cost = (c) => Math.abs(a.x - c) + Math.abs(b.x - c), c = r < 0 ? [...ROADS].sort((m, n) => Math.abs(a.x - m) - Math.abs(a.x - n))[0] : q < 0 ? [...ROADS].sort((m, n) => Math.abs(b.x - m) - Math.abs(b.x - n))[0] : [...ROADS].sort((m, n) => cost(m) - cost(n))[0];
-  return [{ x: c, y: a.y }, { x: c, y: b.y }, b].filter((p, i, l) => { const o = i ? l[i - 1] : a; return Math.hypot(p.x - o.x, p.y - o.y) > 3; });
-}
+export function locals(s) { const P = here(s), at = (k) => (SEAT[k][0] === 'crime' && P0(s) ? ['hq', SEAT[k][1]] : SEAT[k]); return Object.keys(PEOPLE).filter((k, i) => SEAT[k] && known(s, k) && !s.saga?.behind.includes(k) && (s.day * 3 + i * 5) % 4).map((k) => ({ k, ...front(P, ...at(k)) })); }
+export const canStand = (s, x, y) => Plan.canStand(here(s), x, y), settle = (s, p) => Plan.settle(here(s), p), route = (s, a, b) => Plan.route(here(s), a, b);
 /** The door you are standing at, if any. */
 export function near(s, p) {
   const w = strangerAt(s); if (w && Math.hypot(w.x - p.x, w.y - p.y) < 70) return { act: 'spot', v: '', name: spotName(s) };
   const who = locals(s).find((q) => Math.hypot(q.x - p.x, q.y - p.y) < 48); if (who) return { act: 'local', v: who.k, name: `Talk to ${PEOPLE[who.k].name.split(' ')[0].replace('Det.', 'Voss').replace('Mrs.', 'Mrs. Okafor')}` };
-  const q = sites(s).filter((x) => x.name && inRow(p.y) === x.row).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
-  return q && Math.abs(q.x - p.x) < q.w / 2 ? { act: q.act, v: q.v, name: q.act === 'go' ? `Go in: ${q.name}` : `Look at: ${q.name}` } : null;
+  const q = sites(s).filter((x) => x.name && p.y > x.y - 6 && p.y < x.y + 96 && Math.abs(x.x - p.x) < x.w / 2).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+  return q ? { act: q.act, v: q.v, firm: q.firm, name: q.act === 'sign' ? `Look at: ${q.name}` : `Go in${q.main || q.firm || q.let ? `: ${q.name}` : ''}` } : null;
 }
 
 /** What the town says back. Nothing here does anything, which is also true of the town. */
 export const SIGNS = {
-  lot: ['A sign: “Luxury units, coming soon.” The sign is nine years old.', 'Somebody will put their name on this lot. It might as well be you.'],
-  police: ['A notice: “Report crimes here, 10 to 11:15. Not Wednesdays.”', 'The desk sergeant is asleep with his eyes open. It is a skill.', 'Your photograph is not on the wall. You check twice.'],
-  pell: ['“Coffins in Economy, Respectable and Guilty.” Guilty is the best seller.', 'Mrs. Pell waves from the window. She is measuring you.'],
-  church: ['“God sees everything.” Somebody has written “so does Mrs. Okafor” underneath.', 'The collection box has a lock. The door does not.', 'The priest nods at you the way a banker does.'],
-  diner: ['Rosa’s closes when the last person stops crying.', 'Special today: soup. Special yesterday: that soup.'],
-  laundry: ['“We clean anything.” The man folding shirts looks at your pockets.', 'Six machines. Two work. One hums a tune you almost know.'],
-  pawn: ['A window full of wedding rings, sorted by regret.', '“No questions.” It is the only sign in town that is true.'],
-  doctor: ['“The doctor will see you now” is painted on the door. It has been closed since noon.', 'Cash only. That is the first thing it says about your health.'],
+  lot: ['Buy a house or a company, and it goes up on a lot like this one.', 'Somebody will put their name on this lot. It might as well be you.', 'The rental office has the keys to half of this street.'],
 };
 export const BARKS = ['I am not lost. I live here. It feels the same.', 'My landlord sent me a card. It was a bill, but it had a robin on it.', 'I quit smoking. Now I just stand outside.', 'You have the walk of somebody who owes money.', 'They fixed the streetlight. Now I can see the street.', 'I had a dream once. Then the rent went up.', 'My cousin made it out. He sends pictures of parking.', 'Do not look at the van. There is no van.', 'If you see my wife, you have not seen me.', 'The bus is coming. It has been coming since Tuesday.', 'I voted. It did not take.', 'Eleven years on the same job. They gave me a pen.', 'Nice coat. Whose was it?', 'My horoscope just said “no”.', 'I used to be somebody. The paperwork fell through.', 'I put everything on red. My wife was on the other one.'];
 
 const GREEN = ['#7f8a63', '#96905c', '#9a7a4c', '#d3d3c8']; // open ground, spring to winter
-const plans = new Map(), pics = new Map(), put = (key, x, y, b, draw, z, k = SC) => { key = encodeURIComponent(key); plans.set(key, [b, draw]); return `<i data-board="${key}" style="left:calc(${(x + b[0] * k).toFixed(1)}px*var(--z));top:calc(${(y + b[1] * k).toFixed(1)}px*var(--z));width:calc(${((b[2] - b[0]) * k).toFixed(1)}px*var(--z));height:calc(${((b[3] - b[1]) * k).toFixed(1)}px*var(--z));z-index:${z}"></i>`; };
-const slab = (bg, x, y, w, h, tw, th, z, e = '') => `<i class="slab" style="left:calc(${x}px*var(--z));top:calc(${y}px*var(--z));width:calc(${w}px*var(--z));height:calc(${h}px*var(--z));background:url(${bg}) 0 0/calc(${tw}px*var(--z)) calc(${th}px*var(--z));z-index:${z};${e}"></i>`;
-/** Swaps every placeholder in the town for its drawing. */
-export function hang(box) {
+const season = (s) => (s.saga ? Math.floor((s.day - 1) / 14) % 4 : 0), u = (v) => `calc(${v.toFixed(1)}px*var(--z))`, Z = (y) => 10 + Math.round(y);
+const plans = new Map(), pics = new Map(), put = (key, x, y, b, draw, z, k = SC, o = '', res) => { key = encodeURIComponent(key); plans.set(key, [b, draw, res]); return `<i data-board="${key}" ${o} style="left:${u(x + b[0] * k)};top:${u(y + b[1] * k)};width:${u((b[2] - b[0]) * k)};height:${u((b[3] - b[1]) * k)};z-index:${z}"></i>`; };
+const slab = (bg, x, y, w, h, tw, th, z, e = '') => `<i class="slab" style="left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)};background:url(${bg}) 0 0/${u(tw)} ${u(th)};z-index:${z};${e}"></i>`;
+/** Swaps every placeholder in the town for its drawing: what you are looking at first, the rest a few at a time. */
+export function hang(box, again) {
   const view = box.getBoundingClientRect(), mx = view.left + view.width / 2, my = view.top + view.height / 2, one = (i) => { const key = i.dataset.board; if (i.firstChild) return; if (pics.has(key)) { i.append(Object.assign(new Image(), { src: pics.get(key), alt: '' })); return; }
     const v = board(key, ...plans.get(key)), first = !v.isConnected, own = first ? v : Object.assign(document.createElement('canvas'), { width: v.width, height: v.height }); if (!first) own.getContext('2d').drawImage(v, 0, 0); i.append(own); if (!first) return;
     // a finished drawing becomes a plain picture: dozens of live canvases make a phone stack them all again on every frame of a walk
-    v.toBlob((b) => { if (!b) return; pics.set(key, URL.createObjectURL(b)); for (const q of document.querySelectorAll(`i[data-board="${CSS.escape(key)}"]`)) { const m = Object.assign(new Image(), { src: pics.get(key), alt: '' }); m.decode().then(() => q.replaceChildren(m), () => {}); } }); }
-  const wait = [...box.querySelectorAll('i[data-board]')].map((i) => { const q = i.getBoundingClientRect(), seen = q.right > view.left && q.left < view.right && q.bottom > view.top && q.top < view.bottom; return [i, seen && q.height > view.height * .3 ? 0 : seen ? 1 : 1 + Math.hypot((q.left + q.right) / 2 - mx, (q.top + q.bottom) / 2 - my), pics.has(i.dataset.board) || drawn(i.dataset.board)]; }).sort((a, b) => a[1] - b[1]);
-  // what is already drawn, and the buildings in front of you, go up at once; the rest follows a few at a time, nearest first
-  const late = wait.filter(([i, d, old]) => { if (old || !d) one(i); return !old && d; }), step = () => { if (!box.isConnected || !late.length || !late[0][0].isConnected) return; const t = performance.now(); while (late.length && performance.now() - t < 9) { const i = late.shift()[0]; i.className = 'late'; one(i); } requestAnimationFrame(step); }; requestAnimationFrame(step);
+    v.toBlob((b) => { if (!b) return; forget(key); pics.set(key, URL.createObjectURL(b)); for (const q of document.querySelectorAll(`i[data-board="${CSS.escape(key)}"]`)) { const m = Object.assign(new Image(), { src: pics.get(key), alt: '' }); m.decode().then(() => q.replaceChildren(m), () => {}); } }, key.startsWith('ground') ? 'image/jpeg' : 'image/png', .86); }
+  const wait = [...box.querySelectorAll('i[data-board]:empty')].map((i) => { const q = i.getBoundingClientRect(), seen = q.right > view.left && q.left < view.right && q.bottom > view.top && q.top < view.bottom, under = i.dataset.board.startsWith('ground'); return [i, seen && (under || q.height > view.height * .3) ? 0 : seen ? 1 : 1 + Math.hypot((q.left + q.right) / 2 - mx, (q.top + q.bottom) / 2 - my) - (under ? 400 : 0), pics.has(i.dataset.board) || drawn(i.dataset.board)]; }).sort((a, b) => a[1] - b[1]);
+  const turn = box.dataset.turn = (+box.dataset.turn || 0) + 1, late = wait.filter(([i, d, old]) => { if (old || (!d && !again)) one(i); return !old && (d || again); }), step = () => { if (!box.isConnected || +box.dataset.turn !== turn || !late.length || !late[0][0].isConnected) return; const t = performance.now(); while (late.length && performance.now() - t < 9) { const i = late.shift()[0]; i.className = 'late'; one(i); } requestAnimationFrame(step); }; requestAnimationFrame(step);
+}
+/** Fades whatever building you have walked behind. */
+export function peek(p) { for (const i of document.querySelectorAll('#world i[data-f]')) { const [x, y, w, h] = i.dataset.f.split(',').map(Number), on = p.y < y - 10 && p.y > y - h - 10 && Math.abs(p.x - x) < w / 2 + 30; if (on !== i.classList.contains('thin')) i.classList.toggle('thin', on); } }
+
+const strewn = new Map();
+/** Everything small, worked out once a season for each town: [thing, x, y, layer, scale, which]. */
+function bits(s, P, se) {
+  const key = P.n + ':' + se; if (strewn.has(key)) return strewn.get(key); const out = [], r = (() => { let i = 0; return () => rnd(P.n * 1000 + ++i, 7 + (i % 13)); })(), all = P.taken, busy = [];
+  const room = (x, y, d) => busy.every(([a, b, e]) => Math.hypot(a - x, (b - y) * 1.5) > d + e), door = (x, y) => all.some((t) => Math.abs(t.x - x) < (t.id ? 62 : 34) && y > t.y - 10 && y < t.y + 64), hid = (x, y) => all.some((t) => Math.abs(t.x - x) < t.w / 2 + 4 && y < t.y + 4 && y > t.y - t.h * .85);
+  const add = (k, x, y, m = SC, n = 0, d = 20, z) => { if (x < 40 || x > W - 40 || y < Plan.TOP + 30 || y > H - 20 || !room(x, y, d) || door(x, y) || hid(x, y)) return false; busy.push([x, y, d]); out.push([k, x, y, z ?? Z(y), m, n]); return true; };
+  for (const [x, y, a, b, k] of P.greens) { if (k) add(P.n === 5 ? 'statue' : 'fountain', x, y + 8, .74, 0, 60); for (let i = 0; i < 9; i++) { const t = i * .698 + .3, q = ['bench', 'bed', se === 3 ? 'bare' : 'tree'][i % 3]; if (se === 3 && q === 'bed') continue; add(q, x + Math.cos(t) * a * (k ? .82 : .8), y + Math.sin(t) * b * .9, q === 'bench' ? .64 : .52, i % 3, 30); } if (!k) { add('swings', x - a * .3, y - b * .28, .56, 0, 50); add('table', x + a * .32, y + b * .34, .56, 0, 40); } }
+  // pavements: a lamp every so often, and whatever else a street collects
+  const kerb = ['hydrant', 'bin', 'post', 'meter', 'news', 'bike', 'crates', 'bags', 'phone', 'meter', 'pigeons', 'bin', 'bed']; let c = 0;
+  for (const q of P.roads) if (q.kind !== 'path') for (let i = 3; i < q.line.length - 2; i += 3) { const [a, b] = q.line[i - 1], [x, y] = q.line[i], d = Math.hypot(x - a, y - b) || 1, e = i % 2 ? 1 : -1, o = (q.kind === 'road' ? q.w / 2 + 30 : q.w / 2 + 12) * e, X = x - (y - b) / d * o, Y = y + (x - a) / d * o; if (P.roads.some((v) => v !== q && P.onRoad(X, Y, 8) && v.line.some(([m, n]) => Math.hypot(m - X, n - Y) < v.w / 2 + 16)) || P.wet(X, Y, 4)) continue;
+    if (i % 12 === 3) { add('lamp', X, Y, SC, i % 24 === 3 ? 1 : 0, 26); continue; } if (r() < .62) { const k = kerb[c++ % 13]; if (se !== 3 || k !== 'bed') add(k, X, Y, k === 'phone' ? .66 : k === 'bed' ? .4 : .6, 0, k === 'phone' || k === 'bed' ? 40 : 28); } }
+  const main = P.roads.filter((q) => q.kind === 'road'); main.forEach((q, k) => { for (const f of [.3, .72]) { const [x, y] = q.line[Math.floor(q.line.length * f)]; add(k % 2 ? 'board' : 'stop', x + 60, y - q.w / 2 - 30, k % 2 ? .66 : .7, k + (f > .5 ? 1 : 0), 74); } const [x, y] = q.line[Math.floor(q.line.length * .52)]; if (Math.abs(q.line[Math.floor(q.line.length * .52) + 1][1] - y) < 9) out.push(['car', x, y + q.w * .28, 3, .62, k]); });
+  for (const id of ['diner', 'casino', 'laundry']) { const q = P.spots[id]; for (const d of [-1, 1]) add('cafe', q.x + d * (q.w / 2 + 34), q.y + 14, .62, d > 0 ? 1 : 0, 34); } add('stall', P.spots.work.x + 170, P.spots.work.y + 30, .62, 0, 60); add('cat', P.spots.laundry.x + 80, P.spots.laundry.y + 12, SC, 0, 10);
+  // back yards and gardens
+  for (const t of P.slots) { const e = r() < .5 ? -1 : 1, x = t.x + e * (t.w / 2 + 62), y = t.y - 26 + r() * 26; if (P.open(x, y, 30)) add(['fence', 'line', 'hedge', 'table', 'crates', 'swings'][Math.floor(r() * 6)], x, y, .5, Math.floor(r() * 2), 46); }
+  // trees grow in company
+  const green = P.sort === 'isle' ? ['palm', 'palm', 'tree'] : P.sort === 'bay' ? ['palm', 'tree', 'palm'] : P.sort === 'hill' ? ['pine', 'pine', 'tree'] : ['tree', 'tree', 'pine'], wood = (x, y) => Math.sin(x / 210 + P.n) + Math.sin(y / 170 + P.n * 2) + Math.sin((x + y) / 330);
+  for (let i = 0, n = 0; i < 1500 && n < 130; i++) { const x = 40 + r() * (W - 80), y = Plan.TOP + 60 + r() * (H - Plan.TOP - 80); if (wood(x, y) < .1 + (i % 5) * .18 || !P.open(x, y, 36)) continue; const k = green[Math.floor(r() * 3)]; if (add(se === 3 && k === 'tree' ? 'bare' : k, x, y, .5 + r() * .16, i % 3, 38)) n++; }
+  for (let i = 0; i < 90; i++) { const x = 60 + r() * (W - 120), y = Plan.TOP + 90 + r() * (H - Plan.TOP - 120); if (P.open(x, y, 50)) add(['hedge', 'fence', 'bed', 'bench', 'crates', 'bags'][i % 6 === 2 && se === 3 ? 0 : i % 6], x, y, .5, i % 2 + 1, 60); }
+  for (let i = 0, n = 0; i < 700 && n < (P.land || P.sort === 'bay' ? 11 : 6); i++) { const x = 80 + r() * (W - 160), y = Plan.TOP + 90 + r() * (H - Plan.TOP - 130); if (P.wet(x, y, -64) && P.wet(x - 70, y, -20) && P.wet(x + 70, y, -20) && !P.onRoad(x, y, 90) && room(x, y, 120)) { busy.push([x, y, 120]); out.push(['boat', x, y, Z(y), .74, n++]); } }
+  strewn.set(key, out); return out;
 }
 /** The whole town as sheets of card on a table. Positions are in town units, times --z. */
 export function town(s, light, ready) {
-  const se = s.saga ? Math.floor((s.day - 1) / 14) % 4 : 0, P = sheets(GREEN[se]), list = sites(s), px = (v) => `calc(${v.toFixed(1)}px*var(--z))`, homeAt = list[0], out = [];
-  out.push(slab(P.grass, 0, 0, W, H, 480, 480, 0, `background-color:${GREEN[se]}`), slab(P.sky, 0, 0, W, 300, 828, 290, 0));
-  BASE.forEach((b, r) => out.push(slab(P.back(r), 0, b - 286, W, 290, 828, 290, 1)));
-  for (const x of ROADS) out.push(slab(P.road, x - 74, BASE[0], 148, H - BASE[0], 148, 207, 1)); BASE.forEach((b) => out.push(slab(P.street, 0, b - 2, W, 149, 276, 149, 1))); for (const x of ROADS) BASE.forEach((b, r) => out.push(slab(P.cross, x - 74, b - (r ? 2 : -40), 148, r ? 149 : 107, 148, 149, 1)));
-  for (let i = 0; i < 26; i++) { const r = i % 2, x = 50 + rnd(i, 21) * (W - 100), y = BASE[r] + 196 + rnd(i, 22) * 26; if (ROADS.every((q) => Math.abs(q - x) > 120)) { const k = se === 3 ? 'bare' : 'tree', [b, d] = thing(k, i); out.push(put(k + i % 3, x, y, b, d, 1, .56)); } }
-  for (const q of list) { const [w, h, key, draw] = facade(s, q), art = put(key, q.x - w * SC / 2, q.y, [-24, -h - 74, w + 24, 12], draw, 2); out.push(q.act ? `<a class="hot" data-act="${q.act}" data-v="${q.v}" ${q.firm ? `data-firm="${q.firm}"` : ''} role="button" tabindex="0" aria-label="${q.name.replace(/[<>&"]/g, '')}">${art}</a>` : art); }
-  BASE.forEach((b, r) => [330, 604, 768, 1012, 1290, 1620, 2010, 2210].forEach((x, i) => { if ((i + r) % 2) return; const [q, d] = thing('lamp', i % 4 === 0 ? 1 : 0); out.push(put('lamp' + (i % 4 === 0 ? 1 : ''), x, b + 34, q, d, 3)); })); { const [q, d] = thing('bench'); out.push(put('bench', X(s, 1640 - 90), BASE[1] + 24, q, d, 3), put('bench', X(s, 1180), BASE[2] + 24, q, d, 3)); }
-  const put2 = (k, x, y, z, m = SC, n = 0) => { if (x < 40 || x > W - 40) return; const [q, d] = thing(k, n); out.push(put(k + (n || ''), x, y, q, d, z, m)); }, off = (x) => ROADS.some((q) => Math.abs(q - x) < 96);
-  // the kerb: what every street collects
-  const kerb = ['hydrant', 'bin', 'post', 'meter', 'news', 'bike', 'crates', 'bags', 'phone', 'meter', 'pigeons']; BASE.forEach((b, r) => { for (let i = 0; i < 13; i++) { const x = 70 + i * 184 + rnd(i, r + 61) * 70; if (off(x) || list.some((q) => q.row === r && q.act === 'go' && Math.abs(q.x - x) < 46)) continue; const k = kerb[(i * 5 + r * 3) % 11]; put2(k, x, b + (['bags', 'crates', 'bike', 'phone'].includes(k) ? 9 : 34), k === 'phone' || k === 'bike' ? 2 : 3, k === 'phone' ? .66 : .6); } });
-  BASE.forEach((b, r) => { for (let i = 0; i < 7; i++) { const x = 90 + rnd(i, r + 71) * (W - 180); if (!off(x)) put2(i % 3 ? 'litter' : raining(s) ? 'puddle' : 'pigeons', x, b + 54 + rnd(i, r + 72) * 66, 1, .7); } }); [[380, 0], [1240, 0], [560, 1], [1500, 1], [2080, 1], [930, 2], [1820, 2]].forEach(([x, r]) => put2('manhole', x, BASE[r] + 78, 1)); put2('cat', X(s, 1060), BASE[2] + 12, 3); put2('stall', X(s, 1660), BASE[2] + 20, 3, .62);
-  // the greens behind Main Street and the back lane
-  [0, 1].forEach((r) => { const y = BASE[r] + 178; for (let i = 0; i < 12; i++) { const x = 110 + i * 200; if (!off(x)) put2(i % 3 === 1 ? 'fence' : 'hedge', x, y, 1, .5, i % 3 === 1 ? 0 : i % 2 + 1); } ['bed', 'swings', 'table', 'line', 'bed', 'table', 'line', 'swings'].forEach((k, i) => { const x = (190 + i * 286 + rnd(i, r + 81) * 60 + r * 143) % W; if (!off(x) && !(se === 3 && k === 'bed')) put2(k, x, y + 34 + rnd(i, r + 82) * 16, 1, .52); }); });
-  BASE.forEach((b, r) => { const at = [236, 836, 1580, 2180]; for (const x of at) put2('pole', x, b + 6, 1, .72); for (let i = 0; i < 3; i++) for (const v of [0, 17]) { const a = at[i], w = at[i + 1] - a, y = b - 212 + v; out.push(`<svg class="wires" viewBox="0 0 100 40" preserveAspectRatio="none" style="left:${px(a)};top:${px(y)};width:${px(w)};height:${px(34)}"><path d="M0 1Q50 ${v ? 34 : 38} 100 1" fill="none" stroke="#1c1a1c" stroke-width="1.6" vector-effect="non-scaling-stroke" opacity=".7"/></svg>`); } });
-  const mine = s.things.includes('super') ? 1 : s.things.includes('saloon') ? 3 : s.things.includes('coupe') ? 2 : -1, cars = [[mine, homeAt.x + 60, BASE[1] + 62], [0, X(s, 1990), BASE[0] + 62], [3, X(s, 330), BASE[2] + 62]]; for (const [n, x, y] of cars) if (n >= 0) { const [q, d] = thing('car', n); out.push(put('car' + n, x, y, q, d, 3, .62)); }
-  if (light !== 'day') { out.push(`<i class="dark ${light}"></i>`); for (const q of list.filter((q) => q.main)) out.push(`<i class="glow" style="left:${px(q.x - q.w * .8)};top:${px(q.y - 190)};width:${px(q.w * 1.6)};height:${px(270)}"></i>`); }
-  const stand = (x, y, w, o, act, v, name, d) => `<a class="hot townie" data-act="${act}" data-v="${v}" role="button" tabindex="0" aria-label="${name}" style="left:${px(x - 41)};top:${px(y - 138)};width:${px(83)};height:${px(145)}"><svg viewBox="-60 -200 120 210"><ellipse rx="27" ry="5" opacity=".28"/><g ${d < 0 ? 'transform="scale(-1 1)"' : ''}>${avatar(w, o)}</g></svg></a>`;
-  for (const q of locals(s)) out.push(stand(q.x, q.y, PEOPLE[q.k].look, { mood: 20 + s.people[q.k].trust * .7 }, 'local', q.k, PEOPLE[q.k].name, q.x % 2 ? 1 : -1));
-  for (let i = 0; i < 8; i++) { const x = 160 + rnd(s.day, i) * (W - 320), r = i % 3; out.push(stand(x, BASE[r] + (i % 2 ? 30 : 134), who((s.day + i * 3) % 12), { mood: 26 + (i * 17) % 60 }, 'bark', i, 'Somebody passing', i % 4 < 2 ? 1 : -1)); }
-  for (const id of ready) { const q = list.find((x) => x.id === (id === 'job' ? 'work' : 'crime')); out.push(`<svg class="pinned" viewBox="-24 -60 48 62" style="left:${px(q.x - 24)};top:${px(q.y - 186)};width:${px(48)};height:${px(62)}"><path d="M0 0L-15-19A21 21 0 1 1 15-19Z" fill="#e0b03c" stroke="#fff3d8" stroke-width="2"/><path d="M-3-49H4L2-31H-2ZM-3-26H3V-20H-3Z" fill="#241813"/></svg>`); }
+  const se = season(s), P = here(s), green = se === 3 ? GREEN[3] : mix(GREEN[se], P.tint, .45), sky = sheets(GREEN[0]), list = sites(s), home = list[0], out = [], wide = 700, tall = 650;
+  const top = (P.land ? 250 : Plan.TOP - 26); out.push(`<i class="slab" style="left:0;top:0;width:${u(W)};height:${u(H)};z-index:0;background:${P.land ? '#4f7f86' : green}"></i>`);
+  for (let y = P.land ? 200 : Plan.TOP - 30; y < H; y += tall) for (let x = 0; x < W; x += wide) { const b = [x, y, Math.min(W, x + wide) + 1, Math.min(H, y + tall) + 1]; out.push(put(`ground${P.n}-${se}-${x}-${y}`, 0, 0, b, (c) => ground(c, P, b, green, se === 3), 0, 1, '', Math.min(1.5, .75 * Math.max(1, Math.min(2, globalThis.devicePixelRatio || 1))))); }
+  out.push(slab(sky.sky, 0, 0, W, top, 828, 290, 1)); if (!P.land) out.push(slab(sky.back(P.n % 3), 0, Plan.TOP - 290, W, 290, 828, 290, 1));
+  for (const q of list) { const [w, h, key, draw] = facade(s, q), art = put(key, q.x - w * SC / 2, q.y, [-24, -h - 74, w + 24, 12], draw, Z(q.y), SC, `data-f="${Math.round(q.x)},${q.y},${Math.round(w * SC)},${Math.round(h * SC)}"`); const small = q.act === 'enter' && !q.firm && !q.let; out.push(q.act ? `<a class="hot" data-act="${small ? 'door' : q.act}" data-v="${q.v}" ${q.firm ? `data-firm="${q.firm}"` : ''} ${small ? 'tabindex="-1"' : 'role="button" tabindex="0"'} aria-label="${clear(q.name)}">${art}</a>` : art); }
+  for (const [k, x, y, z, m, n] of bits(s, P, se)) { const [b, d] = thing(k, n); out.push(put(k + n, x, y, b, d, z, m)); }
+  for (let i = 0; i < 34; i++) { const l = P.roads.filter((q) => q.kind === 'road'), q = l[i % l.length], p = q.line[Math.floor(rnd(i, 71 + P.n) * q.line.length)], y = p[1] + (rnd(i, 72) - .5) * q.w * .7, k = i % 3 ? 'litter' : raining(s) ? 'puddle' : 'pigeons'; if (p[0] > 60 && p[0] < W - 60 && y > Plan.TOP + 40 && y < H - 30) { const [b, d] = thing(k); out.push(put(k, p[0], y, b, d, 2, .66)); } }
+  const mine = s.things.includes('super') ? 1 : s.things.includes('saloon') ? 3 : s.things.includes('coupe') ? 2 : -1; if (mine >= 0) { const [b, d] = thing('car', mine); out.push(put('car' + mine, home.x + 40, home.y + 74, b, d, 4, .62)); }
+  // traffic, on the roads that only go one way across the map
+  const across = P.roads.filter((q) => q.kind === 'road' && !q.loop && q.line.every((p, i) => !i || p[0] > q.line[i - 1][0] - 2) && q.line.at(-1)[0] - q.line[0][0] > 1500).slice(0, 2);
+  across.forEach((q, i) => { const l = i % 2 ? [...q.line].reverse() : q.line, e = (i % 2 ? -1 : 1) * q.w * .2, [b, d] = thing('car', i + 2), T = Math.round(l.length * 22 / 190); out.push(`<div class="drive" style="z-index:5;transform:scale(var(--z))"><div style="offset-path:path('M${l.filter((_, j) => j % 2 === 0).map(([x, y]) => `${x.toFixed(0)} ${(y + e).toFixed(0)}`).join('L')}');animation-duration:${T}s;animation-delay:${-Math.round(T * rnd(s.day, i + 3))}s">${put('car' + (i + 2), 0, 14, b, d, 5, .62).replaceAll('*var(--z)', '')}</div></div>`.replace('<i ', i % 2 ? '<i ' : '<i data-r="1" ')); });
+  { const q = P.roads.find((x) => x.kind === 'road'), at = []; for (let i = 6; i < q.line.length; i += 17) { const [x, y] = q.line[i], Y = y - q.w / 2 - 14; if (!P.wet(x, Y, 10) && x > 60 && x < W - 60 && !P.taken.some((t) => Math.abs(t.x - x) < 44 && Math.abs(t.y - Y) < 60)) at.push([x, Y]); } const [b, d] = thing('pole'); at.forEach(([x, y], i) => { out.push(put('pole', x, y, b, d, Z(y), .72)); const n = at[i + 1]; if (n && Math.hypot(n[0] - x, n[1] - y) < 560) out.push(`<svg class="wires" viewBox="0 0 ${Math.abs(n[0] - x).toFixed(0)} ${(Math.abs(n[1] - y) + 60).toFixed(0)}" style="left:${u(Math.min(x, n[0]))};top:${u(Math.min(y, n[1]) - 212)};width:${u(Math.abs(n[0] - x))};height:${u(Math.abs(n[1] - y) + 60)}">${[0, 15].map((v) => { const a = y - Math.min(y, n[1]) + v, e = n[1] - Math.min(y, n[1]) + v, w = Math.abs(n[0] - x), f = n[0] > x; return `<path d="M0 ${f ? a : e}Q${w / 2} ${(a + e) / 2 + 58} ${w} ${f ? e : a}" fill="none" stroke="#1c1a1c" stroke-width="1.6" opacity=".7"/>`; }).join('')}</svg>`); }); }
+  if (light !== 'day') { out.push(`<i class="dark ${light}"></i>`); for (const q of list.filter((q) => q.main)) out.push(`<i class="glow" style="left:${u(q.x - q.w * .8)};top:${u(q.y - 190)};width:${u(q.w * 1.6)};height:${u(270)}"></i>`); for (const [k, x, y] of bits(s, P, se)) if (k === 'lamp') out.push(`<i class="glow" style="left:${u(x - 105)};top:${u(y - 222)};width:${u(210)};height:${u(250)}"></i>`); }
+  const man = (x, y, w, o, act, v, name, d, z) => `<a class="hot townie" data-act="${act}" data-v="${v}" role="button" tabindex="0" aria-label="${name}" style="left:${u(x - 41)};top:${u(y - 138)};width:${u(83)};height:${u(145)};z-index:${z ?? Z(y)}"><svg viewBox="-60 -200 120 210"><ellipse rx="27" ry="5" opacity=".28"/><g ${d < 0 ? 'transform="scale(-1 1)"' : ''}>${avatar(w, o)}</g></svg></a>`;
+  for (const q of locals(s)) out.push(man(q.x, q.y, PEOPLE[q.k].look, { mood: 20 + s.people[q.k].trust * .7 }, 'local', q.k, PEOPLE[q.k].name, Math.round(q.x) % 2 ? 1 : -1));
+  for (let i = 0; i < 15; i++) { const p = kerbside(P, s.day * 31 + i); if (Object.values(P.spots).some((q) => Math.abs(q.x - p.x) < 50 && Math.abs(q.y + 34 - p.y) < 40)) continue; out.push(man(p.x, p.y, who((s.day + i * 3) % 12), { mood: 26 + (i * 17) % 60 }, 'bark', i, 'Somebody passing', i % 4 < 2 ? 1 : -1)); }
+  for (const id of ready) { const q = list.find((x) => x.id === (id === 'job' ? 'work' : P0(s) ? 'hq' : 'crime')); out.push(`<svg class="pinned" viewBox="-24 -60 48 62" style="left:${u(q.x - 24)};top:${u(q.y - 196)};width:${u(48)};height:${u(62)}"><path d="M0 0L-15-19A21 21 0 1 1 15-19Z" fill="#e0b03c" stroke="#fff3d8" stroke-width="2"/><path d="M-3-49H4L2-31H-2ZM-3-26H3V-20H-3Z" fill="#241813"/></svg>`); }
   return `<div id="world" role="group" aria-label="The town. Tap a building or a person to go to them.">${out.join('')}</div>`;
 }
 /** Rain for about one day in three, more in spring and autumn, never in winter. */
 export const raining = (s) => { const se = s.saga ? Math.floor((s.day - 1) / 14) % 4 : 0; return s.day > 1 ? rnd(s.day, 77) < [.45, .15, .5, 0][se] : true; };
-/** The names that float over the map when you look at all of it. */
-export const labels = (s, k) => sites(s).filter((q) => q.main || q.firm || q.let).map((q) => `<button class="place${q.main ? ' main1' : ''}" data-act="${q.act}" data-v="${q.v}" ${q.firm ? `data-firm="${q.firm}"` : ''} style="left:${(q.x * k).toFixed(0)}px;top:${((q.y - 60) * k).toFixed(0)}px">${q.name}</button>`).join('');
+/** The names that float over the town when you stand far enough back. */
+export const labels = (s) => sites(s).filter((q) => q.main || q.firm || q.let).map((q) => `<button class="place${q.main ? ' main1' : ''}" data-act="${q.act}" data-v="${q.v}" ${q.firm ? `data-firm="${q.firm}"` : ''} style="left:${u(q.x)};top:${u(q.y - 60)}">${q.name}</button>`).join('');

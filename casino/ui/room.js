@@ -5,6 +5,8 @@ import { quarter } from '../engine/saga.js';
 import { PAPER, rect, path } from './cut.js';
 import { back } from './decor.js';
 import { avatar, pet } from './avatar.js';
+import { GOODS, infoOf, shown } from '../engine/goods.js';
+import { GOOD, curioArt } from './goods.js';
 
 /** Is this life at home in a place that has a room to stand in? */
 export const hasRoom = (s) => s.home === 0 && !s.jail && !s.fugitive && !s.office && !s.era;
@@ -38,6 +40,14 @@ const ART = {
   board: (x, y, cash) => path(`M${x} ${y}l8-19h84l4 19z`, '#140c08') + (cash ? many(Math.min(4, 1 + Math.floor(Math.log10(cash + 1) - 1)), (i) => rect(x + 14 + i * 18, y - 16 + (i % 2) * 3, 17, 10, '#6d8a5e') + rect(x + 20 + i * 18, y - 16 + (i % 2) * 3, 5, 10, '#d9cfae')) : '') + `<g transform="rotate(${cash ? -8 : 0} ${x} ${y})">${path(`M${x} ${y}l8-19h84l4 19z`, '#54382a', cash ? 'transform="translate(8 -13)"' : '')}</g>` + `<circle cx="${x + 12}" cy="${y - 5}" r="1.800" fill="#0a0604"/>`,
 };
 
+/** What you bought in town, where it lives in the room: { under, wall, floor, front }, drawn at different depths. */
+function kept(s, p, ww) {
+  const { at, tall, W, F, D } = p, n = shown(s), g = (k, x, y, z, a) => (n[k] ? `<g transform="translate(${x} ${y}) scale(${z})">${a || GOOD[n[k].k](n[k])}</g>` : ''), [dx, dy] = at.dresser, [cx, cy] = at.closet, sill = at.win[1] + 5, sx = at.win[0], tx = tall ? 250 : W * .635, ty = F + D * (tall ? .3 : .1);
+  return {
+    tv: n.tv && [tx, ty], under: g('rug', at.me[0], at.me[1] + 26, tall ? 2.1 : 2.6), wall: g('vase', sx + ww * .16, sill, .72) + g('bowl', sx + ww * .5, sill, .7) + g('sill', sx + ww * .84, sill, .7) + g('radio', cx + 26, cy - 188, .8) + g('clock', cx + 76, cy - 188, .8),
+    shelf: n.shelf ? n.shelf.map((x, i) => `<g transform="translate(${dx + 60 + i * 21} ${dy - 68}) scale(.52)">${curioArt(infoOf(x.k).icon)}</g>`).join('') : '', floor: g('lamp', tall ? 16 : at.couch[0] - 26, F + D * .22, 1.35) + g('heater', tall ? 192 : at.kin[0] + 86, F + D * (tall ? .17 : .1), .85) + g('tv', tx, ty, n.tv?.k === 'wall' ? (tall ? .72 : 1.05) : tall ? .86 : 1.1), front: g('chest', at.couch[0] + 92, at.couch[1] + 24, .9), bottle: g('bottle', at.table[0] + 74, at.table[1] - 33, .8),
+  };
+}
 /** Everything in the room: [id, label, status, wants you, x, y, w, h], placed for this shape of screen. */
 function things(s, p) {
   const at = p.at, t = tasks(s), due = billsTotal(s), left = 6 - weekday(s), night = billsNight(s), dirty = Math.floor(dirtyTotal(s)), run = t.find((x) => x !== 'job'), b = (id, label, sub, hot, k, dx, up, w, h) => ({ id, label, sub, hot: !!hot, x: at[k][0] + dx, y: at[k][1] - up, w, h });
@@ -50,6 +60,7 @@ function things(s, p) {
     b('couch', 'Couch', s.evening ? 'Settled in' : t.length ? '' : 'Evening', s.partner && s.partner.bond < 30, 'couch', 0, 82, 184, 84),
     b('paper', 'Newspaper', s.props.some((x) => x.broken) ? 'Repairs' : '', s.props.some((x) => x.broken), 'table', -2, 52, s.quit ? 78 : 104, 56),
     ...(s.quit ? [b('laptop', 'Laptop', s.bizq ? 'Decision' : '', s.bizq, 'table', 78, 76, 72, 80)] : []),
+    ...(shown(s).bottle ? [b('bottle', GOODS[shown(s).bottle.k].name.replace('Bottle of w', 'W'), 'Open it', 0, 'table', 48, 78, 52, 46)] : []),
     b('bed', 'Bed', t.length ? '' : night ? '' : 'Sleep', !t.length && !night && s.evening, 'bed', 0, 94, 176, 98),
     b('board', 'Floorboard', dirty ? usd(dirty) : '', dirty > 0 && weekday(s) > 3, 'board', -6, 40, 112, 46),
   ];
@@ -58,7 +69,7 @@ function things(s, p) {
 export function room(s, box, o) {
   const p = plan(box.clientWidth / Math.max(1, box.clientHeight)), { W, H, F, D, at, tall } = p, list = things(s, p), [a, b] = SKY[o.sky], due = billsTotal(s), dark = o.sky === 'night';
   const letters = (due ? 1 + Math.floor(weekday(s) / 2) : 0) + s.strikes * 3, dishes = s.mood < 55 ? Math.min(8, 1 + Math.floor((55 - s.mood) / 7)) : 0, [wx, wy] = at.win, ww = tall ? 104 : 150, wh = tall ? Math.min(112, F - 116) : 122;
-  const person = (x, y, k, w, q) => `<g transform="translate(${x} ${y}) scale(${k})"><ellipse rx="28" ry="5" opacity=".3"/>${avatar(w, q)}</g>`, off = !tasks(s).length, glow = list.filter((x) => x.hot).map((x) => `<ellipse class="lure" cx="${x.x + x.w / 2}" cy="${x.y + x.h * .55}" rx="${x.w * .72}" ry="${x.h * .62}" fill="url(#lure)"/>`).join('');
+  const person = (x, y, k, w, q) => `<g transform="translate(${x} ${y}) scale(${k})"><ellipse rx="28" ry="5" opacity=".3"/>${avatar(w, q)}</g>`, off = !tasks(s).length, mine = kept(s, p, ww), glow = list.filter((x) => x.hot).map((x) => `<ellipse class="lure" cx="${x.x + x.w / 2}" cy="${x.y + x.h * .55}" rx="${x.w * .72}" ry="${x.h * .62}" fill="url(#lure)"/>`).join('');
   const city = `<svg x="${wx}" y="${wy - wh}" width="${ww}" height="${wh}" viewBox="0 0 ${ww} ${wh}">${rect(0, 0, ww, wh, 'url(#out)')}${many(9, (i) => { const h = 22 + (i * 31) % 50; return rect(i * 19 - 6, wh - h, 17, h, '#1d2a31') + many(4, (j) => ((i * 3 + j) % 3 && o.sky !== 'day' ? rect(i * 19 - 2 + (j % 2) * 6, wh - h + 6 + (j >> 1) * 10, 3, 5, '#e3a860') : '')); })}${o.sky === 'day' ? '' : `<text x="${ww * .56}" y="${wh * .42}" text-anchor="middle" font-family="Limelight,serif" font-size="19" fill="#ff7a56" class="neon">${quarter(s).casino}</text>`}</svg>`;
   const svg = `<svg id="room" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="out" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><linearGradient id="wallg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#33231f"/><stop offset="1" stop-color="#5b3c31"/></linearGradient><linearGradient id="floorg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2b1b14"/><stop offset="1" stop-color="#4a3022"/></linearGradient><radialGradient id="lure"><stop stop-color="#ffcf7a" stop-opacity=".75"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient><radialGradient id="bulb"><stop stop-color="#ffdca0" stop-opacity=".5"/><stop offset="1" stop-color="#ffdca0" stop-opacity="0"/></radialGradient></defs>
     ${PAPER ? back('home', W, H, F, ['#33231f', '#6a4638', '#2b1b14', '#5a3a28'], { busy: [[at.door[0] - 8, at.door[0] + 98], [at.closet[0] - (s.box.joined ? 34 : 6), at.closet[0] + 106], [wx - 22, wx + ww + 22], ...(s.partner ? [[at.mail[0], at.mail[0] + 46]] : [])].sort((m, n) => m[0] - n[0]), top: tall ? 12 : 22, room: Math.max(40, F - 150) }) : `${rect(0, 0, W, F, 'url(#wallg)')}${many(Math.ceil(W / 26), (i) => rect(i * 26, 0, 1, F, '#000', 'opacity=".16"'))}${path(`M${W * .72} 0q8 24-6 40t10 46`, 'none', 'stroke="#000" stroke-width="1.500" opacity=".35"')}${rect(0, F - 9, W, 9, '#1f1410')}${rect(0, F, W, D, 'url(#floorg)')}${many(7, (i) => line(`M${W / 2 + (i - 3) * W * .16} ${F}L${W / 2 + (i - 3) * W * .34} ${H}`, '#0005', 1.5))}
@@ -66,9 +77,9 @@ export function room(s, box, o) {
     ${rect(wx - 7, wy - wh - 7, ww + 14, wh + 14, '#1a1210')}${city}${rect(wx + ww / 2 - 1.5, wy - wh, 3, wh, '#1a1210')}${rect(wx, wy - wh / 2 - 1.5, ww, 3, '#1a1210')}${many(4, (i) => rect(wx, wy - wh + i * 6, ww, 3, '#6b5548'))}${rect(wx - 11, wy + 5, ww + 22, 6, '#6b4833')}
     ${s.box.joined ? line(`M${at.closet[0] - 14} ${F - 172}v18`, '#d9d2c3', 1.5) + `<circle cx="${at.closet[0] - 18}" cy="${F - 146}" r="9" fill="#9a2b23"/><circle cx="${at.closet[0] - 9}" cy="${F - 143}" r="9" fill="#7f231d"/>` : ''}
     ${s.partner ? rect(at.mail[0] + 8, F - 176, 32, 26, '#b08d45') + rect(at.mail[0] + 11, F - 173, 26, 20, '#c9d6d2') + `<circle cx="${at.mail[0] + 20}" cy="${F - 164}" r="4" fill="#5b3c31"/><circle cx="${at.mail[0] + 29}" cy="${F - 163}" r="4" fill="#2a1b14"/>` : ''}
-    ${glow}${ART.door(...at.door)}${ART.closet(...at.closet, s)}${ART.mail(...at.mail, s, due, letters)}${ART.dresser(...at.dresser, dishes)}${ART.phone(...at.dresser, list.find((x) => x.id === 'phone').hot)}
-    ${off && s.partner ? person(...at.kin, .69, s.partner.look, { mood: 40 + s.partner.bond / 2 }) : ''}${off && s.kid ? person(...at.kid, .4, s.kid.look, { mood: 70, child: true }) : ''}
-    ${ART.couch(...at.couch, s.partner)}${ART.bed(...at.bed, s.partner?.married)}${person(...at.me, .74, s.who, o.look)}${ART.table(...at.table, s.quit)}${s.pet ? `<g transform="translate(${at.pet[0]} ${at.pet[1]})">${pet(s.pet)}</g>` : ''}${ART.board(...at.board, dirtyTotal(s))}
+    ${mine.under}${mine.wall}${glow}${ART.door(...at.door)}${ART.closet(...at.closet, s)}${ART.mail(...at.mail, s, due, letters)}${ART.dresser(...at.dresser, mine.shelf ? 0 : dishes)}${mine.shelf}${ART.phone(...at.dresser, list.find((x) => x.id === 'phone').hot)}
+    ${mine.floor}${off && s.partner ? person(...at.kin, .69, s.partner.look, { mood: 40 + s.partner.bond / 2 }) : ''}${off && s.kid ? person(at.kid[0] + (mine.tv ? (tall ? -62 : 70) : 0), at.kid[1], .4, s.kid.look, { mood: 70, child: true }) : ''}
+    ${ART.couch(...at.couch, s.partner)}${mine.front}${ART.bed(...at.bed, s.partner?.married)}${person(...at.me, .74, s.who, o.look)}${ART.table(...at.table, s.quit)}${mine.bottle}${s.pet ? `<g transform="translate(${at.pet[0]} ${at.pet[1]})">${pet(s.pet)}</g>` : ''}${ART.board(...at.board, dirtyTotal(s))}
     ${dark ? rect(0, 0, W, H, '#050b14', 'opacity=".34"') : ''}<ellipse cx="${W * .5}" cy="${F * .5}" rx="${W * .6}" ry="${F}" fill="url(#bulb)" opacity="${o.sky === 'day' ? .35 : 1}"/>${line(`M${W * .5} 0v${tall ? 14 : 22}`, '#15100e', 2)}</svg>`;
   const pct = (v, of) => (v / of * 100).toFixed(2) + '%';
   return svg + list.map((x) => `<button class="apt-spot ${x.hot ? 'wants' : ''} at-${x.id}" data-act="object" data-v="${x.id}" aria-label="${x.label}${x.sub ? `, ${x.sub}` : ''}${x.hot ? ', needs you' : ''}" style="left:${pct(x.x, W)};top:${pct(x.y, H)};width:${pct(x.w, W)};height:${pct(x.h, H)}"><span><b>${x.label}</b>${x.sub ? `<small>${x.sub}</small>` : ''}</span></button>`).join('');

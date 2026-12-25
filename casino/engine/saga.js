@@ -1,7 +1,7 @@
 // The chapters: a calendar with seasons and ages, goals, the knock, the price, the move and the jump. No DOM.
 // Everything here is off unless a life has `s.saga`, which only the chapters page gives it.
 import * as C from './config.js';
-import { r2, rand, note, need, away, fail, feel, usd, week, weekday, tasks, work, runOp, evening, sleep, eveningCost, hoursLeft, spend, billsNight, netWorth, job, dirtyTotal } from './life.js';
+import { r2, rand, note, need, away, fail, feel, usd, week, weekday, tasks, work, runOp, evening, sleep, eveningCost, hoursLeft, spend, billsNight, netWorth, job, dirtyTotal, startSkip } from './life.js';
 import { odds, learn, mod } from './self.js';
 import { PEOPLE, sway } from './people.js';
 import { caught } from './fate.js';
@@ -347,7 +347,7 @@ export const night = (s, won, barred) => { const q = s.saga; if (!q) return; q.n
 export const waiting = (s) => !!(s.over || s.jail || s.charge || s.alert || s.tale || s.event || s.offer || s.matter || s.meet || s.raid || s.sharkOffer || s.jailed.length || s.box.card || hunted(s) || s.casino.inside || s.saga?.queue.length || s.saga?.jump || wantsAsking(s));
 /** Lives routine days on their own, at half effort, until Sunday's bills or anything that matters. Returns the days that passed. */
 export function liveWeek(s) {
-  away(s); if (waiting(s)) fail('Something is waiting for you.'); if (billsNight(s)) fail('The bills are due tonight.'); const hasty = s.hasty, from = s.day; let done = s.saga.done.length;
+  away(s); if (waiting(s)) fail('Something is waiting for you.'); if (billsNight(s)) fail('The bills are due tonight.'); startSkip(s); const hasty = s.hasty, from = s.day; let done = s.saga.done.length;
   do {
     for (const t of tasks(s)) t === 'job' ? work(s, .5) : runOp(s, t, .5); if (waiting(s)) break;
     for (const id of [s.partner?.bond < 70 && 'date', s.partner && 'stay', 'cook', 'film', 'read', 'bath', 'rest']) { const e = id && C.EVENINGS[id]; if (!e || s.evening || (e.hours || 0) > hoursLeft(s) || eveningCost(s, e) > s.clean / 4) continue; try { evening(s, id); } catch { /* not in this home */ } }

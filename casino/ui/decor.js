@@ -24,6 +24,9 @@ const HANG = {
   map: [70, 40, (c, x, y) => frame(c, x, y, 70, 40, '#5a4030', () => { wash(c, box(x, y, 70, 40), '#cdbf98'); for (const l of [[[x + 5, y + 14], [x + 65, y + 11]], [[x + 5, y + 27], [x + 65, y + 29]], [[x + 22, y + 4], [x + 26, y + 36]], [[x + 48, y + 4], [x + 45, y + 36]]]) pen(c, l, '#7a6a4a', 1.4); pen(c, [[x + 14, y + 20], [x + 34, y + 10], [x + 56, y + 24]], '#a8323a', 1); for (const [u, v] of [[14, 20], [34, 10], [56, 24]]) wash(c, oval(x + u, y + v, 2.2, 2.2), '#a8323a'); })],
 };
 const STYLE = {
+  shop: { print: 'stripe', wood: 1, floor: 'wood', hang: ['clock', 'shelf', 'hills', 'memo', 'gran'] }, bar: { print: 'damask', wood: 1, floor: 'wood', hang: ['sconce', 'poster', 'cards', 'sconce', 'gran', 'hills'] }, church: { print: 'brick', wood: 0, floor: 'stone', hang: ['sconce', 'gran', 'sconce', 'hills', 'sconce'] }, clinic: { print: 'stripe', wood: 0, floor: 'tile', hang: ['clock', 'memo', 'calendar', 'hills'] }, tent: { print: 'damask', wood: 0, floor: 'carpet', hang: ['sconce', 'cards', 'sconce', 'gran'] }, parlor: { print: 'damask', wood: 1, floor: 'carpet', hang: ['gran', 'sconce', 'hills', 'sconce', 'gran'] },
+  house1: { print: 'damask', wood: 0, floor: 'wood', hang: ['gran', 'shelf', 'calendar', 'gran', 'clock'] }, house2: { print: 'stripe', wood: 1, floor: 'wood', hang: ['hills', 'gran', 'shelf', 'poster'] }, house3: { print: 'boards', wood: 0, floor: 'wood', hang: ['shelf', 'hills', 'clock', 'gran', 'gran'] },
+  store: { print: 'damask', wood: 1, floor: 'carpet', hang: ['sconce', 'hills', 'sconce', 'gran'] }, media: { print: 'stripe', wood: 0, floor: 'tile', hang: ['graph', 'memo', 'clock', 'graph', 'poster'] }, pawn: { print: 'boards', wood: 1, floor: 'wood', hang: ['clock', 'gran', 'shelf', 'hills', 'clock', 'cards'] },
   home: { print: 'damask', wood: 1, floor: 'wood', hang: ['poster', 'shelf', 'gran', 'calendar', 'hills', 'clock'] }, casino: { print: 'damask', wood: 1, floor: 'carpet', hang: ['sconce', 'cards', 'sconce', 'gran', 'sconce', 'cards', 'sconce'] }, work: { print: 'stripe', wood: 0, floor: 'tile', hang: ['clock', 'memo', 'calendar', 'graph', 'hills', 'memo'] }, crime: { print: 'brick', wood: 0, floor: 'stone', hang: ['pipes', 'tools', 'pipes', 'poster', 'map'] },
   bank: { print: 'boards', wood: 1, floor: 'tile', hang: ['graph', 'ticker', 'clock', 'ticker', 'gran', 'graph'] }, box: { print: 'brick', wood: 0, floor: 'wood', hang: ['poster', 'belts', 'gloves', 'poster', 'flag', 'belts', 'gloves'] }, property: { print: 'stripe', wood: 1, floor: 'wood', hang: ['house', 'map', 'house', 'clock', 'house'] }, hq: { print: 'damask', wood: 1, floor: 'carpet', hang: ['sconce', 'map', 'sconce', 'gran', 'sconce'] },
 };
@@ -53,7 +56,7 @@ export function backdrop(id, W, H, F, [w0, w1, f0, f1], { busy = [], top = 14, r
     // the walls
     const list = [...q.hang]; let i = 0, x = 16; while (x < W - 40 && i < 24) { const [w, h, f] = HANG[list[i++ % list.length]], hit = busy.find(([a, b]) => x + w + 6 > a && x - 6 < b); if (hit) { x = hit[1] + 8; i--; if (hit[1] + 8 <= x - 1) break; continue; } if (h <= room) { f(c, x, top + (room - h) * r() * .6); x += w + 16 + r() * 46; } else x += 6; }
   });
-  url = v.toDataURL('image/jpeg', .9); if (made.size > 14) made.delete(made.keys().next().value); made.set(key, url); return url;
+  url = v.toDataURL('image/jpeg', .9); if (made.size > 20) made.delete(made.keys().next().value); made.set(key, url); return url;
 }
 /** The same thing as a piece of a room's drawing. */
 export const back = (...a) => `<image href="${backdrop(...a)}" width="${a[1]}" height="${a[2]}" preserveAspectRatio="none"/>`;

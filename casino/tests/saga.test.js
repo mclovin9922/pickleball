@@ -56,7 +56,7 @@ test('a day inside is a season: ten years is forty days, and you come out older'
   const s = life(); s.clean = 5000; s.record = 3; Lw.book(s, 'Testing', 10); s.rng = 11; Pr.jail(s, { name: 'Testing' }, 10); s.charge = null; const a = S.ageOf(s); let n = 0; while (s.jail && n < 60) { s.jail.good = 40; Pr.lightsOut(s); n++; } assert.equal(n, 40); assert.equal(S.ageOf(s) - a, 10); assert.ok(S.lived(s) <= 2);
   const p = L.newLife(5, who); Pr.jail(p, { name: 'Testing' }, 1); const d = p.day; Pr.lightsOut(p); assert.equal(p.day, d + 7);
 });
-test('live the week works the shifts and stops for the bills', () => { let ran = 0; for (let i = 1; i < 12; i++) { const s = life(i); s.clean = 4000; const n = S.liveWeek(s); ran += n; assert.ok(L.billsNight(s) || S.waiting(s) || L.weekday(s) === 0 || n >= 0); assert.ok(s.stats.shifts <= 5); } assert.ok(ran > 25, `${ran}`); });
+test('live the week works the shifts and stops for the bills', () => { let ran = 0; for (let i = 1; i < 12; i++) { const s = life(i); s.clean = 4000; if (L.shiftsOwed(s)) assert.throws(() => S.liveWeek(s), /3 more shifts/); s.wk = { w: L.week(s), n: 3 }; const n = S.liveWeek(s); ran += n; assert.ok(L.billsNight(s) || S.waiting(s) || L.weekday(s) === 0 || n >= 0); assert.ok(s.stats.shifts <= 5); } assert.ok(ran > 25, `${ran}`); });
 test('roulette takes twelve numbers at most in chapters, and any in the open game', () => { const bets = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`n${i}`, 1])), s = life(); s.clean = 1000; K.enter(s); assert.throws(() => K.roulette(s, bets), /12 numbers/); delete bets.n0; K.roulette(s, bets); const p = L.newLife(5, who); p.clean = 1000; K.enter(p); bets.n0 = 1; K.roulette(p, bets); });
 test('children age in years on this calendar', () => { const s = life(); s.kid = { name: 'Micah', born: s.day, look: {} }; assert.equal(Kn.stage(s, s.kid), 0); s.day += 56 * 6; assert.equal(Kn.STAGES[Kn.stage(s, s.kid)][1], 'Child'); s.day += 56 * 9; assert.equal(Kn.STAGES[Kn.stage(s, s.kid)][1], 'Teenager'); });
 test('memories never offer a lone choice or an unknown effect', () => { const ok = new Set(['cash', 'dollars', 'mood', 'stress', 'skill', 'trust', 'trustA', 'trustB', 'heat', 'fans', 'box', 'wed', 'grudge', 'left']); for (const [k, m] of Object.entries(MEMORIES)) { if (m.c) assert.ok(m.c.length > 1, k); for (const e of m.c ? m.c.map((c) => c[2]) : [m.eff]) for (const q of Object.keys(e)) assert.ok(ok.has(q), `${k} ${q}`); } });
@@ -102,4 +102,12 @@ test('an heir finds the fortune in trust, and each chapter opens some of it', as
 });
 test('chapter lives from before the headquarters open and carry on', () => {
   for (const ch of [1, 2]) for (const ended of [false, true]) { const s = ch === 1 ? life() : climb('kingpin', 'arms', 2), q = s.saga; for (const k of ['op', 'crew', 'others', 'dirt', 'table', 'story', 'hq', 'pick', 'stage']) delete q[k]; q.house = 'good'; if (ch === 2) { s.home = 2; q.ended = ended; q.spec = ended ? 'hitman' : null; } const o = L.upgrade(JSON.parse(JSON.stringify(s))); S.upgradeSaga(o); assert.ok(o.saga.op && o.saga.others); while (S.scene(o)) S.answerScene(o, 0); assert.ok(Number.isFinite(L.netWorth(o))); if (ch === 2) assert.equal(o.saga.hq, 'good'); }
+});
+
+test('skipping a week takes a quarter off every source, once', () => {
+  const monday = (skip) => { const s = life(3); Object.assign(s, { quit: true, clean: 50000, day: 7, evening: true }); s.page.followers = 12000; s.page.deal = 4; if (skip) L.startSkip(s); L.payBills(s); s.log = []; L.sleep(s); return s.log; };
+  const a = monday(true), b = monday(false), sum = (l) => l.filter((x) => /Sponsorship/.test(x.text)).reduce((n, x) => n + x.amount, 0), dock = a.find((x) => /skipped the end/.test(x.text));
+  assert.ok(sum(a) > 0 && dock && !b.some((x) => /skipped the end/.test(x.text))); assert.ok(Math.abs(dock.amount + sum(a) * .25) < 1, `${dock.amount} ${sum(a)}`);
+  const s = life(4); assert.equal(L.shiftsOwed(s), s.roll ? 3 : 0); for (const n of [1, 2, 3]) { s.done = {}; if (L.job(s)) L.work(s, 1); assert.equal(L.shiftsDone(s), L.job(s) ? n : 0); } assert.ok(L.canSkip(s));
+  const pay = (x) => { const q = life(4); q.roll ||= 5; q.earned = 1000; if (x) q.skipped = L.week(q); const c = q.clean; L.payday(q); return q.clean - c; }; assert.ok(pay(1) < pay(0) * .8 && pay(1) > pay(0) * .7);
 });
