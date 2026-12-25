@@ -350,3 +350,5 @@ button.two{line-height:1.1}button.two small{display:block;font-size:.78em;font-w
 .term form{display:flex;gap:6px;align-items:end}.term label{flex:1;font-size:13px}.term input{display:block;width:100%;box-sizing:border-box;background:#030805;color:#7dff9c;border:1px solid #1f5a33;min-height:44px;font:16px ui-monospace,Menlo,Consolas,monospace;padding:0 8px}
 .peeps.one{grid-template-columns:1fr}.peeps.one small{white-space:normal}
 #modal .term [aria-pressed=true] small{color:#07110b!important}
+
+.road3.sea3{background:repeating-linear-gradient(172deg,#0000 0 34px,#ffffff12 34px 37px),linear-gradient(#122a36,#1d4250)}

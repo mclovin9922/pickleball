@@ -30,17 +30,17 @@ export const abroad = (s) => isLand(s.where);
 export const newAbroad = () => ({ been: {}, routes: {}, ties: [], tried: {} });
 const size = (id) => C.LANDS[id].str / 16;
 /** Nobody stamps your passport until you are somebody: it takes a specialty, or having quit in a life without chapters. */
-export const canFly = (s) => (s.saga ? !!s.saga.spec : s.quit);
-export const whyNot = (s) => (canFly(s) ? '' : s.saga?.path ? '“Purpose of travel?” You do not have one. Come back when you have chosen a specialty.' : '“Purpose of travel?” You do not have one. Pick a path in life, then a specialty, and ask again.');
+export const canFly = (s) => (!s.fugitive || !!s.bay?.fake) && (s.saga ? !!s.saga.spec : s.quit);
+export const whyNot = (s) => (canFly(s) ? '' : s.fugitive && !s.bay?.fake ? 'He looks at your face, then at a sheet of paper, then at your face. You need another passport first.' : s.saga?.path ? '“Purpose of travel?” You do not have one. Come back when you have chosen a specialty.' : '“Purpose of travel?” You do not have one. Pick a path in life, then a specialty, and ask again.');
 export const ticket = (id) => Math.round(C.LANDS[id].str ** 1.6 / 10) * 50;
 export const FLIGHT = 150, LAST = 1470; // minutes in the air, and when the desk shuts
 /** Flies somewhere, or home with 'home'. */
 export function fly(s, to) {
-  away(s); if (to !== 'home' && !isLand(to)) fail('No flights there.'); if (!canFly(s)) fail(whyNot(s)); const from = s.where, cost = ticket(to === 'home' ? from : to); if (to === from) fail('You are already here.');
+  away(s); if (to !== 'home' && !isLand(to)) fail('No flights there.'); if (to !== 'home' && !canFly(s)) fail(whyNot(s)); const from = s.where, cost = ticket(to === 'home' ? from : to); if (to === from) fail('You are already here.');
   if (s.clock != null && s.clock >= LAST) fail(`The desk shut at ${clockOf(LAST)}. First flight is in the morning.`);
   const fare = to === 'home' ? 0 : cost; if (fare) need(s, fare); s.clean = r2(s.clean - fare); pass(s, FLIGHT);
-  if (to === 'home') { s.where = 'airport'; note(s, 'Flew home.', 0, 'home'); return { first: false }; }
-  const first = !s.abroad.been[to]; s.abroad.been[to] ||= s.day; (s.abroad.seen ||= {})[to] = s.day; s.where = to; note(s, `Flew to ${C.LANDS[to].name}, and back whenever you like.`, -fare, 'home'); if (first) feel(s, 8); return { first };
+  if (to === 'home') { s.where = 'airport'; s.bay.sailed = false; note(s, 'Flew home.', 0, 'home'); return { first: false }; }
+  const first = !s.abroad.been[to]; s.abroad.been[to] ||= s.day; (s.abroad.seen ||= {})[to] = s.day; s.where = to; if (s.fugitive) s.bay.fake = false; note(s, `Flew to ${C.LANDS[to].name}, and back whenever you like.`, -fare, 'home'); if (first) feel(s, 8); return { first };
 }
 
 // ---- crates: a line for the criminal side

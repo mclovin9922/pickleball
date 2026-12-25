@@ -47,6 +47,7 @@ import { PAPER } from './cut.js';
 import * as Tn from './town.js';
 import * as Ab from '../engine/abroad.js';
 import * as Fn from '../engine/fence.js';
+import { DOORS, escape } from './doors.js';
 import * as Fo from '../engine/folk.js';
 import { lookOf, first } from './folk.js';
 import { CODE as ADMIN } from '../engine/admin.js';
@@ -172,7 +173,7 @@ function paint() {
 const near0 = (box) => Math.max(.6, Math.min(1.25, box.clientHeight / (box.clientWidth < 700 ? 640 : 610))), widest = (box) => Math.max(box.clientWidth / Tn.size(s).W, box.clientHeight / Tn.size(s).H) * 1.02;
 /** Sets how much of the town you can see. Everything on it is sized from --z, so nothing is drawn again. */
 function standBack(v, keep = true) {
-  const box = $('.scene'), map = $('.town-map'); if (!map) return; const { W: TW, H: TH } = Tn.size(s), lo = widest(box) / near0(box); view = Math.max(lo, Math.min(1.5, v)); if (view < lo * 1.12) view = lo; zoom = near0(box) * view; far = zoom < .42;
+  const box = $('.scene'), map = $('.town-map'); if (!map) return; const { W: TW, H: TH } = Tn.size(s), lo = widest(box) / near0(box); view = Math.max(lo, Math.min(1.5, v)); if (view < lo * 1.12) view = lo; zoom = near0(box) * view; far = zoom < .42 || (view === lo && lo < .9);
   map.style.setProperty('--z', zoom); map.style.width = TW * zoom + 'px'; map.style.height = TH * zoom + 'px'; map.classList.toggle('far', far); map.classList.toggle('tiny', zoom < .3); if (keep) try { localStorage.setItem('clean-money-view', view.toFixed(3)); } catch { /* private window */ }
   const q = $('.scene'), lens = $('.lens'); if (lens) { q.querySelector('[data-act=mapview]').textContent = far ? 'Close up' : s.where ? 'Whole map' : 'Whole town'; lens.children[0].disabled = view >= 1.49; lens.children[1].disabled = view <= lo * 1.01; } frameTown();
 }
@@ -250,8 +251,8 @@ function doorway() {
 }
 /** Down the road, to another map. */
 async function travel(to) {
-  const from = s.where, name = { airport: 'The airport', prison: 'The prison road', town: s.saga ? Sg.AREAS[s.saga.ch - 1].area : 'Town' }[to]; letGo(); s.where = to === 'town' ? null : to; at = null; insAt = null; out = true; panel = null; me = Tn.arrival(s, from); if (s.clock != null) Ck.pass(s, 10); save();
-  if (!calm()) { modal.innerHTML = `<div class="night"><h2>${name}</h2><p>${{ airport: 'The last road out of town', prison: 'The other last road out of town', town: 'You know the way' }[to]}</p></div>`; draw(); await wait(700); modal.innerHTML = ''; }
+  const from = s.where, name = { airport: 'The airport', prison: 'The prison road', capital: 'The Capital', harbour: 'The Harbour', town: s.saga ? Sg.AREAS[s.saga.ch - 1].area : 'Town' }[to]; letGo(); s.where = to === 'town' ? null : to; at = null; insAt = null; out = true; panel = null; me = Tn.arrival(s, from); if (s.clock != null) Ck.pass(s, 10); save();
+  if (!calm()) { modal.innerHTML = `<div class="night"><h2>${name}</h2><p>${{ airport: 'The last road out of town', prison: 'The other last road out of town', capital: 'Everybody here has a driver', harbour: 'Nobody here has a surname', town: 'You know the way' }[to]}</p></div>`; draw(); await wait(700); modal.innerHTML = ''; }
 }
 /** Back in your own town, wherever you were standing, at the end of the road you left by. */
 function backInTown() { if (!s.where || Ab.abroad(s)) return; const from = s.where; s.where = null; at = null; insAt = null; out = true; me = Tn.arrival(s, from); }
@@ -261,7 +262,7 @@ async function strollTown() {
   await new Promise((ok) => { const f = (now) => { if (!hold || !g.isConnected && !$('#me')) return ok(); const el = $('#me'), dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
     let dx = hold.dx || 0, dy = hold.dy || 0; if (hold.x !== undefined) { const r = box.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle($('.town-map')).transform); dx = hold.x - r.left - m.e - me.x * zoom; dy = hold.y - r.top - m.f - (me.y - 50) * zoom; if (Math.hypot(dx, dy) < (far ? 8 : 26)) dx = dy = 0; else { if (Math.abs(dx) < Math.abs(dy) * .35) dx = 0; if (Math.abs(dy) < Math.abs(dx) * .35) dy = 0; } }
     const n = Math.hypot(dx, dy) || 1, st = (far ? 620 : zoom < .7 ? 440 : 340) * (s.flags.kicks ? 1.25 : 1) * dt, a = { x: me.x + dx / n * st, y: me.y + dy / n * st }, can = (x, y) => Tn.canStand(s, x, y), to = can(a.x, a.y) ? a : dx && can(me.x + Math.sign(dx) * st, me.y) ? { x: me.x + Math.sign(dx) * st, y: me.y } : dy && can(me.x, me.y + Math.sign(dy) * st) ? { x: me.x, y: me.y + Math.sign(dy) * st } : me;
-    el.classList.toggle('walk', to !== me); face1(dx); gone += Math.hypot(to.x - me.x, to.y - me.y); me = to; doorway(); frameTown(); const go = Tn.leaving(s, me, dx); if (go) { exit = go; hold = null; return ok(); }
+    el.classList.toggle('walk', to !== me); face1(dx); gone += Math.hypot(to.x - me.x, to.y - me.y); me = to; doorway(); frameTown(); const go = Tn.leaving(s, me, dx, dy); if (go) { exit = go; hold = null; return ok(); }
     if (gone > 700 && !walked && s.walked !== s.day && !L.tasks(s).length) { walked = true; L.stroll(s); if (s.meet) hold = null; }
     requestAnimationFrame(f); }; requestAnimationFrame(f); });
   $('#me')?.classList.remove('walk'); if (walked) save(); try { if (exit) { await travel(exit); draw(); } if (s.meet) { await pending(); draw(); } } finally { busy = false; }
@@ -610,10 +611,10 @@ async function court() {
   const [how, k] = (await ask(`<div class="stand">${judge}</div><h2>${c.name}</h2><p>${c.life ? 'The state wants <b>life</b>, and it is not offering anything.' : `The charge carries <b>${c.years} year${c.years > 1 ? 's' : ''}</b>. A year inside passes in four turns.`}</p>`, pleas(s), 'start answer')).split(':'), r = Lw.trial(s, how, k); save();
   if (r.free) { draw(); await ask(`<div class="stand gold">${bust(s.who, look({ mood: 92 }))}</div><h2>Not guilty</h2><p>You walked down the courthouse steps in the same suit you wore up them.</p>`, [['ok', 'Go home']], 'start'); return; }
   panel = null; me = JPLACE.gate; draw();
-  await ask(`<div class="stand night-in">${bust(s.who, look({ mood: 5 }))}</div><h2>${r.life ? 'Life' : Pr.span(s.jail.total)}</h2><p>Blackmere State. They took your watch and your shoelaces.</p><p>${r.life ? 'Nobody is coming to let you out. Earn a name, take the block, and open the gate yourself.' : 'Work and behave to get out sooner, or hustle and make a name.'} You do two things each season. Your job is gone and anything nobody was minding has closed.</p>`, [['ok', 'Walk in']], 'start'); await walk(JPLACE.cell);
+  await ask(`<div class="stand night-in">${bust(s.who, look({ mood: 5 }))}</div><h2>${r.life ? 'Life' : Pr.span(s.jail.total)}</h2><p>${s.clock != null ? 'The van leaves the courthouse and goes east until the road runs out. ' : ''}Blackmere State. They took your watch and your shoelaces.</p><p>${r.life ? 'Nobody is coming to let you out. Earn a name, take the block, and open the gate yourself.' : 'Work and behave to get out sooner, or hustle and make a name.'} You do two things each season. Your job is gone and anything nobody was minding has closed.</p>`, [['ok', 'Walk in']], 'start'); await walk(JPLACE.cell);
 }
 const FREE = { out: ['The gate opened', 'A paper bag, a bus ticket, and more sky than you remembered.', 'Your record stays. Everything else you can build again.'], riot: ['You are out', 'Smoke behind you, a stolen van, and forty miles of empty road.', `Every week somebody may recognise you. New papers cost ${usd(Lw.PAPERS)}: Side jobs, then Scores.`] };
-async function freed(k) { panel = null; homeAgain(); draw(); const [a, b, c] = FREE[k]; await ask(`<div class="stand gold">${bust(s.who, look({ mood: 90 }))}</div><h2>${a}</h2><p>${b}</p><p>${c}</p>`, [['ok', 'Breathe']], 'start'); }
+async function freed(k) { panel = null; homeAgain(); if (s.clock != null && !s.over) { at = null; out = true; s.where = 'prison'; me = Pat('visitors'); save(); } draw(); const [a, b, c] = FREE[k]; await ask(`<div class="stand gold">${bust(s.who, look({ mood: 90 }))}</div><h2>${a}</h2><p>${b}</p><p>${c}</p>`, [['ok', 'Breathe']], 'start'); }
 /** Plays one game inside, explained the first time. Returns null when the player backs out. */
 async function inside(game, o = {}) {
   if (s.jail && (s.jail.hole || s.jail.acts < 1)) throw new Error('Nothing more this season.'); const a = about(game);
@@ -631,7 +632,7 @@ async function season(quiet) {
 async function breakout() {
   if (!Pr.riotReady(s)) return; if (await ask(`<div class="stand night-in">${[3, 8, 12].map((i) => bust(who(i), { mood: 10, job: UNIFORM })).join('')}</div><h2>Tonight?</h2><p>Three games in a row: hold the landing, crack the control room, and drive. You need to average half or better.</p>`, [['y', 'Now', 'red'], ['n', 'Not yet', 'pale']], 'start') !== 'y') return;
   let sum = 0; panel = null; for (const g of Pr.RIOT) { const a = about(g); await ask(`<h2>${a.title}</h2><p>${a.how}</p>`, [['y', 'Go']], 'start'); sum += await play(app, g, (m) => portrait(s.who, look({ mood: m })), g[1] === 'riot' ? { art: landing(), secs: 3.8, auto: Math.max(2, 6 - s.jail.allies * .5) } : {}); }
-  const r = Pr.riot(s, sum / Pr.RIOT.length); save(); if (r.free) return freed('riot'); draw(); await ask(`<div class="stand">${bust(s.who, look({ mood: 5 }))}</div><h2>It ended at the gate</h2><p>Gas, then dogs, then the hole. The block still answers to you. Build it up and go again.</p>`, [['ok', 'Continue']], 'start');
+  const r = Pr.riot(s, sum / Pr.RIOT.length); save(); if (r.free) { if (s.clock != null) { panel = null; homeAgain(); await escape(s, tools2); return; } return freed('riot'); } draw(); await ask(`<div class="stand">${bust(s.who, look({ mood: 5 }))}</div><h2>It ended at the gate</h2><p>Gas, then dogs, then the hole. The block still answers to you. Build it up and go again.</p>`, [['ok', 'Continue']], 'start');
 }
 /** How a piece of your path's work came out. */
 async function opDone(w, r) { save(); draw(); const d = s.dirty && PATHS[s.saga.path].dirty; await ask(`<div class="stand ${r.ok ? 'gold' : 'night-in'}">${bust(s.who, look({ mood: r.ok ? 85 : 15 }))}</div><h2>${r.ok ? 'It is done' : 'It did not come off'}</h2><p>${r.ok ? `${w.name}. ${usd(r.got)}${d ? ' in dirty cash' : ''}.` : `${w.name} is still there. Try again tomorrow.`}</p><p>${O.meterOf(s).name}: ${Math.round(s.saga.link)} of 100.</p>`, [['ok', 'Continue']], 'start'); }
@@ -798,6 +799,7 @@ async function venue(k) {
   if (/^let-/.test(at)) { const p = s.props.find((q) => 'let-' + q.id === at); if (!p) return outdoors(); if (k === 'tenant' && !p.broken) return toast(['“The rent is on the table. So is my cat.”', '“It is a lovely place. The wall hums, but it is a lovely wall.”', '“You own this? You look like you live here.”'][(s.day + p.id) % 3]); sel.prop = p.type; sel.nth = s.props.filter((q) => q.type === p.type).indexOf(p); panel = 'property'; return; }
   const v = Vn.venueOf(at); if (k === 'keep') return toast(v.say[(s.day + s.hours) % v.say.length]); if (k === 'odd') return toast('It is very good marble. It does not know you.'); if (k === 'shelf') { panel = 'shop'; return; }
   const id = k.slice(3), a = v.acts.find((q) => q.id === id), no = Vn.noAct(s, a);
+  if (DOORS[a.ui]) return DOORS[a.ui](s, tools2);
   if (AWAY[a.ui]) return AWAY[a.ui]();
   if (a.ui === 'restyle') return ACT.restyle(''); if (a.ui === 'wanted') return toast(s.record ? 'Third from the left. It is not even your bad side.' : 'Your photograph is not on the wall. You check twice.');
   if (a.ui === 'ride') { const to = await choose('Where to?', Tn.sites(s).filter((q) => q.main).map((q) => [q.id, q.name])); if (!to) return; Vn.fare(s); at = null; out = true; me = Pat(to); toast('He took the bridge. Both ways.'); return; }
@@ -807,9 +809,12 @@ async function venue(k) {
   const r = Vn.visit(s, at, id); if (r.scene) await scene(r.scene); else if (r.got) await say2('', a.label, r.line, r.got); else toast(r.line);
 }
 const pctOf = (x) => Math.round(x * 100) + '%';
+/** What the doors in the Capital and the Harbour need from this page. */
+const tools2 = { ask, choose, sure, toast, say2, inside, save, draw: () => draw(), bust, look, usd, pct: pctOf, pic: (icon) => `<div class="big-good">${goodPic('', icon)}</div>`, face: (id, m = 40) => `<div class="stand night-in">${bust(KEEPERS[id], { mood: m })}</div>`, open: (p) => { panel = p; }, gone: (id = 'terminal') => { at = null; insAt = null; out = true; me = Pat(id); save(); draw(); }, trouble: () => troubleHere(), faces: KEEPERS, stranger: (n) => who(n % 12) };
 /** What the people behind foreign counters do for you, and the desk at the airport. */
 const AWAY = {
   async fly() {
+    if (s.bay.sailed && Ab.abroad(s)) return DOORS.sail(s, tools2);
     const no = Ab.whyNot(s), here = s.where; if (no) return say2(bust(KEEPERS.terminal, { mood: 35 }), 'Departures', no);
     const to = await choose(here === 'airport' ? 'Departures' : 'Where next?', [...(here === 'airport' ? [] : [['home', 'Home', 'Your ticket is already paid', true]]), ...Object.keys(Ab.PLACES).filter((k) => k !== here).map((k) => [k, C.LANDS[k].name, `${usd(Ab.ticket(k))} return${Ab.trouble(s, k) ? '. Trouble there' : s.abroad.routes[k] || s.abroad.ties.includes(k) || Ab.villasOf(s, k).length ? '. You have business there' : s.abroad.been[k] ? '. You have been' : ''}`])], 'start answer flights'); if (!to) return;
     const r = Ab.fly(s, to); at = null; insAt = null; out = true; me = Pat('terminal'); save(); const P = Ab.PLACES[to];
@@ -836,7 +841,7 @@ const AWAY = {
 };
 /** Moving the stock: how much, who carries it, and whatever happens at the meeting. */
 async function sellStock(slot) {
-  const have = ['drug', 'gun'].filter((k) => s.ops[k] && Sk.pile(s, k) >= 1), nm = (k) => C.OPS[s.ops[k].tier].name, odd = (x) => `${Math.max(1, Math.round(x * 100))}%`; if (s.where) return toast('The stock is at home.'); if (!have.length) return toast('The shelves are empty. Make something first.');
+  const have = ['drug', 'gun'].filter((k) => s.ops[k] && Sk.pile(s, k) >= 1), nm = (k) => C.OPS[s.ops[k].tier].name, odd = (x) => `${Math.max(1, Math.round(x * 100))}%`; if (s.where) return toast('The stock is at home. This is not.'); if (!have.length) return toast('The shelves are empty. Make something first.');
   slot = have.includes(slot) ? slot : have.length > 1 ? await choose('Sell what?', have.map((k) => [k, nm(k), `${usd(Math.floor(Sk.pile(s, k)))} on the shelf`, true])) : have[0]; if (!slot) return;
   const k = await ask(`<h2>Sell the ${nm(slot).toLowerCase()}</h2><p><b>${usd(Math.floor(Sk.pile(s, slot)))}</b> on the shelf. The more you move at once, the more they pay, and the more people notice.</p>`, [...Object.entries(Sk.DEALS).map(([q, x]) => { const no = Sk.noDeal(s, slot, q); return [q, `${x.name}<small>${no || `Pays ${usd(Math.round(Sk.dealPays(s, slot, q)))}${x.x > 1 ? `, ${Math.round((x.x - 1) * 100)}% over street` : ''}. Police ${odd(Sk.dealRisk(s, slot, q))}`}</small>`, no ? 'pale' : 'hot', !!no]; }), ['', 'Keep it', 'pale none']], 'start answer'); if (!k) return;
   const x = Sk.DEALS[k], own = Fo.hand(s, 'stock') ? s.folk.team.find((t) => t.job === 'stock').id : null, games = Sk.gamesOf(s, k), yrs = Math.max(1, Math.round(B.opYears(s, slot) * x.share)), run = B.shielded(s);

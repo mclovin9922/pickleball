@@ -29,7 +29,7 @@ export const copCost = (s) => Math.max(400, Math.round(running(s).reduce((t, k) 
 export function setCop(s, on) { away(s); s.cop = !!on; note(s, on ? 'A sergeant now looks the other way, for a weekly envelope.' : 'Stopped paying the sergeant.', 0, 'crime'); }
 
 export const scorePay = (s, id) => { const x = SCORES[id]; return Math.round(x.take * mod(s, 'crime') * (x.feeds?.some((k) => s.rackets[k]) ? x.lift : 1)); };
-export const scoreRisk = (s, id, play = .8) => Math.min(.7, SCORES[id].risk * heatX(s) * mod(s, 'bust') * (1.8 - play));
+export const scoreRisk = (s, id, play = .8) => Math.min(.7, SCORES[id].risk * (s.bay?.gear.includes('picks') ? .8 : 1) * heatX(s) * mod(s, 'bust') * (1.8 - play));
 export const noScore = (s, id) => { const x = SCORES[id]; return s.office ? 'Not in this job.' : x.needs && s.skill[x.needs[0]] < x.needs[1] - 1e-9 ? `Needs ${x.needs[1]} ${x.needs[0][0].toUpperCase() + x.needs[0].slice(1)}. You have ${(Math.floor(s.skill[x.needs[0]] * 10) / 10).toFixed(1)}.` : tasks(s).length ? 'After today’s work.' : s.evening || hoursLeft(s) < 1 ? 'Too late tonight.' : ''; };
 /** Settles a score. Returns { got, years } where years is set if you were caught. */
 export function doScore(s, id, play) {

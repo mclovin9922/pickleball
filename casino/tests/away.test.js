@@ -37,8 +37,8 @@ test('the sports book opens on big nights only, and only where the clock runs', 
   const open = []; for (let d = 1; d <= 20; d++) if (!dark(life({ day: d }))) open.push(d); assert.equal(open.length, 4); assert.ok(open.every((d, i) => !i || d - open[i - 1] === 5)); assert.equal(dark(life({ day: open[0] + 1, clock: null })), 0);
 });
 test('every door in every town and country can be reached on foot, and roads lead both ways', () => {
-  for (const z of [0, 1, 2, 3, 4, 5, 'airport', 'prison', ...Object.keys(A.PLACES)]) { const P = Plan.plan(z); for (const [id, q] of Object.entries(P.spots)) { if (id === 'gaol') continue; const to = Plan.settle(P, { x: q.x, y: q.y + 30 }); assert.ok(Math.hypot(to.x - q.x, to.y - q.y) < 110, `${z} ${id}`); } }
-  for (const n of [0, 1, 2, 3, 4, 5]) assert.deepEqual(Plan.plan(n).ways.map((w) => w.to).sort(), ['airport', 'prison']); for (const z of ['airport', 'prison']) assert.deepEqual(Plan.plan(z).ways.map((w) => w.to), ['town']);
+  for (const z of [0, 1, 2, 3, 4, 5, 'airport', 'prison', 'capital', 'harbour', ...Object.keys(A.PLACES)]) { const P = Plan.plan(z); for (const [id, q] of Object.entries(P.spots)) { if (id === 'gaol') continue; const to = Plan.settle(P, { x: q.x, y: q.y + 30 }); assert.ok(Math.hypot(to.x - q.x, to.y - q.y) < 110, `${z} ${id}`); } }
+  for (const n of [0, 1, 2, 3, 4, 5]) assert.deepEqual(Plan.plan(n).ways.map((w) => w.to).sort(), ['airport', 'capital', 'harbour', 'prison']); for (const z of ['airport', 'prison', 'capital', 'harbour']) assert.deepEqual(Plan.plan(z).ways.map((w) => w.to), ['town']);
 });
 const crook = (o = {}) => { const s = life(o); Object.assign(s.fence, { met: 1, called: 1, trust: 100 }); s.ops.drug = { tier: 'weed' }; s.trade.size = 3; return s; };
 test('the prison shipment sells up to a week of what is on the shelf', () => {

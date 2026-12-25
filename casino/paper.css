@@ -101,3 +101,8 @@ input,select{background:#fffaf0;border-color:#bda988}
 @media(max-height:640px){.handset .apps svg{width:46px;height:46px}.handset .apps{gap:7px 4px}.handset .pclock b{font-size:38px}}
 .handset .apps .absent svg{filter:grayscale(1);opacity:.38}.handset .apps .absent b{opacity:.6}.getapp{text-align:center;padding:18px 8px}.getapp svg{width:84px;height:84px}
 #modal .pairs .foot{display:grid;grid-template-columns:1fr 1fr;gap:8px}#modal .pairs .foot button{margin:0;min-height:44px;padding:8px}#modal .pairs .foot .none{grid-column:1/-1}
+
+/* the Harbour: fog that comes and goes, and lights lying on the water */
+#world .fog{position:absolute;z-index:8800;pointer-events:none;opacity:.5;background:radial-gradient(ellipse 28% 46% at 18% 50%,#cfd6d3c0,#cfd6d300),radial-gradient(ellipse 34% 40% at 58% 58%,#cfd6d3b0,#cfd6d300),radial-gradient(ellipse 22% 44% at 88% 42%,#cfd6d3b8,#cfd6d300);animation:fog 52s ease-in-out infinite alternate}@keyframes fog{from{transform:translateX(-5%)}to{transform:translateX(5%)}}
+#world .gleam{position:absolute;z-index:9102;pointer-events:none;opacity:.42;background:repeating-linear-gradient(#0000 0 7px,var(--k) 7px 11px);-webkit-mask:radial-gradient(ellipse 50% 50%,#000,#0000);mask:radial-gradient(ellipse 50% 50%,#000,#0000)}
+@media(prefers-reduced-motion:reduce){#world .fog{animation:none}}

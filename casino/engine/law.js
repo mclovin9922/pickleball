@@ -1,4 +1,5 @@
 // Being charged, the trial, probation, and life on the run. What happens after a conviction is in prison.js. No DOM.
+import { isLand } from './abroad.js';
 import { r2, rand, note, need, fail, feel } from './life.js';
 import { sway } from './people.js';
 import { jail } from './prison.js';
@@ -14,7 +15,7 @@ export function book(s, name, years) {
   if (!s.charge || c.years > s.charge.years) s.charge = c;
 }
 export const lawyerCost = (s, k) => COUNSEL[k][1] * Math.min(30, s.charge.years);
-export const walkOdds = (s, k) => Math.max(.02, Math.min(.75, (COUNSEL[k][2] + .01 * (s.skill.charm - 3) - .03 * Math.min(6, Math.max(0, s.record - 1))) * (s.charge.life ? .7 : 1)));
+export const walkOdds = (s, k) => Math.max(.02, Math.min(.75, (COUNSEL[k][2] + (s.hill?.retainer ? .15 : 0) + .01 * (s.skill.charm - 3) - .03 * Math.min(6, Math.max(0, s.record - 1))) * (s.charge.life ? .7 : 1)));
 export const term = (s, how, k = 'court') => r2(how === 'talk' ? s.charge.years * TALK : how === 'plead' ? s.charge.years * PLEA : s.charge.years * (1 - COUNSEL[k][3]));
 /** A first small offence never sees the inside of a cell. */
 export const lenient = (s) => !s.charge.life && s.charge.years <= PROBATION.years && s.record <= 1 && s.day >= s.probation;
@@ -25,7 +26,7 @@ export function trial(s, how, k = 'court') {
   if (c.life && how !== 'fight') fail('Nobody offers a deal on this one.');
   if (how === 'fight') {
     const cost = lawyerCost(s, k); if (cost) { need(s, cost); s.clean = r2(s.clean - cost); }
-    if (rand(s) < walkOdds(s, k)) { s.charge = null; feel(s, 25); note(s, `Not guilty: ${c.name.toLowerCase()}.`, -cost, 'good'); return { free: true, cost }; }
+    const odds = walkOdds(s, k); if (s.hill) s.hill.retainer = 0; if (rand(s) < odds) { s.charge = null; feel(s, 25); note(s, `Not guilty: ${c.name.toLowerCase()}.`, -cost, 'good'); return { free: true, cost }; }
     if (cost) note(s, 'Paid the lawyer. It was not enough.', -cost, 'bad');
   }
   const years = c.life ? Infinity : term(s, how, k); if (how === 'talk') { sway(s, 'cricket', -40); s.men = []; }
@@ -34,6 +35,6 @@ export function trial(s, how, k = 'court') {
 
 // ---- on the run
 /** Each week out there, somebody may know the face from the news. */
-export const spotted = (s) => (s.fugitive ? .04 + s.heat2 / 100 * .06 : 0);
+export const spotted = (s) => (s.fugitive && !isLand(s.where) ? .04 + s.heat2 / 100 * .06 : 0);
 export function fugitiveMonday(s) { if (!s.fugitive || s.charge || rand(s) >= spotted(s)) return; note(s, 'Someone at a petrol station knew your face from the news.', 0, 'bad'); s.fugitive = false; s.record++; feel(s, -20); jail(s, { name: 'Escape', years: 99, life: true }, Infinity, false); }
 export function newPapers(s) { if (!s.fugitive) fail('Nobody is looking for you.'); need(s, PAPERS); s.clean = r2(s.clean - PAPERS); s.fugitive = false; feel(s, 20); note(s, 'New papers, new prints, and an old friend at the county office. The escape never happened.', -PAPERS, 'good'); }

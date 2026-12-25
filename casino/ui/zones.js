@@ -31,9 +31,21 @@ export const CLIMES = {
   aste: c('square', 0, '#d3d3c8', '#6a8490', ['pine', 'bare', 'pine'], 0, 1, [['#c9b48c', D], ['#b8c4c4', D], ['#a86a5a', D], ['#8fa0ac', D]], [S, S, F], 320),
 };
 const ids = Object.keys(CLIMES);
+/** The two districts up and down the road have houses and weather of their own too. */
+export const DISTRICTS = {
+  capital: c('', 0, '#86946e', '#5a8288', ['tree', 'tree', 'hedge'], .2, 0, [['#e6dfcf', B], ['#d3ccba', B], ['#c2bfb4', B], ['#ded2ba', B]], [S, F, S], 340),
+  harbour: c('', 0, '#6b6f62', '#2f4550', ['bare', 'hedge', 'bare'], .55, 0, [['#5f6a6c', D], ['#7a4a3a', B], ['#4a5558', D], ['#8a6a48', D]], [F, G, F], 230),
+};
 /** A map in the shape plan.js wants, or undefined. Numbers above ten keep the drawings apart from the towns'. */
 export function zone(id) {
   if (id === 'airport') return { n: 11, W: 2000, H: 1320, name: 'The airport', sort: 'field', ground: '#7d8464', tint: '#7d8464', home: 'terminal', bare: true, water: [], greens: [], roads: { main: road(92, [220, 1010], [700, 1040], [1300, 990], [2060, 1020]), runway: { ...road(130, [-60, 520], [1000, 500], [2060, 520]), kind: 'lane', quiet: true }, park: { ...lane([420, 1025], [440, 1180], [900, 1230], [1360, 1180], [1390, 995]) } }, at: { terminal: ['main', 900], hangar: ['main', 400], canteen: ['main', 1420] }, exits: { right: 'town' } };
   if (id === 'prison') return { n: 12, W: 2000, H: 1340, name: 'The prison road', sort: 'field', ground: '#7a7a62', tint: '#7a7a62', home: 'visitors', bare: true, water: [], greens: [], fixed: { gaol: [1120, 660, 760, 300] }, fence: 780, roads: { main: road(88, [-60, 1080], [600, 1110], [1300, 1070], [1840, 1100]), turn: lane([1500, 1080], [1540, 1200], [1100, 1250], [700, 1200], [640, 1110]) }, at: { visitors: ['main', 420], bail: ['main', 1560] }, exits: { left: 'town' } };
+  if (id === 'capital') { const q = DISTRICTS[id]; return { n: 13, W: 2500, H: 1660, name: 'The Capital', sort: 'field', ground: q.ground, tint: q.ground, trees: q.trees, rain: q.rain, home: 'cityhall', few: true, clime: id, water: [], greens: [[1250, 1120, 230, 95, 'fountain'], [560, 1330, 150, 55], [1950, 1330, 150, 55]], exits: { down: 'town' },
+    roads: { mall: road(96, [1250, 1720], [1262, 1500], [1250, 1262]), ring: { ...road(88, ...ring(1250, 1120, 350, 170)), loop: true }, west: road(84, [905, 1120], [560, 1160], [-60, 1110]), east: road(84, [1595, 1120], [1950, 1160], [2560, 1110]), high: road(80, [-60, 720], [560, 700], [1250, 740], [1950, 700], [2560, 720]), a: road(70, [420, 710], [450, 930], [420, 1140]), b: road(70, [2080, 710], [2050, 930], [2080, 1140]), low: lane([-60, 1470], [560, 1500], [1255, 1470], [1950, 1500], [2560, 1470]) },
+    at: { cityhall: ['ring', 1250, 950], courthouse: ['high', 780], gala: ['high', 1700], precinct: ['west', 700], club: ['east', 1800] } }; }
+  if (id === 'harbour') { const q = DISTRICTS[id]; return { n: 14, W: 2600, H: 1720, name: 'The Harbour', sort: 'field', ground: q.ground, tint: q.ground, sea: q.sea, trees: q.trees, rain: q.rain, home: 'docks', few: true, clime: id, greens: [], exits: { up: 'town' },
+    water: [{ area: [[-80, 1370], [480, 1330], [1000, 1360], [1500, 1310], [1900, 1240], [2200, 1100], [2320, 900], [2380, 640], [3500, 560], [3500, 2700], [-80, 2700]] }],
+    roads: { down: road(88, [1180, 250], [1200, 520], [1180, 760]), quay: road(92, [-60, 1200], [500, 1160], [1000, 1190], [1500, 1140], [1860, 1050], [2080, 890], [2160, 700]), back: road(80, [-60, 740], [600, 770], [1180, 750], [1700, 710], [2160, 690]), a: road(70, [560, 765], [530, 960], [560, 1160]), b: road(70, [1480, 725], [1520, 940], [1490, 1140]), pier: lane([700, 1180], [720, 1400], [700, 1600]), dock: lane([1330, 1160], [1350, 1400], [1330, 1620]), mole: lane([2060, 900], [2280, 1000], [2470, 1130]) },
+    at: { docks: ['quay', 1010], fishmkt: ['quay', 300], blackmkt: ['back', 900], marina: ['quay', 1690] }, fixed: { lighthouse: [2440, 1090, 150, 380] } }; }
   const q = CLIMES[id]; if (!q) return; const T = PLANS[q.plan]; return { ...(q.turn ? flip(T) : T), n: 20 + ids.indexOf(id), W, H, name: id, sort: 'field', ground: q.ground, tint: q.ground, sea: q.sea, trees: q.trees, rain: q.rain, winter: q.snow, home: 'terminal', few: true, clime: id, exits: {} };
 }

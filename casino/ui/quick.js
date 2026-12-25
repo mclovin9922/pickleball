@@ -46,12 +46,12 @@ export const PUMP = {
 /** title, how, your colour, what is in the way */
 export const DRIVE = {
   van: ['Beat the traffic', 'Change lanes and touch nothing.', '#8a4a2a', 'car'], bus: ['Keep to time', 'Change lanes and touch nothing.', '#0b5563', 'car'], tow: ['Road test', 'Change lanes and touch nothing.', '#c4962f', 'car'], cart: ['Trolley run', 'Change aisles and touch nothing.', '#7f9a9c', 'box'],
-  gurney: ['Clear the corridor', 'Change sides and touch nothing.', '#e9e0cd', 'box'], taxi: ['Taxi to the runway', 'Change lanes and touch nothing.', '#dfe5e6', 'cone'], getaway: ['Lose them', 'Change lanes and touch nothing.', '#16191d', 'cop'],
+  gurney: ['Clear the corridor', 'Change sides and touch nothing.', '#e9e0cd', 'box'], boat: ['No lights', 'Change course and touch nothing.', '#4a3a2c', 'rock'], taxi: ['Taxi to the runway', 'Change lanes and touch nothing.', '#dfe5e6', 'cone'], getaway: ['Lose them', 'Change lanes and touch nothing.', '#16191d', 'cop'],
 };
 /** title, how, how heavy it is, how wide the gaps are */
 export const DRONE = { phone: ['Over the wall', 'Hold to climb, let go to drop. Miss the towers and the lights.', 1, .2], parcel: ['The heavy parcel', 'Hold to climb, let go to drop. It is heavier than it looks.', 1.3, .17] };
 /** title, how, how many lights, how fast they swing */
-export const SNEAK = { yard: ['Across the yard', 'Hold to run, let go to stop. Do not be in a light.', 3, 1.95], out: ['Under the lights', 'Hold to run, let go to stop. There are two of you now.', 4, 2.4] };
+export const SNEAK = { yard: ['Across the yard', 'Hold to run, let go to stop. Do not be in a light.', 3, 1.95], quay: ['Along the quay', 'Hold to run, let go to stop. Stay out of the light.', 3, 2.1], out: ['Under the lights', 'Hold to run, let go to stop. There are two of you now.', 4, 2.4] };
 /** title, how, what the number is */
 export const CODE = {
   door: ['Door codes', 'Copy each code, fast.', 'Door'], pin: ['Ring it up', 'Copy each number, fast.', 'Item'], dose: ['Enter the doses', 'Copy each number, fast.', 'Chart'], docket: ['Log the dockets', 'Copy each number, fast.', 'Docket'], part: ['Order the parts', 'Copy each number, fast.', 'Part'],
@@ -64,6 +64,7 @@ export const BALANCE = {
 
 const ARROW = ['M31 8L15 24l16 16', 'M8 31L24 15l16 16', 'M8 17l16 16 16-16', 'M17 8l16 16-16 16'], arrow = (d, c = 'currentColor') => svg(`<path d="${ARROW[d]}" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`), DIR = ['Left', 'Up', 'Down', 'Right'];
 const CRACK = '<path d="M22 4l5 13-9 8 9 7-5 13" fill="none" stroke="#14191c" stroke-width="4.500" stroke-linejoin="round"/>';
+const BOAT = '<path d="M24 2q13 16 11 42H13Q11 18 24 2z" fill="#7a5236"/><path d="M24 9q8 12 7 30H17q-1-18 7-30z" fill="#4a3220"/><path d="M17 21h14v5H17zM16 31h16v5H16z" fill="#a9804e"/>', ROCK = '<path d="M6 38l5-18 11-9 13 6 8 19-9 6H13z" fill="#5a605e"/><path d="M11 20l11-9 4 12-9 6z" fill="#7d8582"/><path d="M3 41q10-5 20 0t22 0" fill="none" stroke="#c9dadc" stroke-width="3"/>', BUOY = '<path d="M14 36l6-24h8l6 24z" fill="#b5392f"/><path d="M17 26h14l1.500 5h-17z" fill="#efe6d2"/><circle cx="24" cy="9" r="4" fill="#ffcf5a"/><path d="M4 39q10-5 20 0t20 0" fill="none" stroke="#c9dadc" stroke-width="3"/>';
 const car = (c, cop) => `<svg viewBox="0 0 40 64" aria-hidden="true"><rect x="3" y="3" width="34" height="58" rx="9" fill="${c}"/><path d="M8 18h24l-3 9H11zM11 47h18l3 7H8z" fill="#0f1a1e"/>${cop ? '<path d="M8 31h12v7H8z" fill="#d8463a"/><path d="M20 31h12v7H20z" fill="#4f86d0"/>' : '<path d="M7 4h6v4H7zM27 4h6v4h-6z" fill="#ffe2a0"/>'}</svg>`;
 
 /** Press and hold anywhere on the picture, the button, or the space bar. */
@@ -178,9 +179,9 @@ export const quick = ({ $, flash, race, clamp, peek, press }) => {
     },
     drive(g) {
       const [, , mine, what] = DRIVE[g.theme], hard = g.o.hard, N = [7, 10, 14, 18][hard] ?? 11, quick = hard > 1 ? .06 * hard : 0, st = g.stage, rows = []; let lane = 1, sent = 0, hits = 0, past = 0, next = .2, free = 1;
-      st.innerHTML = `<div class="count"></div><div class="road3"><i class="me">${car(mine)}</i></div><div class="bins" style="--n:2"><button data-d="-1" aria-label="Left">${arrow(0)}</button><button data-d="1" aria-label="Right">${arrow(3)}</button></div>`;
+      st.innerHTML = `<div class="count"></div><div class="road3${what === 'rock' ? ' sea3' : ''}"><i class="me">${what === 'rock' ? svg(BOAT) : car(mine)}</i></div><div class="bins" style="--n:2"><button data-d="-1" aria-label="Left">${arrow(0)}</button><button data-d="1" aria-label="Right">${arrow(3)}</button></div>`;
       const box = $(st, '.road3'), me = $(st, '.me'), say = () => { $(st, '.count').textContent = hits ? `${hits} hit` : 'Clean so far'; }, go = (d) => { lane = Math.max(0, Math.min(2, lane + d)); me.style.left = (lane * 2 + 1) / 6 * 100 + '%'; }; go(0); say();
-      const thing = () => (what === 'cop' ? car('#e9e0cd', true) : what === 'car' ? car(['#a8302a', '#33608f', '#5c7f42', '#8a6db0'][int(4)]) : what === 'cone' ? svg('<path d="M20 5h8l9 34H11z" fill="#e8772c"/><path d="M17 18h14l2 8H15z" fill="#fff"/><path d="M5 38h38v6H5z" fill="#a3541f"/>') : svg(ITEM.box));
+      const thing = () => (what === 'cop' ? car('#e9e0cd', true) : what === 'car' ? car(['#a8302a', '#33608f', '#5c7f42', '#8a6db0'][int(4)]) : what === 'rock' ? svg(int(3) ? ROCK : BUOY) : what === 'cone' ? svg('<path d="M20 5h8l9 34H11z" fill="#e8772c"/><path d="M17 18h14l2 8H15z" fill="#fff"/><path d="M5 38h38v6H5z" fill="#a3541f"/>') : svg(ITEM.box));
       press($(st, '.bins'), (e) => { const b = e.target.closest('[data-d]'); if (b) go(+b.dataset.d); }); box.onpointerdown = (e) => { const r = box.getBoundingClientRect(), to = Math.floor((e.clientX - r.left) / r.width * 3); go(Math.sign(to - lane)); };
       const keys = (e) => { if (!st.isConnected) return removeEventListener('keydown', keys); const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); go(d); } }; addEventListener('keydown', keys);
       peek.step = () => { const r = rows.find((x) => !x.met); if (!r || !r.in.includes(lane)) return null; const to = [0, 1, 2].filter((l) => !r.in.includes(l)).sort((a, b) => Math.abs(a - lane) - Math.abs(b - lane))[0]; return st.querySelector(`[data-d="${Math.sign(to - lane)}"]`); };
