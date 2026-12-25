@@ -48,6 +48,10 @@ export const DRIVE = {
   van: ['Beat the traffic', 'Change lanes and touch nothing.', '#8a4a2a', 'car'], bus: ['Keep to time', 'Change lanes and touch nothing.', '#0b5563', 'car'], tow: ['Road test', 'Change lanes and touch nothing.', '#c4962f', 'car'], cart: ['Trolley run', 'Change aisles and touch nothing.', '#7f9a9c', 'box'],
   gurney: ['Clear the corridor', 'Change sides and touch nothing.', '#e9e0cd', 'box'], taxi: ['Taxi to the runway', 'Change lanes and touch nothing.', '#dfe5e6', 'cone'], getaway: ['Lose them', 'Change lanes and touch nothing.', '#16191d', 'cop'],
 };
+/** title, how, how heavy it is, how wide the gaps are */
+export const DRONE = { phone: ['Over the wall', 'Hold to climb, let go to drop. Miss the towers and the lights.', 1, .2], parcel: ['The heavy parcel', 'Hold to climb, let go to drop. It is heavier than it looks.', 1.3, .17] };
+/** title, how, how many lights, how fast they swing */
+export const SNEAK = { yard: ['Across the yard', 'Hold to run, let go to stop. Do not be in a light.', 3, 1.95], out: ['Under the lights', 'Hold to run, let go to stop. There are two of you now.', 4, 2.4] };
 /** title, how, what the number is */
 export const CODE = {
   door: ['Door codes', 'Copy each code, fast.', 'Door'], pin: ['Ring it up', 'Copy each number, fast.', 'Item'], dose: ['Enter the doses', 'Copy each number, fast.', 'Chart'], docket: ['Log the dockets', 'Copy each number, fast.', 'Docket'], part: ['Order the parts', 'Copy each number, fast.', 'Part'],
@@ -62,6 +66,8 @@ const ARROW = ['M31 8L15 24l16 16', 'M8 31L24 15l16 16', 'M8 17l16 16 16-16', 'M
 const CRACK = '<path d="M22 4l5 13-9 8 9 7-5 13" fill="none" stroke="#14191c" stroke-width="4.500" stroke-linejoin="round"/>';
 const car = (c, cop) => `<svg viewBox="0 0 40 64" aria-hidden="true"><rect x="3" y="3" width="34" height="58" rx="9" fill="${c}"/><path d="M8 18h24l-3 9H11zM11 47h18l3 7H8z" fill="#0f1a1e"/>${cop ? '<path d="M8 31h12v7H8z" fill="#d8463a"/><path d="M20 31h12v7H20z" fill="#4f86d0"/>' : '<path d="M7 4h6v4H7zM27 4h6v4h-6z" fill="#ffe2a0"/>'}</svg>`;
 
+/** Press and hold anywhere on the picture, the button, or the space bar. */
+const holder = (st, box, btn, set) => { for (const el of [box, btn]) { el.onpointerdown = (e) => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); set(true); }; el.onpointerup = el.onpointercancel = () => set(false); el.oncontextmenu = (e) => e.preventDefault(); } btn.onkeydown = (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); set(true); } }; btn.onkeyup = btn.onblur = () => set(false); btn.focus?.({ preventScroll: true }); };
 export const quick = ({ $, flash, race, clamp, peek, press }) => {
   const R = Math.random, int = (n) => Math.floor(R() * n);
   return {
@@ -146,6 +152,30 @@ export const quick = ({ $, flash, race, clamp, peek, press }) => {
       });
     },
     /** Three lanes, and everything in them is in a hurry. */
+    /** One button: hold to climb. Eight gaps, and the last one is his window. */
+    drone(g) {
+      const [, , heavy, half] = DRONE[g.theme], N = 8, st = g.stage, gates = []; let y = .5, v = 0, down = false, hits = 0, last = .5;
+      for (let i = 0; i < N; i++) { last = Math.max(.27, Math.min(.73, last + (R() - .5) * .62)); gates.push({ x: 1.25 + i * .62, c: i === N - 1 ? .55 : last, h: half }); }
+      st.innerHTML = `<div class="count"></div><div class="night3"><b class="moon3"></b>${gates.map((q, i) => `<i class="tower ${i === N - 1 ? 'last' : ''}" style="top:${(q.c + q.h) * 100}%"></i><i class="beam3" style="height:${(q.c - q.h) * 100}%"></i>`).join('')}<i class="window3"></i><i class="fly">${svg('<path d="M4 12h16M28 12h16M12 12v7M36 12v7" stroke="#d9dedb" stroke-width="3"/><path d="M10 18h28l-5 9H15z" fill="#8b9296"/><circle cx="24" cy="22" r="3" fill="#d6392e"/><path d="M24 27v7" stroke="#cdbd9d" stroke-width="2"/><path d="M18 34h12v11H18z" fill="#c98d52"/>')}</i></div><button class="big-btn">Hold to climb</button>`;
+      const box = $(st, '.night3'), fly = $(st, '.fly'), els = [...st.querySelectorAll('.tower')], beams = [...st.querySelectorAll('.beam3')], win = $(st, '.window3'), btn = $(st, '.big-btn'), say = () => { $(st, '.count').textContent = hits ? `${hits} knock${hits > 1 ? 's' : ''}` : 'Clean so far'; }, set = (d) => { down = d; btn.classList.toggle('held', d); }; say(); win.style.top = gates[N - 1].c * 100 + '%'; holder(st, box, btn, set);
+      peek.step = () => { const q = gates.find((e) => e.x > .16); set(y + v * .16 > (q ? q.c : .5)); return null; };
+      return new Promise((done) => { const end = () => done(clamp(1 - hits * .2)); g.clock(14, (dt, t) => {
+        v += (down ? -1.9 : 1.75 * heavy) * dt; v *= 1 - 1.5 * dt; y = Math.max(.04, Math.min(.96, y + v * dt)); if (y <= .04 || y >= .96) v = 0; fly.style.top = y * 100 + '%'; fly.style.setProperty('--tip', (v * 26).toFixed(1) + 'deg');
+        gates.forEach((q, i) => { q.x -= dt * (.42 + t * .008); els[i].style.left = beams[i].style.left = q.x * 100 + '%'; if (!q.hit && Math.abs(q.x - .2) < .055 && Math.abs(y - q.c) > q.h - .035) { q.hit = true; hits++; flash(box, false); g.react(false); say(); } else if (!q.hit && !q.ok && q.x < .12) { q.ok = true; g.react(true); } }); win.style.left = (gates[N - 1].x + .02) * 100 + '%';
+        if (gates[N - 1].x < .1) end(); }).then(end); });
+    },
+    /** One button: hold to run. Stop in the dark, and cross when the light swings away. */
+    sneak(g) {
+      const [, , n, w] = SNEAK[g.theme], st = g.stage, L = Array.from({ length: n }, (_, i) => ({ x: (i + .75) / (n + .5), t: R() * 6.283, w: w * (.88 + R() * .24) })), HW = .26 / (n + .5), V = .245, two = g.theme === 'out'; let x = 0, down = false, hits = 0, froze = 0, back = 0;
+      const man = '<g fill="#e9e0cd"><circle cx="24" cy="10" r="6"/><path d="M17 18h14l2 14h-5l-1 13h-6l-1-13h-5z"/></g>';
+      st.innerHTML = `<div class="count"></div><div class="yard3">${L.map((q) => `<i class="lit3" style="left:${q.x * 100}%;width:${HW * 200}%"></i>`).join('')}${Array.from({ length: n + 1 }, (_, i) => `<i class="crate3" style="left:${(i ? (L[i - 1].x + (L[i]?.x ?? 1)) / 2 : .02) * 100}%"></i>`).join('')}<i class="gate3"></i><i class="run3">${svg(man)}${two ? svg(man) : ''}</i></div><button class="big-btn">Hold to run</button>`;
+      const box = $(st, '.yard3'), me = $(st, '.run3'), els = [...st.querySelectorAll('.lit3')], btn = $(st, '.big-btn'), set = (d) => { down = d; btn.classList.toggle('held', d); }, say = () => { $(st, '.count').textContent = hits ? `Seen ${hits === 1 ? 'once' : hits === 2 ? 'twice' : hits + ' times'}` : 'Nobody has seen you'; }, at = (q, t) => Math.sin(q.t + t * q.w), hot = (q, t) => Math.abs(at(q, t)) < .4; let now = 0; say(); holder(st, box, btn, set);
+      peek.step = () => { const q = L.find((e) => e.x + HW > x); if (!q || x > q.x - HW) { set(true); return null; } const a = (q.x - HW - x) / V, b = (q.x + HW - x) / V; let ok = true; for (let u = Math.max(0, a - .1); u < b + .1; u += .04) if (hot(q, now + u)) ok = false; set(ok || a > .12); return null; };
+      return new Promise((done) => { g.clock(16, (dt, t) => {
+        now = t; if (froze > 0) { froze -= dt; x += (back - x) * Math.min(1, dt * 9); } else if (down) x += V * dt; me.style.left = x * 100 + '%'; me.classList.toggle('go', down && froze <= 0);
+        L.forEach((q, i) => { const p = at(q, t), h = hot(q, t); els[i].style.setProperty('--y', (p * 62).toFixed(1) + '%'); els[i].classList.toggle('hot', h); if (h && froze <= 0 && Math.abs(x - q.x) < HW) { hits++; froze = .55; back = Math.max(0, i ? (L[i - 1].x + q.x) / 2 : 0); flash(box, false); g.react(false); say(); } });
+        if (x >= .985) { g.react(true); done(clamp(1 - hits * .2)); } }).then(() => done(clamp(x * .55 - hits * .1))); });
+    },
     drive(g) {
       const [, , mine, what] = DRIVE[g.theme], N = 11, st = g.stage, rows = []; let lane = 1, sent = 0, hits = 0, past = 0, next = .2, free = 1;
       st.innerHTML = `<div class="count"></div><div class="road3"><i class="me">${car(mine)}</i></div><div class="bins" style="--n:2"><button data-d="-1" aria-label="Left">${arrow(0)}</button><button data-d="1" aria-label="Right">${arrow(3)}</button></div>`;

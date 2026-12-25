@@ -11,7 +11,7 @@ import { opYears } from './law.js';
 const T = { ...C.TRADE, ...C.COMPOUND };
 export const newTrade = () => ({ size: 0, grade: 0, auto: 0, run: 0, wall: 0, guard: 0, eyes: 0 });
 /** Closes everything illegal for good: jobs, upgrades and districts. Cash already made stays dirty. */
-export function shutDown(s) { Object.assign(s, { ops: { drug: null, gun: null }, heat: { drug: 0, gun: 0 }, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, rackets: {}, lines: [], heist: null, men: [], cop: false }); }
+export function shutDown(s) { Object.assign(s, { ops: { drug: null, gun: null }, heat: { drug: 0, gun: 0 }, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, rackets: {}, lines: [], heist: null, men: [], cop: false, where: null }); s.abroad.routes = {}; }
 /** A bust that reaches you: everything the operation was built from is seized. The compound is only walls, so it stays. */
 export function strip(s) { const t = s.trade, had = t.size + t.grade + t.auto + t.run + s.lines.length > 0; Object.assign(s.trade, { size: 0, grade: 0, auto: 0, run: 0 }); s.lines = []; return had; }
 export const stepOf = (s, k) => T[k].steps[s.trade[k]];

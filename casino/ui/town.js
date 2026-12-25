@@ -3,7 +3,9 @@
 import * as C from '../engine/config.js';
 import { rnd } from './cut.js';
 import { mix } from './kit.js';
-import { facade, board, drawn, forget, sheets, thing, SHOPS } from './facades.js';
+import { facade, board, drawn, forget, sheets, thing, SHOPS, far, waySign } from './facades.js';
+import { isLand } from '../engine/abroad.js';
+import { QUILL } from '../engine/fence.js';
 import { ground } from './ground.js';
 import { PEOPLE, known } from '../engine/people.js';
 import { avatar } from './avatar.js';
@@ -13,11 +15,27 @@ import { quarter, hqName, areaOf } from '../engine/saga.js';
 import { spotName } from '../engine/story.js';
 import * as Plan from './plan.js';
 
-export const { W, H } = Plan;
-const VACANT = 4, LOT = { studio: 1, house: 1, duplex: 1, building: 1 }, SC = .69, here = (s) => Plan.plan(areaOf(s)), clear = (x) => x.replace(/[<>&"]/g, '');
+const VACANT = 4, LOT = { studio: 1, house: 1, duplex: 1, building: 1 }, SC = .69, here = (s) => Plan.plan(s.where ?? areaOf(s)), clear = (x) => x.replace(/[<>&"]/g, '');
 
+/** How big the map you are on is. */
+export const size = (s) => here(s);
+/** Where the roads out of here go. */
+export const ways = (s) => { const P = here(s); return (P.ways || []).map((w) => ({ ...w, name: WAY[w.to][0] })); };
+const WAY = { airport: ['The airport', 'AIRPORT'], prison: ['The prison road', 'PRISON'], town: ['Back to town', 'TOWN'] };
+/** Where you come in when you arrive from somewhere, a few steps inside the edge. */
+export const arrival = (s, from) => { const P = here(s), w = P.ways.find((x) => x.to === (from || 'town')); return w ? Plan.settle(P, { x: w.x + (w.edge ? w.side === 'left' ? 90 : -90 : 0), y: w.y + (w.edge ? 0 : 60) }) : spotFor(s, 'terminal'); };
+/** Walking off the side of the map takes you down the road. dx is which way you are heading. */
+export const leaving = (s, p, dx) => { const P = here(s), side = p.x < 40 && dx < 0 ? 'left' : p.x > P.W - 40 && dx > 0 ? 'right' : ''; return side && P.ways.find((w) => w.side === side)?.to; };
+const ZONE = { terminal: 'Airport', hangar: 'Hangar', canteen: 'The Last Call', visitors: 'Visitors', bail: 'Bail bonds', gaol: 'The prison', hotel: 'Hotel', freight: 'Freight office', hall: 'Trade hall', villas: 'Villa agent', tavern: 'Bar', market: 'Antiques' };
+/** The airport, the prison road, or a country: what stands there, with your own villas on the big plots. */
+function zoneSites(s) {
+  const P = here(s), clime = P.clime, out = Object.keys(P.spots).filter((id) => id !== 'home').map((id) => ({ id, ...P.spots[id], clime, name: ZONE[id], act: id === 'gaol' ? 'sign' : 'enter', v: id, main: id === 'gaol' ? 0 : 1 })); out.sort((a, b) => (b.id === P.home) - (a.id === P.home));
+  const lets = s.props.filter((p) => C.PROPS[p.type].land === clime && clime), big = P.slots.filter((q) => q.big); P.slots.forEach((q, i) => { const p = q.big ? lets[big.indexOf(q)] : null; out.push(p ? { ...q, id: 'let-' + p.id, name: C.PROPS[p.type].name, act: 'enter', v: 'let-' + p.id, let: p } : { ...q, id: 'house' + (P.n * 100 + i), house: Math.round(q.x / 10 + q.y / 7) % 14, clime, name: 'Somebody’s house', act: 'enter', v: 'house' + (P.n * 100 + i) }); });
+  return out;
+}
 /** Everything standing in town: { id, x, y, w, h, name, act, v }. */
 export function sites(s) {
+  if (s.where) return zoneSites(s);
   const P = here(s), out = [], add = (id, name, act, v, main) => out.push({ id, ...P.spots[id], name, act, v, main });
   add('home', 'Home', 'go', 'home', 1); add('casino', quarter(s).casino, 'go', 'casino', 1); const first = P.n === 0, j = job(s), fair = !s.quit && !j; add('work', s.quit ? 'Your office' : fair ? 'Job fair' : j.place, 'go', s.quit ? 'firms' : 'work', 1); if (fair) out.at(-1).fair = true;
   if (first) { add('hq', 'Your garage', 'go', 'crime', 1); out.at(-1).garage = true; } else { add('hq', hqName(s), 'go', 'hq', 1); add('crime', 'Unit 9', 'go', 'crime', 1); }
@@ -39,13 +57,18 @@ export const spotFor = (s, id) => { const l = sites(s), q = l.find((x) => x.id =
 /** Points along the pavements, for anybody with somewhere to be. */
 const kerbside = (P, n) => { const l = P.roads.filter((q) => q.kind === 'road'), q = l[Math.floor(rnd(n, 31) * l.length)], [x, y] = q.line[3 + Math.floor(rnd(n, 32) * (q.line.length - 6))]; return Plan.settle(P, { x, y: y + (n % 2 ? 1 : -1) * (q.w / 2 + 20) }); };
 /** The person waiting for you somewhere in town today, never far from the middle of it. */
-export function strangerAt(s) { if (!s.spot) return null; const P = here(s), m = P.spots.home; let p = null; for (let i = 0; i < 12; i++) { p = kerbside(P, s.day * 13 + i + s.spot.x); const d = Math.hypot(p.x - m.x, p.y - m.y); if (d > 220 && d < 900 && Object.values(P.spots).every((q) => Math.hypot(q.x - p.x, q.y + 30 - p.y) > 100)) break; } return p; }
+export function strangerAt(s) { if (!s.spot || s.where) return null; const P = here(s), m = P.spots.home; let p = null; for (let i = 0; i < 12; i++) { p = kerbside(P, s.day * 13 + i + s.spot.x); const d = Math.hypot(p.x - m.x, p.y - m.y); if (d > 220 && d < 900 && Object.values(P.spots).every((q) => Math.hypot(q.x - p.x, q.y + 30 - p.y) > 100)) break; } return p; }
 const SEAT = { boss: ['work', -84], teddy: ['casino', -118], okafor: ['home', -92], rosa: ['diner', 74], voss: ['police', 76], cricket: ['crime', -84], sam: ['home', 100], crane: ['bank', -92] };
 /** The people you know who are out today, each with a place they keep coming back to. */
-export function locals(s) { const P = here(s), at = (k) => (SEAT[k][0] === 'crime' && P0(s) ? ['hq', SEAT[k][1]] : SEAT[k]); return Object.keys(PEOPLE).filter((k, i) => SEAT[k] && known(s, k) && !s.saga?.behind.includes(k) && (s.day * 3 + i * 5) % 4).map((k) => ({ k, ...front(P, ...at(k)) })); }
+export function locals(s) { if (s.where) return []; const P = here(s), at = (k) => (SEAT[k][0] === 'crime' && P0(s) ? ['hq', SEAT[k][1]] : SEAT[k]); return Object.keys(PEOPLE).filter((k, i) => SEAT[k] && known(s, k) && !s.saga?.behind.includes(k) && (s.day * 3 + i * 5) % 4).map((k) => ({ k, ...front(P, ...at(k)) })); }
 export const canStand = (s, x, y) => Plan.canStand(here(s), x, y), settle = (s, p) => Plan.settle(here(s), p), route = (s, a, b) => Plan.route(here(s), a, b);
+/** The man behind the prison fence. */
+const FENCE = { x: 880, y: 776 };
+export const fenceman = (s) => stand(s, FENCE.x, FENCE.y + 44);
 /** The door you are standing at, if any. */
 export function near(s, p) {
+  if (s.where === 'prison' && Math.hypot(FENCE.x - p.x, FENCE.y + 40 - p.y) < 110) return { act: 'fence', v: '', name: s.fence.met ? 'The man at the fence' : 'Somebody is whistling at you' };
+  const go = ways(s).find((q) => Math.hypot(q.x - p.x, q.y - p.y) < 130); if (go && !go.edge) return { act: 'way', v: go.to, name: go.name };
   const w = strangerAt(s); if (w && Math.hypot(w.x - p.x, w.y - p.y) < 70) return { act: 'spot', v: '', name: spotName(s) };
   const who = locals(s).find((q) => Math.hypot(q.x - p.x, q.y - p.y) < 48); if (who) return { act: 'local', v: who.k, name: `Talk to ${PEOPLE[who.k].name.split(' ')[0].replace('Det.', 'Voss').replace('Mrs.', 'Mrs. Okafor')}` };
   const q = sites(s).filter((x) => x.name && p.y > x.y - 6 && p.y < x.y + 96 && Math.abs(x.x - p.x) < x.w / 2).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
@@ -54,12 +77,15 @@ export function near(s, p) {
 
 /** What the town says back. Nothing here does anything, which is also true of the town. */
 export const SIGNS = {
+  gaol: ['Forty windows, and somebody at every one.', 'They paint it every spring. It does not help.', 'You can hear a radio. It is playing something about home.'],
   lot: ['Buy a house or a company, and it goes up on a lot like this one.', 'Somebody will put their name on this lot. It might as well be you.', 'The rental office has the keys to half of this street.'],
 };
 export const BARKS = ['I am not lost. I live here. It feels the same.', 'My landlord sent me a card. It was a bill, but it had a robin on it.', 'I quit smoking. Now I just stand outside.', 'You have the walk of somebody who owes money.', 'They fixed the streetlight. Now I can see the street.', 'I had a dream once. Then the rent went up.', 'My cousin made it out. He sends pictures of parking.', 'Do not look at the van. There is no van.', 'If you see my wife, you have not seen me.', 'The bus is coming. It has been coming since Tuesday.', 'I voted. It did not take.', 'Eleven years on the same job. They gave me a pen.', 'Nice coat. Whose was it?', 'My horoscope just said “no”.', 'I used to be somebody. The paperwork fell through.', 'I put everything on red. My wife was on the other one.'];
 
+const ABROAD = ['You are not from here. Your shoes said so.', 'Everybody who comes here is running from something. The food is good, though.', 'I had a cousin in your country. He came back.', 'Welcome. Do not drink from that one.', 'You are the third foreigner this week. The other two were also “on business”.', 'We are a proud people. Would you like to buy a hat?', 'The government changed on Tuesday. Same men, new hats.', 'Photograph? Two coins. No photograph? One coin.'], INSIDE = ['My brother is in there. He says the soup has improved.', 'Visiting is on Sundays. Today is not Sunday. It is never Sunday.', 'I just like the quiet.'], GATE = ['My flight was yesterday. I am waiting to see if it comes back.', 'They lost my bag. I never had a bag. They paid me anyway.', 'Somewhere warm. That is all I told the desk.', 'He said he would meet me here in 1981.'];
+export const barks = (s) => (isLand(s.where) ? ABROAD : s.where === 'prison' ? INSIDE : s.where === 'airport' ? GATE : BARKS);
 const GREEN = ['#7f8a63', '#96905c', '#9a7a4c', '#d3d3c8']; // open ground, spring to winter
-const season = (s) => (s.saga ? Math.floor((s.day - 1) / 14) % 4 : 0), u = (v) => `calc(${v.toFixed(1)}px*var(--z))`, Z = (y) => 10 + Math.round(y);
+const year = (s) => (s.saga ? Math.floor((s.day - 1) / 14) % 4 : 0), season = (s) => { const P = here(s), n = year(s); return P.winter ? 3 : P.trees && n === 3 && P.trees.includes('palm') ? 1 : n; }, u = (v) => `calc(${v.toFixed(1)}px*var(--z))`, Z = (y) => 10 + Math.round(y);
 const plans = new Map(), pics = new Map(), put = (key, x, y, b, draw, z, k = SC, o = '', res) => { key = encodeURIComponent(key); plans.set(key, [b, draw, res]); return `<i data-board="${key}" ${o} style="left:${u(x + b[0] * k)};top:${u(y + b[1] * k)};width:${u((b[2] - b[0]) * k)};height:${u((b[3] - b[1]) * k)};z-index:${z}"></i>`; };
 const slab = (bg, x, y, w, h, tw, th, z, e = '') => `<i class="slab" style="left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)};background:url(${bg}) 0 0/${u(tw)} ${u(th)};z-index:${z};${e}"></i>`;
 /** Swaps every placeholder in the town for its drawing: what you are looking at first, the rest a few at a time. */
@@ -80,18 +106,20 @@ const strewn = new Map();
 function bits(s, P, se) {
   const key = P.n + ':' + se; if (strewn.has(key)) return strewn.get(key); const out = [], r = (() => { let i = 0; return () => rnd(P.n * 1000 + ++i, 7 + (i % 13)); })(), all = P.taken, busy = [];
   const room = (x, y, d) => busy.every(([a, b, e]) => Math.hypot(a - x, (b - y) * 1.5) > d + e), door = (x, y) => all.some((t) => Math.abs(t.x - x) < (t.id ? 62 : 34) && y > t.y - 10 && y < t.y + 64), hid = (x, y) => all.some((t) => Math.abs(t.x - x) < t.w / 2 + 4 && y < t.y + 4 && y > t.y - t.h * .85);
-  const add = (k, x, y, m = SC, n = 0, d = 20, z) => { if (x < 40 || x > W - 40 || y < Plan.TOP + 30 || y > H - 20 || !room(x, y, d) || door(x, y) || hid(x, y)) return false; busy.push([x, y, d]); out.push([k, x, y, z ?? Z(y), m, n]); return true; };
+  const { W, H } = P, add = (k, x, y, m = SC, n = 0, d = 20, z) => { if ((P.fence && y < P.fence + 40) || x < 40 || x > W - 40 || y < Plan.TOP + 30 || y > H - 20 || !room(x, y, d) || door(x, y) || hid(x, y)) return false; busy.push([x, y, d]); out.push([k, x, y, z ?? Z(y), m, n]); return true; };
   for (const [x, y, a, b, k] of P.greens) { if (k) add(P.n === 5 ? 'statue' : 'fountain', x, y + 8, .74, 0, 60); for (let i = 0; i < 9; i++) { const t = i * .698 + .3, q = ['bench', 'bed', se === 3 ? 'bare' : 'tree'][i % 3]; if (se === 3 && q === 'bed') continue; add(q, x + Math.cos(t) * a * (k ? .82 : .8), y + Math.sin(t) * b * .9, q === 'bench' ? .64 : .52, i % 3, 30); } if (!k) { add('swings', x - a * .3, y - b * .28, .56, 0, 50); add('table', x + a * .32, y + b * .34, .56, 0, 40); } }
   // pavements: a lamp every so often, and whatever else a street collects
   const kerb = ['hydrant', 'bin', 'post', 'meter', 'news', 'bike', 'crates', 'bags', 'phone', 'meter', 'pigeons', 'bin', 'bed']; let c = 0;
-  for (const q of P.roads) if (q.kind !== 'path') for (let i = 3; i < q.line.length - 2; i += 3) { const [a, b] = q.line[i - 1], [x, y] = q.line[i], d = Math.hypot(x - a, y - b) || 1, e = i % 2 ? 1 : -1, o = (q.kind === 'road' ? q.w / 2 + 30 : q.w / 2 + 12) * e, X = x - (y - b) / d * o, Y = y + (x - a) / d * o; if (P.roads.some((v) => v !== q && P.onRoad(X, Y, 8) && v.line.some(([m, n]) => Math.hypot(m - X, n - Y) < v.w / 2 + 16)) || P.wet(X, Y, 4)) continue;
+  for (const q of P.roads) if (q.kind !== 'path' && !q.quiet) for (let i = 3; i < q.line.length - 2; i += 3) { const [a, b] = q.line[i - 1], [x, y] = q.line[i], d = Math.hypot(x - a, y - b) || 1, e = i % 2 ? 1 : -1, o = (q.kind === 'road' ? q.w / 2 + 30 : q.w / 2 + 12) * e, X = x - (y - b) / d * o, Y = y + (x - a) / d * o; if (P.roads.some((v) => v !== q && P.onRoad(X, Y, 8) && v.line.some(([m, n]) => Math.hypot(m - X, n - Y) < v.w / 2 + 16)) || P.wet(X, Y, 4)) continue;
     if (i % 12 === 3) { add('lamp', X, Y, SC, i % 24 === 3 ? 1 : 0, 26); continue; } if (r() < .62) { const k = kerb[c++ % 13]; if (se !== 3 || k !== 'bed') add(k, X, Y, k === 'phone' ? .66 : k === 'bed' ? .4 : .6, 0, k === 'phone' || k === 'bed' ? 40 : 28); } }
   const main = P.roads.filter((q) => q.kind === 'road'); main.forEach((q, k) => { for (const f of [.3, .72]) { const [x, y] = q.line[Math.floor(q.line.length * f)]; add(k % 2 ? 'board' : 'stop', x + 60, y - q.w / 2 - 30, k % 2 ? .66 : .7, k + (f > .5 ? 1 : 0), 74); } const [x, y] = q.line[Math.floor(q.line.length * .52)]; if (Math.abs(q.line[Math.floor(q.line.length * .52) + 1][1] - y) < 9) out.push(['car', x, y + q.w * .28, 3, .62, k]); });
-  for (const id of ['diner', 'casino', 'laundry']) { const q = P.spots[id]; for (const d of [-1, 1]) add('cafe', q.x + d * (q.w / 2 + 34), q.y + 14, .62, d > 0 ? 1 : 0, 34); } add('stall', P.spots.work.x + 170, P.spots.work.y + 30, .62, 0, 60); add('cat', P.spots.laundry.x + 80, P.spots.laundry.y + 12, SC, 0, 10);
+  for (const id of ['diner', 'casino', 'laundry', 'tavern', 'canteen']) { const q = P.spots[id]; if (q) for (const d of [-1, 1]) add('cafe', q.x + d * (q.w / 2 + 34), q.y + 14, .62, d > 0 ? 1 : 0, 34); } if (P.spots.work) { add('stall', P.spots.work.x + 170, P.spots.work.y + 30, .62, 0, 60); add('cat', P.spots.laundry.x + 80, P.spots.laundry.y + 12, SC, 0, 10); }
+  if (P.sort === 'field' && !P.clime && !P.fence) for (const [x, y, n] of [[620, 560, 0], [1480, 480, 1]]) { busy.push([x, y, 210]); out.push(['plane', x, y, Z(y), .95, n]); }
+  if (P.fence) { for (let x = 104; x < W + 100; x += 208) out.push(['mesh', x, P.fence, Z(P.fence), SC, 0]); add('notice', 1180, P.fence + 60, .8, 0, 50); }
   // back yards and gardens
   for (const t of P.slots) { const e = r() < .5 ? -1 : 1, x = t.x + e * (t.w / 2 + 62), y = t.y - 26 + r() * 26; if (P.open(x, y, 30)) add(['fence', 'line', 'hedge', 'table', 'crates', 'swings'][Math.floor(r() * 6)], x, y, .5, Math.floor(r() * 2), 46); }
   // trees grow in company
-  const green = P.sort === 'isle' ? ['palm', 'palm', 'tree'] : P.sort === 'bay' ? ['palm', 'tree', 'palm'] : P.sort === 'hill' ? ['pine', 'pine', 'tree'] : ['tree', 'tree', 'pine'], wood = (x, y) => Math.sin(x / 210 + P.n) + Math.sin(y / 170 + P.n * 2) + Math.sin((x + y) / 330);
+  const green = P.trees || (P.sort === 'isle' ? ['palm', 'palm', 'tree'] : P.sort === 'bay' ? ['palm', 'tree', 'palm'] : P.sort === 'hill' ? ['pine', 'pine', 'tree'] : ['tree', 'tree', 'pine']), wood = (x, y) => Math.sin(x / 210 + P.n) + Math.sin(y / 170 + P.n * 2) + Math.sin((x + y) / 330);
   for (let i = 0, n = 0; i < 1500 && n < 130; i++) { const x = 40 + r() * (W - 80), y = Plan.TOP + 60 + r() * (H - Plan.TOP - 80); if (wood(x, y) < .1 + (i % 5) * .18 || !P.open(x, y, 36)) continue; const k = green[Math.floor(r() * 3)]; if (add(se === 3 && k === 'tree' ? 'bare' : k, x, y, .5 + r() * .16, i % 3, 38)) n++; }
   for (let i = 0; i < 90; i++) { const x = 60 + r() * (W - 120), y = Plan.TOP + 90 + r() * (H - Plan.TOP - 120); if (P.open(x, y, 50)) add(['hedge', 'fence', 'bed', 'bench', 'crates', 'bags'][i % 6 === 2 && se === 3 ? 0 : i % 6], x, y, .5, i % 2 + 1, 60); }
   for (let i = 0, n = 0; i < 700 && n < (P.land || P.sort === 'bay' ? 11 : 6); i++) { const x = 80 + r() * (W - 160), y = Plan.TOP + 90 + r() * (H - Plan.TOP - 130); if (P.wet(x, y, -64) && P.wet(x - 70, y, -20) && P.wet(x + 70, y, -20) && !P.onRoad(x, y, 90) && room(x, y, 120)) { busy.push([x, y, 120]); out.push(['boat', x, y, Z(y), .74, n++]); } }
@@ -99,26 +127,28 @@ function bits(s, P, se) {
 }
 /** The whole town as sheets of card on a table. Positions are in town units, times --z. */
 export function town(s, light, ready) {
-  const se = season(s), P = here(s), green = se === 3 ? GREEN[3] : mix(GREEN[se], P.tint, .45), sky = sheets(GREEN[0]), list = sites(s), home = list[0], out = [], wide = 700, tall = 650;
+  const se = season(s), P = here(s), { W, H } = P, green = P.clime ? P.ground : se === 3 ? GREEN[3] : mix(GREEN[se], P.tint, .45), sky = sheets(GREEN[0]), list = sites(s), home = list[0], out = [], wide = 700, tall = 650;
   const top = (P.land ? 250 : Plan.TOP - 26); out.push(`<i class="slab" style="left:0;top:0;width:${u(W)};height:${u(H)};z-index:0;background:${P.land ? '#4f7f86' : green}"></i>`);
   for (let y = P.land ? 200 : Plan.TOP - 30; y < H; y += tall) for (let x = 0; x < W; x += wide) { const b = [x, y, Math.min(W, x + wide) + 1, Math.min(H, y + tall) + 1]; out.push(put(`ground${P.n}-${se}-${x}-${y}`, 0, 0, b, (c) => ground(c, P, b, green, se === 3), 0, 1, '', Math.min(1.5, .75 * Math.max(1, Math.min(2, globalThis.devicePixelRatio || 1))))); }
   out.push(slab(sky.sky, 0, 0, W, top, 828, 290, 1)); if (!P.land) out.push(slab(sky.back(P.n % 3), 0, Plan.TOP - 290, W, 290, 828, 290, 1));
-  for (const q of list) { const [w, h, key, draw] = facade(s, q), art = put(key, q.x - w * SC / 2, q.y, [-24, -h - 74, w + 24, 12], draw, Z(q.y), SC, `data-f="${Math.round(q.x)},${q.y},${Math.round(w * SC)},${Math.round(h * SC)}"`); const small = q.act === 'enter' && !q.firm && !q.let; out.push(q.act ? `<a class="hot" data-act="${small ? 'door' : q.act}" data-v="${q.v}" ${q.firm ? `data-firm="${q.firm}"` : ''} ${small ? 'tabindex="-1"' : 'role="button" tabindex="0"'} aria-label="${clear(q.name)}">${art}</a>` : art); }
-  for (const [k, x, y, z, m, n] of bits(s, P, se)) { const [b, d] = thing(k, n); out.push(put(k + n, x, y, b, d, z, m)); }
+  for (const q of list) { const [w, h, key, draw] = facade(s, q), art = put(key, q.x - w * SC / 2, q.y, [-24, -h - 74, w + 24, 12], draw, Z(q.y), SC, `data-f="${Math.round(q.x)},${q.y},${Math.round(w * SC)},${Math.round(h * SC)}"`); const small = q.act === 'enter' && !q.firm && !q.let && !q.main; out.push(q.act ? `<a class="hot" data-act="${small ? 'door' : q.act}" data-v="${q.v}" ${q.firm ? `data-firm="${q.firm}"` : ''} ${small ? 'tabindex="-1"' : 'role="button" tabindex="0"'} aria-label="${clear(q.name)}">${art}</a>` : art); }
+  for (const [k, x, y, z, m, n] of bits(s, P, se)) { const [b, d] = far[k] || thing(k, n); out.push(put(k + n, x, y, b, d, z, m)); }
   for (let i = 0; i < 34; i++) { const l = P.roads.filter((q) => q.kind === 'road'), q = l[i % l.length], p = q.line[Math.floor(rnd(i, 71 + P.n) * q.line.length)], y = p[1] + (rnd(i, 72) - .5) * q.w * .7, k = i % 3 ? 'litter' : raining(s) ? 'puddle' : 'pigeons'; if (p[0] > 60 && p[0] < W - 60 && y > Plan.TOP + 40 && y < H - 30) { const [b, d] = thing(k); out.push(put(k, p[0], y, b, d, 2, .66)); } }
-  const mine = s.things.includes('super') ? 1 : s.things.includes('saloon') ? 3 : s.things.includes('coupe') ? 2 : -1; if (mine >= 0) { const [b, d] = thing('car', mine); out.push(put('car' + mine, home.x + 40, home.y + 74, b, d, 4, .62)); }
+  for (const w of ways(s)) { const [b, d] = waySign(WAY[w.to][1], w.side === 'left'), x = w.edge ? w.x + (w.side === 'left' ? 74 : -74) : w.x, y = w.y - 74; out.push(`<a class="hot" data-act="way" data-v="${w.to}" role="button" tabindex="0" aria-label="${w.name}">${put('way' + w.to + w.side, x, y, b, d, Z(y), .8)}</a>`); }
+  if (s.where === 'prison') out.push(`<a class="hot townie" data-act="fence" data-v="" role="button" tabindex="0" aria-label="The man at the fence" style="left:${u(FENCE.x - 41)};top:${u(FENCE.y - 138)};width:${u(83)};height:${u(145)};z-index:${Z(FENCE.y) - 1}"><svg viewBox="-60 -200 120 210"><ellipse rx="27" ry="5" opacity=".28"/>${avatar(QUILL.look, { mood: 40 })}</svg></a>`);
+  const mine = s.where ? -1 : s.things.includes('super') ? 1 : s.things.includes('saloon') ? 3 : s.things.includes('coupe') ? 2 : -1; if (mine >= 0) { const [b, d] = thing('car', mine); out.push(put('car' + mine, home.x + 40, home.y + 74, b, d, 4, .62)); }
   // traffic, on the roads that only go one way across the map
-  const across = P.roads.filter((q) => q.kind === 'road' && !q.loop && q.line.every((p, i) => !i || p[0] > q.line[i - 1][0] - 2) && q.line.at(-1)[0] - q.line[0][0] > 1500).slice(0, 2);
+  const across = P.roads.filter((q) => q.kind === 'road' && !q.loop && !q.quiet && q.line.every((p, i) => !i || p[0] > q.line[i - 1][0] - 2) && q.line.at(-1)[0] - q.line[0][0] > 1500).slice(0, 2);
   across.forEach((q, i) => { const l = i % 2 ? [...q.line].reverse() : q.line, e = (i % 2 ? -1 : 1) * q.w * .2, [b, d] = thing('car', i + 2), T = Math.round(l.length * 22 / 190); out.push(`<div class="drive" style="z-index:5;transform:scale(var(--z))"><div style="offset-path:path('M${l.filter((_, j) => j % 2 === 0).map(([x, y]) => `${x.toFixed(0)} ${(y + e).toFixed(0)}`).join('L')}');animation-duration:${T}s;animation-delay:${-Math.round(T * rnd(s.day, i + 3))}s">${put('car' + (i + 2), 0, 14, b, d, 5, .62).replaceAll('*var(--z)', '')}</div></div>`.replace('<i ', i % 2 ? '<i ' : '<i data-r="1" ')); });
   { const q = P.roads.find((x) => x.kind === 'road'), at = []; for (let i = 6; i < q.line.length; i += 17) { const [x, y] = q.line[i], Y = y - q.w / 2 - 14; if (!P.wet(x, Y, 10) && x > 60 && x < W - 60 && !P.taken.some((t) => Math.abs(t.x - x) < 44 && Math.abs(t.y - Y) < 60)) at.push([x, Y]); } const [b, d] = thing('pole'); at.forEach(([x, y], i) => { out.push(put('pole', x, y, b, d, Z(y), .72)); const n = at[i + 1]; if (n && Math.hypot(n[0] - x, n[1] - y) < 560) out.push(`<svg class="wires" viewBox="0 0 ${Math.abs(n[0] - x).toFixed(0)} ${(Math.abs(n[1] - y) + 60).toFixed(0)}" style="left:${u(Math.min(x, n[0]))};top:${u(Math.min(y, n[1]) - 212)};width:${u(Math.abs(n[0] - x))};height:${u(Math.abs(n[1] - y) + 60)}">${[0, 15].map((v) => { const a = y - Math.min(y, n[1]) + v, e = n[1] - Math.min(y, n[1]) + v, w = Math.abs(n[0] - x), f = n[0] > x; return `<path d="M0 ${f ? a : e}Q${w / 2} ${(a + e) / 2 + 58} ${w} ${f ? e : a}" fill="none" stroke="#1c1a1c" stroke-width="1.6" opacity=".7"/>`; }).join('')}</svg>`); }); }
   if (light !== 'day') { out.push(`<i class="dark ${light}${s.clock != null ? ' turning' : ''}"></i>`); for (const q of list.filter((q) => q.main)) out.push(`<i class="glow" style="left:${u(q.x - q.w * .8)};top:${u(q.y - 190)};width:${u(q.w * 1.6)};height:${u(270)}"></i>`); for (const [k, x, y] of bits(s, P, se)) if (k === 'lamp') out.push(`<i class="glow" style="left:${u(x - 105)};top:${u(y - 222)};width:${u(210)};height:${u(250)}"></i>`); }
   const man = (x, y, w, o, act, v, name, d, z) => `<a class="hot townie" data-act="${act}" data-v="${v}" role="button" tabindex="0" aria-label="${name}" style="left:${u(x - 41)};top:${u(y - 138)};width:${u(83)};height:${u(145)};z-index:${z ?? Z(y)}"><svg viewBox="-60 -200 120 210"><ellipse rx="27" ry="5" opacity=".28"/><g ${d < 0 ? 'transform="scale(-1 1)"' : ''}>${avatar(w, o)}</g></svg></a>`;
   for (const q of locals(s)) out.push(man(q.x, q.y, PEOPLE[q.k].look, { mood: 20 + s.people[q.k].trust * .7 }, 'local', q.k, PEOPLE[q.k].name, Math.round(q.x) % 2 ? 1 : -1));
-  for (let i = 0; i < 15; i++) { const p = kerbside(P, s.day * 31 + i); if (Object.values(P.spots).some((q) => Math.abs(q.x - p.x) < 50 && Math.abs(q.y + 34 - p.y) < 40)) continue; out.push(man(p.x, p.y, who((s.day + i * 3) % 12), { mood: 26 + (i * 17) % 60 }, 'bark', i, 'Somebody passing', i % 4 < 2 ? 1 : -1)); }
-  for (const id of ready) { const q = list.find((x) => x.id === (id === 'job' ? 'work' : P0(s) ? 'hq' : 'crime')); out.push(`<svg class="pinned" viewBox="-24 -60 48 62" style="left:${u(q.x - 24)};top:${u(q.y - 196)};width:${u(48)};height:${u(62)}"><path d="M0 0L-15-19A21 21 0 1 1 15-19Z" fill="#e0b03c" stroke="#fff3d8" stroke-width="2"/><path d="M-3-49H4L2-31H-2ZM-3-26H3V-20H-3Z" fill="#241813"/></svg>`); }
+  for (let i = 0, N = s.where === 'prison' ? 3 : s.where === 'airport' ? 7 : 15; i < N; i++) { const p = kerbside(P, s.day * 31 + i); if (Object.values(P.spots).some((q) => Math.abs(q.x - p.x) < 50 && Math.abs(q.y + 34 - p.y) < 40)) continue; out.push(man(p.x, p.y, who((s.day + i * 3) % 12), { mood: 26 + (i * 17) % 60 }, 'bark', i, 'Somebody passing', i % 4 < 2 ? 1 : -1)); }
+  if (!s.where) for (const id of ready) { const q = list.find((x) => x.id === (id === 'job' ? 'work' : P0(s) ? 'hq' : 'crime')); out.push(`<svg class="pinned" viewBox="-24 -60 48 62" style="left:${u(q.x - 24)};top:${u(q.y - 196)};width:${u(48)};height:${u(62)}"><path d="M0 0L-15-19A21 21 0 1 1 15-19Z" fill="#e0b03c" stroke="#fff3d8" stroke-width="2"/><path d="M-3-49H4L2-31H-2ZM-3-26H3V-20H-3Z" fill="#241813"/></svg>`); }
   return `<div id="world" role="group" aria-label="The town. Tap a building or a person to go to them.">${out.join('')}</div>`;
 }
-/** Rain for about one day in three, more in spring and autumn, never in winter. */
-export const raining = (s) => { const se = s.saga ? Math.floor((s.day - 1) / 14) % 4 : 0; return s.day > 1 ? rnd(s.day, 77) < [.45, .15, .5, 0][se] : true; };
+/** Rain for about one day in three, more in spring and autumn, never in winter. Other countries have their own weather. */
+export const raining = (s) => { const P = here(s); if (P.clime) return rnd(s.day, 77 + P.n) < P.rain; const se = s.saga ? Math.floor((s.day - 1) / 14) % 4 : 0; return s.day > 1 ? rnd(s.day, 77) < [.45, .15, .5, 0][se] : true; };
 /** The names that float over the town when you stand far enough back. */
-export const labels = (s) => sites(s).filter((q) => q.main || q.firm || q.let).map((q) => `<button class="place${q.main ? ' main1' : ''}" data-act="${q.act}" data-v="${q.v}" ${q.firm ? `data-firm="${q.firm}"` : ''} style="left:${u(q.x)};top:${u(q.y - 60)}">${q.name}</button>`).join('');
+export const labels = (s) => sites(s).filter((q) => q.main || q.firm || q.let).map((q) => `<button class="place${q.main ? ' main1' : ''}" data-act="${q.act}" data-v="${q.v}" ${q.firm ? `data-firm="${q.firm}"` : ''} style="left:${u(q.x)};top:${u(q.y - 60)}">${q.name}</button>`).join('') + ways(s).map((w) => `<button class="place way" data-act="way" data-v="${w.to}" style="left:${u(w.x + (w.side === 'left' ? 110 : -110))};top:${u(w.y - 90)}">${w.name}</button>`).join('');

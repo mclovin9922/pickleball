@@ -1,4 +1,5 @@
 // The casino floor in the walk-about town: every game has its own table or machine, all in one room, and a card opens the door at the back.
+import { dark } from '../engine/house.js';
 import { rect as R, path as D } from './cut.js';
 import { avatar } from './avatar.js';
 import { who } from './trade.js';
@@ -37,6 +38,6 @@ const DRAW = {
 export const GAMES = { roulette: ['Roulette', 66, 120], blackjack: ['Blackjack', 78, 130], baccarat: ['Baccarat', 92, 130], war: ['War', 62, 130], hilo: ['Hi-lo', 58, 130], dice: ['Dice', 92, 130], slots: ['Slots', 60, 112], crash: ['Crash', 46, 138], mines: ['Mines', 46, 138], towers: ['Towers', 46, 164], plinko: ['Plinko', 54, 166], keno: ['Keno', 80, 152], horses: ['Horse races', 86, 168], sports: ['Sports', 86, 168] };
 export const HIGH = ['roulette', 'blackjack', 'baccarat', 'war', 'slots'];
 /** Everything in the building that does something. */
-export const things = (s) => { const d = Math.floor(dirtyTotal(s)); return [{ id: 'door', label: 'Street', art: 'door' }, { id: 'cage', label: 'Cashier', sub: d ? `${usd(d)} dirty` : '', hot: d > 0, art: 'cage' }, { id: 'host', label: 'Doorman', sub: K.isHigh(s) ? 'You are on the list' : K.canJoin(s) ? 'He is nodding at you' : 'Members only', hot: K.canJoin(s), draw: DRAW.host, half: 20, up: 140 }, ...Object.entries(GAMES).map(([id, [label, half, up]]) => ({ id, label, sub: '', draw: DRAW[id], half, up }))]; };
+export const things = (s) => { const d = Math.floor(dirtyTotal(s)); return [{ id: 'door', label: 'Street', art: 'door' }, { id: 'cage', label: 'Cashier', sub: d ? `${usd(d)} dirty` : '', hot: d > 0, art: 'cage' }, { id: 'host', label: 'Doorman', sub: K.isHigh(s) ? 'You are on the list' : K.canJoin(s) ? 'He is nodding at you' : 'Members only', hot: K.canJoin(s), draw: DRAW.host, half: 20, up: 140 }, ...Object.entries(GAMES).map(([id, [label, half, up]]) => ({ id, label, sub: (id === 'horses' || id === 'sports') && dark(s) ? `In ${dark(s)} day${dark(s) > 1 ? 's' : ''}` : '', draw: DRAW[id], half, up }))]; };
 export const rope = DRAW.rope1;
 export const seatsAt = (s) => (s.clock != null && light(s) === 'night' ? 7 : 4);

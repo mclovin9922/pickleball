@@ -1,4 +1,5 @@
 // Rentals, the market and the family pages.
+import { listings } from '../engine/abroad.js';
 import * as C from '../engine/config.js';
 import * as L from '../engine/life.js';
 import * as Es from '../engine/estate.js';
@@ -12,7 +13,7 @@ import { nice } from './crew.js';
 const { usd, r2 } = L, pc = (x) => +(x * 100).toFixed(2) + '%', esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const PER = 6;
 export function rentals(s, sel) {
-  const ids = Object.keys(C.PROPS), page = Math.floor(ids.indexOf(sel.prop) / PER), pages = Math.ceil(ids.length / PER), d = C.PROPS[sel.prop], mine = s.props.filter((p) => p.type === sel.prop), p = mine[sel.nth = Math.min(sel.nth, Math.max(0, mine.length - 1))], room = p ? Math.max(0, r2(L.maxLoan(p) - p.loan)) : 0, cost = p && Es.redoCost(p);
+  const ids = listings(s); if (!ids.includes(sel.prop)) { sel.prop = ids[0]; sel.nth = 0; } const page = Math.floor(ids.indexOf(sel.prop) / PER), pages = Math.ceil(ids.length / PER), d = C.PROPS[sel.prop], mine = s.props.filter((p) => p.type === sel.prop), p = mine[sel.nth = Math.min(sel.nth, Math.max(0, mine.length - 1))], room = p ? Math.max(0, r2(L.maxLoan(p) - p.loan)) : 0, cost = p && Es.redoCost(p);
   const all = s.props.reduce((t, x) => t + (x.broken ? 0 : Es.rentOf(s, x)), 0), M = s.land, move = Math.round((M.index - 1) * 100), price = Es.priceNow(s, sel.prop), tab = ['deal', 'who', 'build'].includes(sel.rent) ? sel.rent : 'deal', set = Es.setBonus(s, sel.prop), who = p && Es.tenantOf(s, p);
   const inner = p && { deal: () => `<div class="tabs2 three">${Object.entries(Es.ASK).map(([k, [n]]) => `<button data-act="setask" data-v="${p.id}:${k}" aria-pressed="${(p.ask || 'fair') === k}">${n} rent<small>${{ low: 'Fewer repairs', fair: 'Normal', high: 'Empty 1 in 10' }[k]}</small></button>`).join('')}</div>
       <div class="acts">${act('borrow', p.id, room ? `Borrow ${nice(room)}` : 'Fully borrowed', !room, 'pale')}${p.loan ? act('repay', p.id, `Repay ${nice(Math.min(p.loan, Math.floor(s.clean)))}`, s.clean < 1, 'pale') : ''}${act('asksell', p.id, `Sell for ${nice(Math.max(0, Math.round(Es.worth(p) - p.loan - (p.broken ? d.repair : 0))))}`, false, 'pale')}</div>`,

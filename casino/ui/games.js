@@ -4,7 +4,7 @@ import * as P from '../engine/puzzles.js';
 import { pet, figure } from './avatar.js';
 import { who } from './trade.js';
 import { worksite, JUGGLE, TRACE, MATCH, STACK } from './worksite.js';
-import { quick, GRAB, TALLY, QUEUE, FLICK, BELT, PUMP, DRIVE, CODE, BALANCE } from './quick.js';
+import { quick, GRAB, TALLY, QUEUE, FLICK, BELT, PUMP, DRIVE, CODE, BALANCE, DRONE, SNEAK } from './quick.js';
 import { ring, SPAR, LAMPS, COMBO, ROPE, FIGHT } from './ring.js';
 
 const R = Math.random, pick = (a) => P.pick(R, a), $ = (h, q) => h.querySelector(q), clamp = (x) => Math.max(0, Math.min(1, x));
@@ -47,7 +47,7 @@ const SPOT = { cars: ['Spot the problem', 'One car is missing a wheel. Tap it.']
 const SIMON = { spin: ['Learn the routine', 'Watch the moves, then repeat them.', ['Left', 'Up', 'Down', 'Right']], cockpit: ['Pre-flight checks', 'Watch the switches, then repeat them.', ['Fuel', 'Flaps', 'Gear', 'Radio']], alarm: ['Learn the code', 'Watch the panel, then repeat it.', ['North', 'South', 'East', 'West']], breaker: ['Throw the breakers', 'Watch the order, then repeat it.', ['Main', 'Pump', 'Lights', 'Lift']], safe: ['Crack the safe', 'Watch the dials, then repeat them.', ['One', 'Two', 'Three', 'Four']] };
 const CHANGE = { till: ['Work the till', 'Give exact change.'], chips: ['Pay the table', 'Blackjack pays 3 to 2. Pay the exact winnings.'] };
 const BATTLE = { field: ['Lead the battle', 'Pick the unit that beats theirs, then tap the lane.'] }, DEFEND = { riot: ['Take the landing', 'Tap the guards before they reach the stairs.'], raid: ['Hold the gate', 'Tap them before they reach the wall.'], door: ['Hold the door', 'Tap them before they reach your door.'] };
-const TITLES = { grab: GRAB, tally: TALLY, queue: QUEUE, flick: FLICK, belt: BELT, pump: PUMP, drive: DRIVE, code: CODE, balance: BALANCE, lamps: LAMPS, combo: COMBO, rope: ROPE, juggle: JUGGLE, trace: TRACE, match: MATCH, stack: STACK, spar: SPAR, fight: FIGHT, battle: BATTLE, defend: DEFEND, sort: SORT, order: LAYERS, timing: TIMING, hold: HOLD, route: ROUTE, weigh: WEIGH, spot: SPOT, simon: SIMON, change: CHANGE };
+const TITLES = { grab: GRAB, tally: TALLY, queue: QUEUE, flick: FLICK, belt: BELT, pump: PUMP, drive: DRIVE, drone: DRONE, sneak: SNEAK, code: CODE, balance: BALANCE, lamps: LAMPS, combo: COMBO, rope: ROPE, juggle: JUGGLE, trace: TRACE, match: MATCH, stack: STACK, spar: SPAR, fight: FIGHT, battle: BATTLE, defend: DEFEND, sort: SORT, order: LAYERS, timing: TIMING, hold: HOLD, route: ROUTE, weigh: WEIGH, spot: SPOT, simon: SIMON, change: CHANGE };
 export function about([kind, theme]) {
   if (kind === 'scrub') return { title: SCRUB[theme], how: 'Rub every bit of grime away before time runs out.' };
   if (kind === 'pipes') return theme === 'wire' ? { title: 'Wire it up', how: 'Tap tiles to turn them. Carry the power from left to right.' } : { title: 'Fix the leak', how: 'Tap pipes to turn them. Carry the water from left to right.' };

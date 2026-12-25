@@ -318,6 +318,9 @@ export const LANDS = {
   ilva: land('Ilvany', 62, ['doru', 'khar', 'soll', 'vesh', 'tama']), khar: land('Kharos', 84, ['morv', 'aste', 'ilva', 'soll']), soll: land('Sollande', 100, ['aste', 'quil', 'vesh', 'ilva', 'khar']),
   vesh: land('Veshti', 92, ['soll', 'quil', 'ilva', 'orse']), quil: land('Quillon', 135, ['aste', 'soll', 'vesh']), aste: land('Astermark', 170, ['khar', 'soll', 'quil']),
 };
+// A villa in each country: dearer than anything near its price at home, and it rents better.
+const VILLA = { bell: 'Harbor townhouse', eska: 'Moor lodge', doru: 'Works director’s flat', pent: 'Lemon house', morv: 'Forest rectory', tama: 'Plantation house', ilva: 'White apartment', orse: 'Boathouse', khar: 'Walled garden', vesh: 'Party dacha', soll: 'Bay villa', quil: 'Glass penthouse', aste: 'Winter palace, a wing' };
+for (const [id, name] of Object.entries(VILLA)) { const k = LANDS[id].str / 16, down = Math.round(90000 * k ** 2.7 / 5000) * 5000; PROPS['v_' + id] = { name, land: id, value: down * 4, down, rent: Math.round(down * .029 / 50) * 50, upkeep: Math.round(down * .003 / 10) * 10, breaks: .03, repair: Math.round(down * .04 / 100) * 100 }; }
 export const WORLD = {
   army: 30, approval: 60, orders: 3, more: [.3, .6], // an extra order at each of these shares of world power
   lend: { held: .22, client: .16, ally: .14 }, count: { held: 1, client: 1, ally: .4 },

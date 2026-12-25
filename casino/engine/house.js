@@ -1,5 +1,6 @@
 // The house games, the races and the sportsbook. Every price here leans EDGE to the player, tables included.
 import { limit, stake, pay } from './casino.js';
+import { EVERY } from './config.js';
 import { r2, rand } from './life.js';
 
 const fail = (m) => { throw new Error(m); };
@@ -73,7 +74,11 @@ export const winChance = (f, i) => f.w[i] / f.w.reduce((a, b) => a + b, 0);
 export const placeChance = (f, i) => { const sum = f.w.reduce((a, b) => a + b, 0); return f.w.reduce((t, w, j) => (j === i ? t : t + w / sum * f.w[i] / (sum - w)), winChance(f, i)); };
 /** Total back per $1. */
 export const racePays = (f, key) => top(EDGE / (key[0] === 'w' ? winChance(f, +key[1]) : placeChance(f, +key[1])));
+/** In a life with a clock, races and games are only run on the big nights. Returns how many days away the next one is. */
+export const dark = (s) => (s.clock == null ? 0 : (EVERY - s.day % EVERY) % EVERY);
+const lit = (s) => { const n = dark(s); if (n) throw new Error(`Nothing is running. The next card is in ${n} day${n > 1 ? 's' : ''}.`); };
 export function race(s, bets) {
+  lit(s);
   const f = field(s), list = Object.entries(bets).filter(([, x]) => x > 0), total = bet(s, list.reduce((t, [, x]) => t + x, 0)), order = [], left = [0, 1, 2, 3, 4, 5];
   while (left.length) { let x = rand(s) * left.reduce((t, i) => t + f.w[i], 0), k = 0; while (k < left.length - 1 && (x -= f.w[left[k]]) > 0) k++; order.push(left.splice(k, 1)[0]); }
   const back = r2(list.reduce((t, [k, x]) => t + (order.indexOf(+k[1]) < (k[0] === 'w' ? 1 : 2) ? x * racePays(f, k) : 0), 0)); pay(s, back); s.casino.field = null; return { order, field: f, total, back };
@@ -89,6 +94,7 @@ export const legPays = (g, side) => Math.floor(LEG / g.p[side] * 100) / 100;
 export const slipPays = (card, legs) => Math.min(TOP, r2(Object.entries(legs).reduce((t, [i, side]) => t * legPays(card[i], side), 1)));
 /** legs: { game: side }, side 0 home, 1 away, 2 draw. All of them have to come in. */
 export function sports(s, amount, legs) {
+  lit(s);
   const card = slate(s), n = Object.keys(legs).length; if (!n) fail('Pick a winner first.'); const x = bet(s, amount);
   const results = card.map((g) => { const [, lo, span] = SPORT[g.sport], u = rand(s), side = u < g.p[0] ? 0 : u < g.p[0] + g.p[1] ? 1 : 2, a = lo + int(s, span), b = a + 1 + int(s, Math.max(1, Math.round(span / 2))); return { side, score: side === 2 ? [a, a] : side ? [a, b] : [b, a] }; });
   const won = Object.entries(legs).every(([i, side]) => results[i].side === side), m = slipPays(card, legs), back = won ? r2(x * m) : 0; pay(s, back); s.casino.slate = null; return { card, results, won, m, total: x, back };

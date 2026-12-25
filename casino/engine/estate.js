@@ -36,7 +36,7 @@ export function takeLot(s) { away(s); const t = s.land.lot || fail('Sold already
 /** Prices drift, and are pulled back towards normal. */
 function marketMove(s) {
   const L = s.land; L.was = L.index; L.index = Math.max(MARKET.low, Math.min(MARKET.high, Math.round((L.index + (rand(s) - .5) * 2 * MARKET.step + (1 - L.index) * .05) * 1000) / 1000)); for (const p of s.props) p.mkt = L.index;
-  const can = Object.keys(C.PROPS).filter((k) => C.PROPS[k].down >= 5000 && priceNow(s, k) <= Math.max(6000, s.clean * 1.5)); L.lot = rand(s) < LOT.chance && can.length ? can[Math.max(0, can.length - 1 - Math.floor(rand(s) * 3))] : null;
+  const can = Object.keys(C.PROPS).filter((k) => !C.PROPS[k].land && C.PROPS[k].down >= 5000 && priceNow(s, k) <= Math.max(6000, s.clean * 1.5)); L.lot = rand(s) < LOT.chance && can.length ? can[Math.max(0, can.length - 1 - Math.floor(rand(s) * 3))] : null;
 }
 /** What a rental would sell for, before any loan or repair. */
 export const worth = (p) => Math.round(C.PROPS[p.type].down * (p.mkt || 1) * (1 + ((p.redo || 0) * REDO.cost + (p.add || []).reduce((t, k) => t + BUILD[k].cost, 0)) * REDO.keeps));

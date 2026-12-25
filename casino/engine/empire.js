@@ -1,4 +1,5 @@
 // Motion (status), status buys, companies, credit and deals: the road from freedom to a trillion. No DOM.
+import { reach } from './abroad.js';
 import * as C from './config.js';
 import { taxShare, incomeBoost, mingle } from './family.js';
 import { liquidate, ruin } from './fate.js';
@@ -45,7 +46,7 @@ export const firmValue = (s) => Object.entries(s.firms).reduce((t, [id, n]) => t
 /** An average week from every company, after tax and any marriage boost. */
 export const firmNet = (s) => firmIncome(s) * flair(s) * incomeBoost(s) * (1 - firmTax(s) * taxShare(s));
 /** What your traits, and a child in the business, add to company profit. */
-export const flair = (s) => mod(s, 'biz') * helped(s, 'firm');
+export const flair = (s) => mod(s, 'biz') * helped(s, 'firm') * reach(s);
 export const firmIncome = (s) => Object.keys(s.firms).reduce((t, id) => t + forecast(s, id).profit, 0);
 export const firmTax = (s) => (law(s, 'tax') ? C.FIRM_TAX / 2 : C.FIRM_TAX);
 export const firmMax = (s) => (law(s, 'trust') ? C.FIRM_MAX * 2 : C.FIRM_MAX);

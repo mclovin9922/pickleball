@@ -7,7 +7,7 @@ const shift = (l, d) => { const b = band(l, Math.abs(d) * 2); return d > 0 ? b.s
 const shapes = new Map(), once = (k, f) => shapes.get(k) || shapes.set(k, f()).get(k);
 /** Paints the part of town P inside the region [x0, y0, x1, y1]. green is the colour of open ground this season. */
 export function ground(c, P, [x0, y0, x1, y1], green, winter) {
-  const hit = (x, y, r = 60) => x > x0 - r && x < x1 + r && y > y0 - r && y < y1 + r, id = P.n + ':', sea = P.sort === 'isle' || P.sort === 'bay' ? '#4f7f86' : '#4c6a70', flat = { neat: 1, flat: 1 };
+  const hit = (x, y, r = 60) => x > x0 - r && x < x1 + r && y > y0 - r && y < y1 + r, id = P.n + ':', sea = P.sea || (P.sort === 'isle' || P.sort === 'bay' ? '#4f7f86' : '#4c6a70'), flat = { neat: 1, flat: 1 };
   const waves = (area) => { const r = rng(P.n + 31); for (let i = 0; i < 1500; i++) { const x = r() * 3500, y = 200 + r() * 2400, k = 10 + r() * 26, a = r(); if (hit(x, y) && P.wet(x, y, 12)) pen(c, [[x, y], [x + k / 3, y - 3], [x + k * .7, y + 2], [x + k, y - 1]], a < .3 ? 'rgba(12,26,34,.3)' : 'rgba(220,236,236,.26)', 1.6); } };
   // open ground
   c.fillStyle = P.land ? sea : green; c.fillRect(x0 - 4, y0 - 4, x1 - x0 + 8, y1 - y0 + 8);

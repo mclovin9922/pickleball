@@ -82,7 +82,7 @@ test('the market: news is right about 72% of the time, bears fall, and a short g
 });
 test('rentals: renovation lifts rent and keeps most of its cost, and an agent fixes things', () => {
   const s = life({ clean: 1e5 }); L.buyProp(s, 'studio'); const p = s.props[0], r = Es.rentOf(s, p); assert.equal(r, 280); Es.redo(s, p.id); assert.equal(Es.rentOf(s, p), 336); assert.equal(Es.worth(p), 15000 * 1.105); Es.setAsk(s, p.id, 'high'); assert.ok(Es.rentOf(s, p) > 400); p.broken = true; Es.rentMonday(s); assert.equal(p.broken, true); Es.setAgent(s, true); Es.rentMonday(s); const c = s.clean; L.sellProp(s, p.id); assert.ok(s.clean > c + 15000);
-  const list = Object.values(C.PROPS); list.forEach((d, i) => { assert.ok(!i || d.down > list[i - 1].down); const y = (d.rent - d.upkeep) / d.down; assert.ok(y > .015 && y < .035, `${d.name} ${y}`); });
+  const list = Object.values(C.PROPS).filter((d) => !d.land); list.forEach((d, i) => { assert.ok(!i || d.down > list[i - 1].down); const y = (d.rent - d.upkeep) / d.down; assert.ok(y > .015 && y < .035, `${d.name} ${y}`); });
 });
 test('dates go by taste, a talk is once a day, and a backed career pays', () => {
   const s = life({ day: 6, clean: 1e5, partner: love() }); Kn.flesh(s); const p = s.partner; assert.equal(p.likes.length, 2); assert.ok(!p.likes.includes(p.hates)); p.bond = 40; Kn.goOut(s, p.likes[0]); assert.equal(p.bond, 62); assert.throws(() => Kn.goOut(s, 'walk')); Kn.talk(s); assert.throws(() => Kn.talk(s)); Kn.gift(s); assert.throws(() => Kn.gift(s)); const w = Kn.back(s); assert.equal(w, 306); const c = s.clean; Kn.kinMonday(s); assert.equal(s.clean, c + 306);

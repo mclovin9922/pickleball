@@ -50,6 +50,10 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 ## Working for it
 
 - Most shift games take ten seconds or so, and no game repeats inside a working week.
+- **The ends of the road (paper version).** Walk off the left side of town for the airport, off the right for the prison (`ui/zones.js`; `s.where` says which map you are on).
+  - The airport is open to look at; flights start once you pick a specialty at the end of chapter two (`engine/abroad.js`). Each of the 13 countries has its own town with a hotel, a freight office (smuggling routes, paid on Mondays, sometimes seized), a trade hall (an office there lifts every company you own), a villa agent (rentals sold nowhere else), a bar and an antique shop. The way home is free. You sleep in the hotel, and shifts at home do not wait.
+  - At the prison fence, Marlow Quill gives you a number. Call it from Contacts and headquarters gets prison runs, one a week (`engine/fence.js`): a phone, a parcel, a van, and in the end a person. How well you play decides whether you are paid, lose the goods or go inside.
+- The sports book and the horses only open on the big nights, every fifth day (paper version).
 - Monday to Friday is a shift a day, and every running crime needs its run every day. Pay is 60% of the rate for turning up, the rest for how well it went, and 10% on top for a perfect shift.
 - Wages arrive Friday, after tax. Bills are due Sunday night. Solid work leaves $200 to $650 a week, more in the top jobs. Bills stay level; only your home, things, pets and fines change them.
 - Short on Sunday: gamble, sell or borrow that night, or take a notice. On the third in a row, whatever you own is sold, cheapest first, until the bills are covered.

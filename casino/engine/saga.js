@@ -201,7 +201,7 @@ export function notReady(s) {
 }
 /** Buys the headquarters and closes the door on this district. Short of the cheapest one, the visitor lends it. */
 export function leave(s) {
-  away(s); const no = notReady(s); if (no) fail(no); if (tasks(s).length) fail('Finish today’s work first.'); const q = s.saga, k = q.knock, v = visitor(s), turn = turnCost(s), was = q.path;
+  away(s); const no = notReady(s); if (no) fail(no); if (tasks(s).length) fail('Finish today’s work first.'); s.where = null; const q = s.saga, k = q.knock, v = visitor(s), turn = turnCost(s), was = q.path;
   if (turn) { s.clean = r2(s.clean - turn); note(s, 'The price of becoming somebody else.', -turn, 'bill'); }
   const c = hqPrice(s, q.pick), pay = Math.min(c, Math.max(0, s.clean)); s.clean = r2(s.clean - pay); if (pay < c) { q.owe = { amount: r2((q.owe?.amount || 0) + (c - pay) * 1.5), to: v.name }; note(s, () => `${v.name} lent the rest. You owe ${usd(q.owe.amount)}, and they own a little of you.`, 0, 'bad'); }
   if (stage(s) && q.op.hold) q.built.push({ name: unit(s), weekly: Math.round(q.op.hold * SIZE[q.ch] * HOLD * .5) });
