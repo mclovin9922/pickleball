@@ -9,7 +9,7 @@ import { wheel } from './art.js';
 import * as X from '../engine/box.js';
 import { gym, poster, foeArt, guardArt, recordOf } from './box.js';
 import { street, homeArt, worldWidth, PLACE, placeOf, FEET, H } from './street.js';
-import { avatar, portrait, figure, bust, pet, modernise, LOOK, NAMES, randomLook } from './avatar.js';
+import { avatar, portrait, figure, bust, pet, modernise, LOOK, MORE, paperThumb, fullLook, NAMES, randomLook } from './avatar.js';
 import { play, about } from './games.js';
 import * as T from './tables.js';
 import * as Store from './store.js';
@@ -146,7 +146,7 @@ function paintTown(box) {
     ${w ? `<svg class="walker-at" viewBox="-60 -240 120 250" style="left:${(w.x - 41) * zoom}px;top:${(w.y - 166) * zoom}px;width:${83 * zoom}px;height:${172 * zoom}px"><a data-act="spot" data-v="" role="button" tabindex="0" aria-label="${St.spotName(s)}">${/dog/.test(s.spot.id) ? `<g transform="scale(1.3)">${pet('dog')}</g>` : avatar(who(s.day + 4), { mood: 60 })}<g class="pin" transform="translate(0 ${/dog/.test(s.spot.id) ? -80 : -208})"><circle r="21" fill="#e0b03c" stroke="#fff3d8" stroke-width="2.500"/><path d="M-3.500-13h7l-1.500 15h-4zM-3 6h6v6h-6z" fill="#241813"/></g></a></svg>` : ''}
     <svg id="walker" viewBox="-120 -200 240 210" style="width:${166 * zoom}px;height:${145 * zoom}px"><g id="me">${off && s.partner ? kin(s.partner.look, -50, .96, { walk: 1, mood: 40 + s.partner.bond / 2 }) : ''}${off && s.kid ? kin(s.kid.look, -88, .5, { walk: 1, mood: 70, child: true }) : ''}<ellipse rx="30" ry="6" opacity=".25"/>${s.pet ? `<g transform="translate(58 0)">${pet(s.pet)}</g>` : ''}<g id="flip">${avatar(s.who, look({ walk: 1, job: L.tasks(s).includes('job') ? L.job(s) : null }))}</g></g></svg>${far ? Tn.labels(s, zoom) : ''}</div>${!far && Tn.raining(s) ? '<div class="rain"></div>' : ''}
     <p class="bubble">${thought()}</p><div class="quick">${btn('home1', '', 'Home')}${btn('mapview', '', far ? 'Back to street' : 'Map')}</div>`;
-  Tn.hang(box); frameTown();
+  frameTown(); Tn.hang(box);
 }
 /** Puts you on the map and points the camera at you. */
 function frameTown() {
@@ -359,7 +359,24 @@ function ask(html, buttons, cls = '') {
 }
 const sure = async (title, text, yes) => (await ask(`<h2>${title}</h2><p>${text}</p>`, [['y', yes, 'red'], ['n', 'Never mind', 'pale']])) === 'y';
 
+const PARTS = { Body: [['build', 'Build', 1], ['height', 'Height', 1], ['skin', 'Skin']], Face: [['face', 'Shape'], ['nose', 'Nose'], ['eyes', 'Eyes'], ['iris', 'Eye color'], ['brows', 'Brows'], ['mouth', 'Mouth'], ['ears', 'Ears'], ['lines', 'Lines']], Hair: [['hair', 'Style'], ['hairColor', 'Color'], ['beard', 'Beard']], Extras: [['hat', 'Hat'], ['glasses', 'Glasses'], ['jewel', 'Jewelry'], ['mark', 'Marks']], Clothes: [['coat', 'Coat', 1], ['top', 'Color'], ['pattern', 'Pattern', 1], ['neck', 'Neck', 1], ['trou', 'Trousers']] };
+/** The character maker on the paper page: every choice is a picture of you with it on. */
+function designPaper(who, title, done, hint) {
+  who = { name: NAMES[Math.floor(Math.random() * NAMES.length)], ...(who.skin ? fullLook(who) : randomLook()), ...who }; let tab = 'Face', sub = Object.fromEntries(Object.entries(PARTS).map(([k, v]) => [k, v[0][0]])), mood = 60;
+  const stand = () => figure(who, { mood }) + bust(who, { mood }), tiles = () => { const [k, , whole] = PARTS[tab].find((x) => x[0] === sub[tab]), sw = MORE[k][0][0] === '#'; return MORE[k].map((v, i) => `<button class="${sw ? 'dye' : 'opt'}" data-k="${k}" data-i="${i}" aria-pressed="${who[k] === v}" aria-label="${sw ? `Color ${i + 1}` : v}" ${sw ? `style="background:${v}"` : ''}>${sw ? '' : `<img alt="" src="${paperThumb({ ...who, hat: k === 'hair' ? 'none' : who.hat, [k]: v }, whole)}"><span>${cap(v)}</span>`}</button>`).join(''); };
+  return new Promise((ok) => {
+    const nav = () => `<div class="tabs2 n5">${Object.keys(PARTS).map((k) => `<button data-t="${k}" aria-pressed="${k === tab}">${k}</button>`).join('')}</div><div class="subs">${PARTS[tab].map(([k, n]) => `<button data-s="${k}" aria-pressed="${k === sub[tab]}">${n}</button>`).join('')}</div>`;
+    modal.innerHTML = `<div class="sheet maker fine" role="dialog" aria-modal="true"><h2>${title}</h2>${hint ? `<p class="soft">${hint}</p>` : ''}<div class="look"><div class="stand">${stand()}</div><label class="nm"><span>Name</span><input id="nm" maxlength="14" autocomplete="off" value="${esc(who.name)}"></label></div><div class="pick"><nav>${nav()}</nav><div class="opts">${tiles()}</div></div><div class="foot"><button class="pale" data-r>Surprise me</button><button data-ok>${done}</button></div></div>`;
+    const q = (x) => modal.querySelector(x), focus = (x) => q(x)?.focus({ preventScroll: true }); app.inert = true;
+    modal.oninput = (e) => { who.name = e.target.value; };
+    modal.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const { k, i, t, s: part } = b.dataset;
+      if ('ok' in b.dataset) { who.name = who.name.trim() || 'Remy'; modal.innerHTML = ''; modal.onclick = modal.oninput = null; app.inert = false; return ok(who); }
+      if (t) tab = t; else if (part) sub[tab] = part; else if ('r' in b.dataset) Object.assign(who, randomLook()); else { who[k] = MORE[k][+i]; for (const x of modal.querySelectorAll('.opts button')) x.setAttribute('aria-pressed', x === b); }
+      if (!t && !part) q('.stand').innerHTML = stand(); if (t || part) { q('nav').innerHTML = nav(); focus(t ? `[data-t="${t}"]` : `[data-s="${part}"]`); } if (!k) { q('.opts').innerHTML = tiles(); if (t || part) { q('.opts').scrollTop = 0; q('.opts [aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }); } } };
+  });
+}
 function design(who, title, done, hint = '') { // the character creator
+  if (PAPER) return designPaper(who, title, done, hint);
   who = { name: NAMES[Math.floor(Math.random() * NAMES.length)], ...randomLook(), ...who };
   const step = (k, label) => `<div class="step"><span>${label}</span><button class="pale" data-k="${k}" data-d="-1" aria-label="Previous ${label}">‹</button><b>${cap(who[k])}</b><button class="pale" data-k="${k}" data-d="1" aria-label="Next ${label}">›</button></div>`;
   const row = (k, label) => `<div class="sw"><span>${label}</span>${LOOK[k].map((c, i) => `<button data-k="${k}" data-i="${i}" style="background:${c}" aria-label="${label} ${i + 1}" aria-pressed="${who[k] === c}"></button>`).join('')}</div>`;
@@ -397,7 +414,7 @@ async function begin(first) {
   if (PAPER) await ask(`<div class="line-up">${PARADE.map(([w, x]) => figure(w, { mood: x })).join('')}</div><h1>Clean Money</h1>
     <p><b>You are 21, with one bag and a bad address.</b> There are nine kinds of people who get out of the Flats. The kingpin, the tycoon, the champion, the thief, the one everybody votes for.</p><p>Work for it, gamble for it, steal it or marry it. Sooner or later somebody knocks on your door and asks which one you are. Then the years go by, and you find out if you were right.</p>`, [['ok', 'Start a life', 'red']], 'start overture');
   const who = await design({}, 'Who are you?', 'That’s me', !Store.works() ? 'This browser is blocking saves, so this life will be lost when you close the game.' : first === true ? 'Lives are saved in this browser only. Already have one? Open the game where you last played it.' : '');
-  const cheat = !!s?.cheat; s = L.newLife(seed(), who); s.id = seed().toString(36); s.cheat = cheat; if (SAGA) Sg.begin(s); await origin(); await spinJob(); draw(); if (SAGA) { await pending(); draw(); } toast(PAPER ? 'Tap the street to walk, or hold to keep going.' : 'Hold either side of your character to walk.');
+  const cheat = !!s?.cheat; s = L.newLife(seed(), who); s.id = seed().toString(36); s.cheat = cheat; if (SAGA) Sg.begin(s); await origin(); await spinJob(); draw(); if (SAGA) { await pending(); draw(); } if (!PAPER) toast('Hold either side of your character to walk.');
 }
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 async function spinJob() {

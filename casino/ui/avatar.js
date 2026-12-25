@@ -1,7 +1,8 @@
 // The player's character: adult proportions, flat shading, light from the left.
 // Drawn large (650 units tall, feet at 0,0) and scaled down to 172 units by avatar().
 import { PAPER } from './cut.js';
-import { paperAvatar } from './cast.js';
+import { paperAvatar, paperThumb, fullLook, MORE } from './cast.js';
+export { paperThumb, fullLook, MORE };
 export const LOOK = {
   build: ['lean', 'broad', 'curvy'],
   skin: ['#e8c3a6', '#d9a47c', '#bd8257', '#94603b', '#6b4229', '#452a1c'],
@@ -10,8 +11,9 @@ export const LOOK = {
   extra: ['none', 'stubble', 'beard', 'moustache', 'glasses', 'earrings'],
   top: ['#23282c', '#5a1c1a', '#2b3f38', '#26354a', '#6a4a2f', '#55585a', '#8a7a5f'],
 };
+if (PAPER) for (const k of ['build', 'skin', 'hair', 'hairColor', 'top']) LOOK[k] = MORE[k]; // the paper people have more of everything
 export const NAMES = ['Remy', 'Jules', 'Sasha', 'Marlow', 'Vince', 'Dana', 'Ari', 'Noor', 'Dorian', 'Lena', 'Cole', 'Frankie', 'Ines', 'Roman'];
-export const randomLook = () => Object.fromEntries(Object.entries(LOOK).map(([k, v]) => [k, v[Math.floor(Math.random() * v.length)]]));
+export const randomLook = () => Object.fromEntries(Object.entries(PAPER ? { ...LOOK, ...MORE } : LOOK).map(([k, v]) => [k, PAPER && v[0] === 'none' && Math.random() < .55 ? v[0] : v[Math.floor(Math.random() * v.length)]]));
 
 const mix = (c, t, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - k) + t * k).toString(16).padStart(2, '0')).join('');
 const dark = (c, k = .3) => mix(c, 0, k), light = (c, k = .15) => mix(c, 255, k);
@@ -70,8 +72,8 @@ export function avatar(w, o = {}) {
    ${o.box ? '' : `<g class="arm l">${arm(-1)}</g>`}<g transform="translate(0 -562)${o.child ? ' scale(1.5)' : ''}">${head(w, m, hat ? hat(coat ? '#2a5560' : c) : '')}</g>${o.box ? ring(1) + ring(-1) : ''}</g>`;
 }
 export const portrait = (w, o) => `<svg class="face" viewBox="${PAPER ? '-30 -188 66 74' : '-15.500 -182 31 36'}" aria-hidden="true">${avatar(w, o)}</svg>`;
-export const figure = (w, o) => `<svg class="figure" viewBox="${PAPER ? '-48 -194 96 200' : '-36 -190 72 196'}" aria-hidden="true"><ellipse rx="25" ry="4" fill="#000" opacity=".4"/>${avatar(w, o)}</svg>`;
-export const bust = (w, o) => `<svg class="figure" viewBox="${PAPER ? '-46 -194 92 100' : '-34 -190 68 74'}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${avatar(w, PAPER ? { ...o, near: 1 } : o)}</svg>`;
+export const figure = (w, o) => `<svg class="figure" viewBox="${PAPER ? '-48 -210 96 216' : '-36 -190 72 196'}" aria-hidden="true"><ellipse rx="25" ry="4" fill="#000" opacity=".4"/>${avatar(w, o)}</svg>`;
+export const bust = (w, o) => `<svg class="figure" viewBox="${PAPER ? '-46 -206 92 112' : '-34 -190 68 74'}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${avatar(w, PAPER ? { ...o, near: 1 } : o)}</svg>`;
 export const pet = (k) => (k === 'cat'
   ? '<g><path d="M-13 0Q-16-15-7-23L3-24Q12-14 11 0Z" fill="#2b2724"/><path d="M9-3Q22-2 21-14 20-20 24-22" fill="none" stroke="#2b2724" stroke-width="3.400" stroke-linecap="round"/><path d="M-13-28L-13-39-7-34H0L5-39 6-28Q4-20-3.500-20-11-20-13-28Z" fill="#363029"/><path d="M-9.500-29l4 1.500-3.500 1.300zM2.500-29l-4 1.500 3.500 1.300z" fill="#d3b04c"/><path d="M-13 0v-3h7v3zM2 0v-3h7v3z" fill="#1c1917"/></g>'
   : '<g><path d="M13-17Q22-19 23-28" fill="none" stroke="#8a6238" stroke-width="3.600" stroke-linecap="round"/><path d="M-12 0V-13Q-14-24-4-23L9-22Q17-21 16-11L17 0H11L9-8-4-8-6 0Z" fill="#8a6238"/><path d="M9-22Q17-21 16-11L17 0H11L9-8Q14-14 9-22Z" fill="#6a4927"/><path d="M-12-6h6v6h-8q-1-3 2-3zM11-3h6v3h-7z" fill="#d9c3a0"/><path d="M-20-36Q-19-43-10-42-1-41-1-32-1-22-9-21-15-20-17-24-27-23-27-28-26-32-20-33Z" fill="#9a7043"/><path d="M-27-28Q-26-32-19-31-15-27-17-24-27-23-27-28Z" fill="#d9c3a0"/><path d="M-8-41Q2-42 2-30 2-22-3-23-8-25-9-33Z" fill="#4a301a"/><path d="M-28-31q4-2 5 1-2 3-5 1z" fill="#120c08"/><circle cx="-15" cy="-34" r="1.500" fill="#120c08"/><path d="M-14-22L-3-23V-19.500L-13-18.500Z" fill="#8c2a22"/></g>');
@@ -80,5 +82,6 @@ export const pet = (k) => (k === 'cat'
 export function modernise(w) {
   const rgb = (c) => [1, 3, 5].map((i) => parseInt(String(c).slice(i, i + 2), 16) || 0), far = (a, b) => rgb(a).reduce((t, v, i) => t + (v - rgb(b)[i]) ** 2, 0), old = { short: 'crop', curly: 'waves', bun: 'updo' };
   for (const [k, list] of Object.entries(LOOK)) if (!list.includes(w[k])) w[k] = list[0][0] === '#' ? [...list].sort((a, b) => far(a, w[k]) - far(b, w[k]))[0] : list.includes(old[w[k]]) ? old[w[k]] : k === 'build' ? 'broad' : list[0];
+  if (PAPER) for (const [k, list] of Object.entries(MORE)) if (w[k] !== undefined && !list.includes(w[k])) delete w[k];
   return w;
 }

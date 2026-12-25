@@ -15,7 +15,11 @@ const seedOf = (p) => Math.round(p.reduce((n, [x, y]) => n * 1.7 + x * 3 + y * 7
 export function rough(p, amt = 1.1, step = 34) { const r = rng(seedOf(p)), out = []; p.forEach(([x, y], i) => { const [X, Y] = p[(i + 1) % p.length], n = Math.max(1, Math.round(Math.hypot(X - x, Y - y) / step)); for (let k = 0; k < n; k++) { const f = k / n; out.push([x + (X - x) * f + (r() - .5) * amt * 2, y + (Y - y) * f + (r() - .5) * amt * 2]); } }); return out; }
 const trace = (c, p) => { c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
 export function cut(c, pts, col, o = {}) {
-  const p = o.neat ? pts : rough(pts, o.amt ?? 1.1, o.step); c.save();
+  const p = o.neat ? pts : rough(pts, o.amt ?? 1.1, o.step), B = bounds(p);
+  if (!o.print && !o.edge && B[2] - B[0] < 15 && B[3] - B[1] < 15) { // scraps: too small for grain or a soft shadow, and there are thousands of them
+    if (!o.flat) { const d = o.lift ?? 1; c.save(); c.translate(1.2 * d, 1.9 * d); trace(c, p); c.fillStyle = 'rgba(12,9,8,.32)'; c.fill(); c.restore(); } trace(c, p); c.fillStyle = col; c.fill(); if (!o.flat) { c.strokeStyle = 'rgba(255,248,232,.16)'; c.lineWidth = .8; c.stroke(); } return p;
+  }
+  c.save();
   if (!o.flat) { const d = o.lift ?? 1; c.shadowColor = 'rgba(12,9,8,.5)'; c.shadowBlur = 5 * d * K; c.shadowOffsetX = 1.6 * d * K; c.shadowOffsetY = 2.8 * d * K; }
   trace(c, p); c.fillStyle = col; c.fill(); c.restore(); c.save(); trace(c, p); c.clip(); if (o.print) PRINT[o.print](c, bounds(p), col, o); const g = c.createPattern(paper(), 'repeat'); c.scale(.55, .55); c.fillStyle = g; const [a, b, x, y] = bounds(p); c.fillRect(a / .55, b / .55, (x - a) / .55, (y - b) / .55); c.restore();
   if (!o.flat || o.edge) { trace(c, p); c.strokeStyle = 'rgba(255,248,232,.2)'; c.lineWidth = .9; c.stroke(); } return p;
@@ -38,3 +42,10 @@ const PRINT = {
   slate: (c, [a, b, x, y], col) => lines(c, mix(col, '#0c0e12', .35), 1.1, (g) => { for (let v = b, n = 0; v < y; v += 12, n++) { g.moveTo(a, v); g.lineTo(x, v); for (let u = a + (n % 2) * 9; u < x; u += 18) { g.moveTo(u, v); g.lineTo(u, v + 12); } } }),
   check: (c, [a, b, x, y], col) => lines(c, mix(col, '#e8dcc0', .2), 1, (g) => { for (let u = a; u < x; u += 9) { g.moveTo(u, b); g.lineTo(u, y); } for (let v = b; v < y; v += 9) { g.moveTo(a, v); g.lineTo(x, v); } }),
 };
+
+/** A pen line. pts is a list of points, or several lists. */
+export const ink = (c, pts, col, w = 1, o = {}) => { c.save(); c.strokeStyle = col; c.lineWidth = w; c.lineCap = o.cap || 'round'; c.lineJoin = 'round'; if (o.dash) c.setLineDash(o.dash); c.beginPath(); for (const l of Array.isArray(pts[0][0]) ? pts : [pts]) l.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); c.restore(); };
+/** Draw only on a piece that is already cut. */
+export const on = (c, p, f) => { c.save(); trace(c, p); c.clip(); f(c); c.restore(); };
+/** A flat shape with no paper of its own: shade, light, a stain. */
+export const wash = (c, p, col) => { c.fillStyle = col; trace(c, p); c.fill(); };

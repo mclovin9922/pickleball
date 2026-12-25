@@ -196,7 +196,8 @@ The walk-up is a room, not a dashboard (`ui/room.js`), and every building on the
 `paper.html` is the chapters game in a cut-paper, stop-motion skin with its own save (`clean-money-paper-life`). `data-paper` on `#app` turns it on; without it nothing changes.
 
 - `ui/kit.js` cuts card: rough edges, grain, printed patterns, shadows. `ui/cast.js` turns a character's look into a paper puppet in profile, three frames for walking. `avatar()` returns these on the paper page.
-- `ui/town.js` lays out the town (three streets, two cross roads), finds routes and says what you are standing next to. `ui/facades.js` paints the buildings once each and keeps the canvases.
+- `ui/town.js` lays out the town (three streets, two cross roads), finds routes and says what you are standing next to. `ui/facades.js` paints the buildings and street furniture once each. Drawings turn into plain images when finished; live canvases made walking slow.
+- `ui/decor.js` paints the wall and floor of each room as one sheet. `MORE` in `ui/cast.js` lists every choice in the character maker (`designPaper` in `ui/main.js`); saves without those fields still work.
 - `ui/cut.js` gives the drawn rooms a rough card edge. `paper.css` goes over `style.css`.
 - You walk by tapping, holding or using the arrow keys. Jail and the government road still use the old one-line street.
 
