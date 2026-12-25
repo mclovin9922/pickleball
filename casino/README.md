@@ -190,3 +190,7 @@ This replaces the V1 spec's economy.
 The walk-up is a room, not a dashboard (`ui/room.js`), and every building on the street has an inside (`ui/places.js`). Objects in a room open the panels; `WHERE` says which building a panel belongs to, and `ACT.go` in `ui/main.js` walks there first. What is in your pocket (bills, contacts, your page, you) opens anywhere. Prison, the run and the presidency keep their own screens. Homes above the walk-up still use the street screen.
 - **Prison:** one day inside is a season outside.
 - **Roulette:** 48 to 1, but 12 numbers a spin at most. Riverside limits are $2,500 to $7,500 by house.
+
+## The map test
+
+`map.html` is a separate test of a new look: a city seen from above, drawn on canvas by `map/city.js` and run by `map/main.js`. It has its own save slot (`clean-money-map`) and its own small economy. It borrows the rooms, characters and engine, and changes none of them. Cities keep a fixed layout until you hold all six, which unlocks design mode.
