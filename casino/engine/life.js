@@ -20,6 +20,7 @@ import { newTurf, turfNight } from './turf.js';
 import { checkPolitics, politicsMonday } from './politics.js';
 import { worldMonday } from './world.js';
 import { eraMonday } from './era.js';
+import { homeOf, sagaMonday, sagaMorning } from './saga.js';
 import { firmValue, dealValue, empireMonday, upkeep, level, perks } from './empire.js';
 
 export const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
@@ -38,7 +39,7 @@ export function rand(s) {
 }
 
 /** Everything added since the first saves. New lives and old ones both start from here. */
-const newBits = () => ({ tonight: null, id: '', arch: null, traits: [], skill: newSkill(), aim: null, aims: [], aimed: 0, people: newPeople(), career: newCareer(), tale: null, spot: null, later: [], told: {}, flags: {}, lead: 0, shade: 0, rush: 0, heist: null, cool: 0, ahead: null, rackets: {}, lines: [], agent: false, kids: [], cheat: false, known: {}, charge: null, probation: 0, heat2: 0, cop: false, hits: 0, hitDay: 0, fear: 0, men: [], jail: null, fugitive: false, times: 0, escapes: 0, scored: 0, legacy: 0, land: { index: 1, was: 1, lot: null } });
+const newBits = () => ({ tonight: null, id: '', arch: null, traits: [], skill: newSkill(), aim: null, aims: [], aimed: 0, people: newPeople(), career: newCareer(), tale: null, spot: null, later: [], told: {}, flags: {}, lead: 0, shade: 0, rush: 0, heist: null, cool: 0, ahead: null, rackets: {}, lines: [], agent: false, kids: [], cheat: false, known: {}, charge: null, probation: 0, heat2: 0, cop: false, hits: 0, hitDay: 0, fear: 0, men: [], jail: null, fugitive: false, times: 0, escapes: 0, scored: 0, legacy: 0, land: { index: 1, was: 1, lot: null }, saga: null });
 export function newLife(seed, who = {}) {
   const s = {
     v: 2, seed: seed >>> 0, rng: seed | 0, day: 1, who, clean: 0, roll: 0, quit: false, earned: 0,
@@ -69,7 +70,7 @@ export const dirtyTotal = (s) => r2(s.dirty.drug + s.dirty.gun + s.dirty.loose);
 export const debt = (s) => r2(s.props.reduce((t, p) => t + p.loan, 0));
 export const propValue = (s) => r2(s.props.reduce((t, p) => t + worth(p), 0));
 export const stockValue = (s) => (s.market ? r2(Object.entries(s.market.pos).reduce((t, [k, p]) => t + p.shares * s.market.price[k], shortsValue(s))) : 0);
-export const netWorth = (s) => r2(s.clean + s.casino.chips + propValue(s) + C.HOMES[s.home].down + stockValue(s) + firmValue(s) + thingValue(s) + dealValue(s) - s.credit - debt(s) - s.owed - (s.shark?.owe || 0) - s.sharkOffer);
+export const netWorth = (s) => r2(s.clean + s.casino.chips + propValue(s) + homeOf(s).down + stockValue(s) + firmValue(s) + thingValue(s) + dealValue(s) - s.credit - debt(s) - s.owed - (s.shark?.owe || 0) - s.sharkOffer - (s.saga?.owe?.amount || 0));
 const thingValue = (s) => s.things.reduce((t, id) => t + C.THINGS[id].cost * C.RESALE.thing, 0);
 export const loanRate = (s) => perks(s).loan;
 export const maxLoan = (p) => Math.floor(worth(p) * C.LOAN.ltv);
@@ -92,7 +93,7 @@ export const gameFor = (s, task) => { const list = task === 'job' ? job(s).play 
 export function bills(s) {
   const roll = s.quit || !s.roll ? 1 : s.roll, gross = C.JOBS[roll - 1].gross; // out of work, you live as cheaply as the lowest job
   const base = gross * (1 - taxRate(gross)) - C.BILLS.left(roll, gross * (1 - taxRate(gross)));
-  const home = C.HOMES[s.home], degree = roll === 23 || (roll >= 26 && roll !== 29);
+  const home = homeOf(s), degree = roll === 23 || (roll >= 26 && roll !== 29);
   const parts = [[s.home ? 'Mortgage and upkeep' : roll < 10 ? 'Rent, shared flat' : 'Rent', .46], ['Groceries', .16], [roll < 10 ? 'Bus pass' : 'Car and fuel', .14], ['Power and water', .08], ['Phone and internet', .05], [degree ? 'Student loan' : 'Health insurance', .11]];
   const out = parts.map(([name, share]) => ({ name, amount: Math.round(base * share * mod(s, 'bills')) }));
   out[0].amount += home.extra;
@@ -154,7 +155,7 @@ export function quitJob(s) {
 /** Move to a better or cheaper home. The current one's down payment goes towards it. */
 export function moveHome(s, to) {
   away(s);
-  const from = C.HOMES[s.home], h = C.HOMES[to] || fail('No such home.'); if (to === s.home) fail('You already live there.');
+  if (s.saga) fail('Moving on takes an invitation.'); const from = C.HOMES[s.home], h = C.HOMES[to] || fail('No such home.'); if (to === s.home) fail('You already live there.');
   const cost = h.down - from.down; if (cost > 0) need(s, cost);
   s.clean = r2(s.clean - cost); feel(s, to > s.home ? 20 : -15); s.home = to;
   note(s, `Moved to ${h.area}. ${h.line}`, -cost, 'home');
@@ -284,7 +285,7 @@ export function sleep(s) {
   if (s.sharkOffer) fail('Someone is waiting for your answer.');
   if (s.offer) fail('There is an offer to answer.');
   if (s.matter) fail('Something is on your desk.'); if (s.jailed.length) fail('One of your runners is in a cell.'); if (s.raid) fail('There are people at the gate.'); if (s.box.card) fail('There is a contract to answer.'); if (hunted(s)) fail('Someone is at the door.');
-  if (billsNight(s)) fail('The bills are due tonight.');
+  if (billsNight(s)) fail('The bills are due tonight.'); if (s.saga?.queue.length || s.saga?.jump) fail('Somebody is waiting for you.');
   for (const slot of ['drug', 'gun']) if (s.ops[slot] && opReady(s, s.ops[slot]) && !s.done[slot] && (s.quit || hands(s, slot) !== null)) {
     const o = C.OPS[s.ops[slot].tier], pay = r2(topDay(s, slot) * quality(Math.max(s.quit ? C.FREEDOM.crew : 0, hands(s, slot) || 0)) * (1 - cut(s))); s.dirty[slot] = r2(s.dirty[slot] + pay); note(s, `Your people handled the ${o.name.toLowerCase()}.`, pay, 'dirty');
   }
@@ -297,6 +298,7 @@ export function sleep(s) {
     const ids = Object.keys(C.EVENTS).filter((k) => { const e = C.EVENTS[k]; return !(e.once && s.seen.includes(k)) && !(e.noPet && s.pet) && !(e.partner && !s.partner) && level(s) >= (e.min || 0) && level(s) <= (e.max ?? 99) && s.seen.at(-1) !== k; });
     s.event = ids[Math.floor(rand(s) * ids.length)] || null; if (s.event) s.seen.push(s.event); if (s.seen.length > 40) s.seen = [...new Set(s.seen)];
   }
+  sagaMorning(s);
   if (!s.hasty) taleMorning(s); else { s.tale = null; s.spot = null; }
 }
 /** The next net worth milestone reached, if any, as its name. Call after money moves; each is reported once. */
@@ -306,7 +308,7 @@ export function upgrade(s) {
   s.record ??= s.log.filter((l) => /^Busted\.|the police saw it/.test(l.text)).length; // older saves kept no count, so read it from the feed
   for (const [k, v] of Object.entries({ home: 0, things: [], buzz: 0, firms: {}, biz: {}, bizq: null, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), box: newBox(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {}, past: false, pol: null, matter: null, office: false, world: null, table: 0, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, era: null, crown: !!s.world?.won, ...newBits() })) s[k] ??= v; s.id ||= `${s.day}-${s.rng}`; s.trade = { ...newTrade(), ...s.trade }; if (s.box.camp) s.box.trainer = true; delete s.box.camp; for (const [k, v] of Object.entries(newBox())) s.box[k] ??= v; if (s.office && (s.ops.drug || s.ops.gun)) shutDown(s); mend(s); flesh(s); return s; }
 function monday(s) {
-  rakebackMonday(s);
+  rakebackMonday(s); sagaMonday(s);
   eraMonday(s); if (s.over) return; worldMonday(s); politicsMonday(s); pageMonday(s); empireMonday(s); sharkMonday(s); if (s.over) return;
   for (const slot of ['drug', 'gun']) {
     const op = s.ops[slot]; if (!op) continue;

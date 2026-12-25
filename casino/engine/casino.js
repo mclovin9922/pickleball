@@ -6,6 +6,7 @@ import { mod } from './self.js';
 import { tableMood } from './fate.js';
 import { SLOT, HOMES, ODDS, NUMBER, CHEAT, WAR, WATCH } from './config.js';
 import { r2, rand, dirtyTotal, note, usd } from './life.js';
+import { homeOf, night } from './saga.js';
 
 const fail = (m) => { throw new Error(m); };
 export const bankroll = (s) => r2(dirtyTotal(s) + s.casino.chips + s.clean);
@@ -23,7 +24,7 @@ export function leave(s) {
   if (s.casino.war) fail('Settle your war hand first.'); if (s.casino.run) fail('Finish the round you are in first.');
   const barred = shownOut(s), won = upTonight(s), out = s.casino.chips, diff = r2(bankroll(s) - s.casino.start);
   s.clean = r2(s.clean + out); s.table = r2(s.table + diff); tableMood(s, diff, s.casino.start);
-  s.casino = { inside: false, chips: 0, bj: null, war: null }; s.tonight = { day: s.day, home: s.home, won, out: barred };
+  night(s, won, barred); s.casino = { inside: false, chips: 0, bj: null, war: null }; s.tonight = { day: s.day, home: s.home, won, out: barred };
   note(s, () => `${barred ? `${HOMES[s.home].casino} called you an advantage player and asked you to leave,` : 'Left the casino'} ${diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(diff))}.`, out, 'casino');
   return { out, diff, barred, won };
 }
@@ -34,7 +35,7 @@ export function rakebackMonday(s) {
   if (back) { s.clean = r2(s.clean + back); note(s, 'Rakeback from the casino on last week’s losses.', back, 'casino'); }
 }
 /** The house limit: the most you may put on one round. Doubling and splitting may go past it. */
-export const maxBet = (s) => Math.round(HOMES[s.home].max * perks(s).limit * (law(s, 'gaming') ? 5 : 1));
+export const maxBet = (s) => Math.round(homeOf(s).max * perks(s).limit * (law(s, 'gaming') ? 5 : 1));
 export const limit = (s, x) => { if (shownOut(s)) fail('They have stopped dealing to you. Cash out.'); if (x > maxBet(s)) fail(`The limit at ${HOMES[s.home].casino} is ${usd(maxBet(s))} a round.`); };
 /** Dirty money goes first, then chips already won, then clean cash. */
 export function stake(s, amount) {
@@ -70,6 +71,7 @@ export function covers(key, n) {
   }
   return key[0] === 'd' ? Math.ceil(n / 12) === +key[1] : (n - 1) % 3 + 1 === +key[1];
 }
+export const COVER = 12; // most numbers one spin can cover, in chapters
 export const isInside = (key) => /^n\d/.test(key);
 export const oddsOf = (key) => (isInside(key) ? NUMBER - 1 : /^[dc]\d/.test(key) ? 2 : 1);
 /** Total returned per $1 on `key` when the ball lands on n. */
@@ -77,6 +79,7 @@ export const returns = (key, n) => (covers(key, n) ? oddsOf(key) + 1 : n === 0 &
 export function roulette(s, bets) {
   const list = Object.entries(bets).filter(([, a]) => a > 0), total = r2(list.reduce((t, [, a]) => t + a, 0));
   for (const inside of [true, false]) limit(s, r2(list.reduce((t, [k, a]) => t + (isInside(k) === inside ? a : 0), 0))); // each side of the table has its own limit
+  if (s.saga && list.filter(([k]) => isInside(k)).length > COVER) fail(`Riverside rules: ${COVER} numbers a spin.`);
   stake(s, total);
   const n = Math.floor(rand(s) * 37);
   const back = r2(list.reduce((t, [k, a]) => t + a * returns(k, n), 0));

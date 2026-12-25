@@ -6,6 +6,7 @@ import { level, motionBase, firmValue } from './empire.js';
 import { dropFirm } from './biz.js';
 import { mod } from './self.js';
 import { worth } from './estate.js';
+import { homeOf } from './saga.js';
 
 const F = C.FAMILY, pick = (s, a) => a[Math.floor(rand(s) * a.length)];
 /** Share of normal tax you pay, and what your weekly income is multiplied by. */
@@ -61,7 +62,7 @@ export function part(s, why = 'You ended it') {
   for (const id of other(firms)) { dropFirm(s, id); lost.push(C.FIRMS[id].name); }
   const things = other([...s.things].sort((a, b) => C.THINGS[b].cost - C.THINGS[a].cost)); s.things = s.things.filter((t) => !things.includes(t)); lost.push(...things.map((t) => C.THINGS[t].name));
   const places = other([...s.props, ...(s.home ? [null] : [])].sort((a, b) => val(s, b) - val(s, a)));
-  for (const x of places) { if (x) { s.props = s.props.filter((q) => q !== x); lost.push(C.PROPS[x.type].name); } else { lost.push(C.HOMES[s.home].name); s.home = 0; } }
+  for (const x of places) { if (x) { s.props = s.props.filter((q) => q !== x); lost.push(C.PROPS[x.type].name); } else { lost.push(homeOf(s).name); s.home = 0; } }
   if (s.market) for (const x of Object.values(s.market.pos)) { x.shares /= 2; x.cost = r2(x.cost / 2); }
   if (s.market) for (const x of Object.values(s.market.short || {})) { x.shares /= 2; x.stake = r2(x.stake / 2); }
   for (const d of s.deals) d.stake = r2(d.stake / 2);
@@ -69,7 +70,7 @@ export function part(s, why = 'You ended it') {
   note(s, `${why}. ${p.name} divorced you and took half of everything.`, -half, 'bad');
   return { name: p.name, cash: half, lost };
 }
-const val = (s, x) => (x ? worth(x) - x.loan : C.HOMES[s.home].down);
+const val = (s, x) => (x ? worth(x) - x.loan : homeOf(s).down);
 /** Each night: the bond fades, faster when you are low or have slipped below the status they met you at. */
 export function familyNight(s) {
   const p = s.partner; if (!p) return; const was = p.bond;

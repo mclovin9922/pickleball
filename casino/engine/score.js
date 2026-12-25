@@ -3,6 +3,7 @@ import { r2, rand, note, away, need, fail, feel, usd, week, tasks, hoursLeft, sp
 import { caught } from './fate.js';
 import { mod, learn } from './self.js';
 import { RACKETS, points, running, weeklyOf } from './racket.js';
+import { openContracts } from './saga.js';
 
 const c = (name, line, take, years, risk, heat, needs, game, o = {}) => ({ name, line, take, years, risk, heat, needs, game, ...o });
 /** `needs` is [skill, level]. `feeds` lists rackets that pay you more for the goods. `clean` money needs no washing. */
@@ -36,9 +37,9 @@ export function doScore(s, id, play) {
   spend(s, 1); s.scored = s.day; warm(s, x.heat); learn(s, x.needs?.[0] || 'nerve', .25); learn(s, 'nerve', .1);
   if (rand(s) < risk) { const fine = Math.round(x.take * .1); s.court += fine; note(s, `${x.name}: caught in the act.`, 0, 'bad'); caught(s, x.name, x.years); return { got: 0, years: x.years, fine }; }
   const got = play < .3 ? 0 : r2(full * (.4 + .6 * play)); if (!got) { feel(s, -4); note(s, `${x.name}: it fell apart, and you ran.`, 0, 'crime'); return { got }; }
-  if (x.clean) s.clean = r2(s.clean + got); else s.dirty.loose = r2(s.dirty.loose + got); note(s, `${x.name}: done.`, got, x.clean ? 'good' : 'dirty'); return { got, clean: !!x.clean };
+  if (s.saga) s.saga.scores++; if (x.clean) s.clean = r2(s.clean + got); else s.dirty.loose = r2(s.dirty.loose + got); note(s, `${x.name}: done.`, got, x.clean ? 'good' : 'dirty'); return { got, clean: !!x.clean };
 }
-export const noHit = (s) => { const [, , nerve] = target(s); return s.office ? 'Not in this job.' : s.skill.nerve < nerve - 1e-9 ? `Needs ${nerve} Nerve. You have ${(Math.floor(s.skill.nerve * 10) / 10).toFixed(1)}.` : s.day < s.hitDay ? `Nobody calls for another ${s.hitDay - s.day} day${s.hitDay - s.day > 1 ? 's' : ''}.` : tasks(s).length ? 'After today’s work.' : s.evening || hoursLeft(s) < 2 ? 'It needs two hours of the evening.' : ''; };
+export const noHit = (s) => { const [, , nerve] = target(s); return s.office ? 'Not in this job.' : s.saga ? (openContracts(s) ? 'Your contracts are on the chapter page.' : 'Nobody trusts you with that yet.') : s.skill.nerve < nerve - 1e-9 ? `Needs ${nerve} Nerve. You have ${(Math.floor(s.skill.nerve * 10) / 10).toFixed(1)}.` : s.day < s.hitDay ? `Nobody calls for another ${s.hitDay - s.day} day${s.hitDay - s.day > 1 ? 's' : ''}.` : tasks(s).length ? 'After today’s work.' : s.evening || hoursLeft(s) < 2 ? 'It needs two hours of the evening.' : ''; };
 export const hitRisk = (s, play = .8) => Math.min(.8, target(s)[3] * heatX(s) * mod(s, 'bust') * (1.8 - play));
 export function doHit(s, play) {
   away(s); const no = noHit(s); if (no) fail(no); const [name, pay] = target(s), risk = hitRisk(s, play); spend(s, 2); s.hitDay = s.day + HIT.rest; warm(s, HIT.heat); learn(s, 'nerve', .5);

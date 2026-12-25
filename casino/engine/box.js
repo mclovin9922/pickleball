@@ -6,6 +6,7 @@ import { follow } from './page.js';
 import { caught } from './fate.js';
 import { defence } from './turf.js';
 import { mod } from './self.js';
+import { purseMod } from './saga.js';
 
 const X = C.BOX;
 export const newBox = () => ({ speed: X.start, power: X.start, guard: X.start, joined: false, last: 0, tier: 0, up: 0, belt: false, def: 0, w: 0, l: 0, ko: 0, hurt: 0, ban: 0, card: null, trainer: false, hunt: null, burnt: 0 });
@@ -35,7 +36,7 @@ export function hireTrainer(s) { away(s); if (s.box.trainer) fail('You already h
 export function trainerNight(s) { if (s.box.trainer && !s.office && !trained(s) && rating(s) < 100) learn(s, weakest(s), X.trainer.score); }
 
 // ---- fight night
-export const nextPurse = (s) => { const b = s.box; return Math.round((b.belt ? X.champ.purse * X.champ.grow ** b.def : tierOf(s).purse) * draw(s)); };
+export const nextPurse = (s) => { const b = s.box; return Math.round((b.belt ? X.champ.purse * X.champ.grow ** b.def : tierOf(s).purse) * draw(s) * purseMod(s)); };
 /** A following sells tickets: up to half as much again at a million followers. */
 export const draw = (s) => 1 + Math.min(.5, Math.log10(1 + s.page.followers) / 12);
 export const winOdds = (s, str = s.box.card?.str) => Math.max(.03, Math.min(.97, 1 / (1 + 10 ** ((str - rating(s)) / 18))));

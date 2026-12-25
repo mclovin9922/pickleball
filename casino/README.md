@@ -174,3 +174,14 @@ Company profits are taxed at 20%, so marriage still matters after quitting.
 A scripted player in `engine/bots.js` (`mogul`) is free around week 21 and a trillionaire around week 153, helped by the laws it passes. It takes every deal, and never uses credit or gambles beyond washing cash.
 
 This replaces the V1 spec's economy.
+
+## Chapters (private build)
+
+`chapters.html` is the same game with `data-saga` on `#app`. It has its own save slot (`clean-money-chapters`) and sets `s.saga`; without that flag every hook in the shared engine does nothing, so `index.html` plays as before. To publish it, serve `chapters.html` as `index.html`.
+
+- **Calendar:** 2 weeks a season, 4 seasons a year (56 days), starting at 21. Seasons change odds through `mod()`. Children age on the same calendar.
+- **Chapter 1 (The Flats) and 2 (Riverside):** any three of five goals bring the knock; one can be bought. Then path, test, house, people, plan, and the jump (`engine/saga.js`, `engine/memories.js`, `ui/saga.js`). Chapter 2 ends by choosing a specialty. Chapter 3 is not built.
+- **Paths:** kingpin (with planned contracts), tycoon, athlete, celebrity, thief, high roller. Each has its own chapter 2 goals and wakes up with something running.
+- **Pace:** scripted players knock around week 5 to 9 and finish chapter 2 around week 14 to 39, slowest on the celebrity path.
+- **Prison:** one day inside is a season outside.
+- **Roulette:** 48 to 1, but 12 numbers a spin at most. Riverside limits are $2,500 to $7,500 by house.

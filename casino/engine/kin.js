@@ -36,7 +36,7 @@ export function back(s) { away(s); flesh(s); const p = s.partner; if (!p?.marrie
 
 // ---- children
 export const STAGES = [[0, 'Baby'], [8, 'Child'], [24, 'Teenager'], [42, 'Grown up']];
-export const weeksOld = (s, k) => Math.floor((s.day - k.born) / 7) + (k.head || 0);
+export const weeksOld = (s, k) => Math.floor((s.day - k.born) / (s.saga ? 28 : 7)) + (k.head || 0);
 export const stage = (s, k) => STAGES.filter(([n]) => weeksOld(s, k) >= n).length - 1;
 export const kids = (s) => [s.kid, ...(s.kids || [])].filter(Boolean);
 export const SCHOOL = [['Public school', 0, .05], ['Tutors', 150, .12], ['Private academy', 2500, .22]];

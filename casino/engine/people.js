@@ -1,6 +1,7 @@
 // Eight people who remember what you did: trust, favours, and the rival who keeps score. No DOM.
 import { r2, rand, note, away, fail, feel, usd, week, tasks, work, hoursLeft, spend, job, netWorth } from './life.js';
 import { mod, learn } from './self.js';
+import { lived } from './saga.js';
 
 const p = (name, role, about, look, favour, gives) => ({ name, role, about, look, favour, gives });
 const L = (build, skin, hair, hairColor, extra, top) => ({ build, skin, hair, hairColor, extra, top });
@@ -38,7 +39,7 @@ export function askFavour(s, k) {
   s.market.tip = week(s); note(s, 'Crane showed you his hand, for once.', 0, 'stock'); return 'Look at the market. You can see Monday.';
 }
 /** What the rival is worth. He never sleeps, and he never has a bad month. */
-export const craneWorth = (s) => Math.round(4000 * 1.075 ** Math.min(260, week(s)));
+export const craneWorth = (s) => Math.round(4000 * 1.075 ** Math.min(260, lived(s)));
 /** People drift towards forgetting you, slowly, and what you do is noticed. */
 export function peopleMonday(s) {
   for (const k in s.people) { const q = s.people[k]; if (!q.gone && q.rang < week(s) - 3 && q.trust > 40) q.trust = r2(q.trust - 1); }

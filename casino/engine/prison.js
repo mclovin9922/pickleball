@@ -11,6 +11,7 @@ import { kinMonday } from './kin.js';
 import { eraMonday } from './era.js';
 import { lose } from './career.js';
 import { manOf, weeklyTake } from './racket.js';
+import { newsFromHome } from './saga.js';
 
 export const SEASONS = 4, ACTS = 2;
 const w = (name, line, good, pay, game) => ({ name, line, good, pay, game });
@@ -93,7 +94,7 @@ export function riot(s, play) {
 }
 
 // ---- time
-/** One season inside is one week outside. Whoever minds your affairs keeps half of what they make. */
+/** One season inside is one week outside, or in chapters the whole season, with news from home. Whoever minds your affairs keeps half of what they make. */
 function outside(s) {
   s.day += 7; s.paidWeek = week(s); if (s.shark) s.shark.due += 7; s.hitDay = 0; const had = s.clean, quiet = s.quiet; s.quiet = true;
   eraMonday(s); if (!s.over) { empireMonday(s); rentMonday(s); marketMonday(s); kinMonday(s); } s.quiet = quiet; s.offer = null; s.bizq = null;
@@ -103,7 +104,7 @@ function outside(s) {
 }
 /** Lights out: searches, your people's takings, and one season closer. Returns what happened. */
 export function lightsOut(s) {
-  const j = inside(s), out = { found: false, free: false }; outside(s); if (s.over) return out;
+  const j = inside(s), out = { found: false, free: false }; outside(s); if (s.saga && !s.over) { outside(s); s.saga.gone += 2; newsFromHome(s); } if (s.over) return out;
   for (const k of running(s)) { const x = r2(hustlePay(s, k) / 2); s.dirty.loose = r2(s.dirty.loose + x); j.earned = r2(j.earned + x); j.infamy = clamp(j.infamy + 1); j.watch = clamp(j.watch + 3); }
   if (running(s).length) note(s, 'Your people inside kept things moving.', running(s).reduce((t, k) => t + hustlePay(s, k) / 2, 0), 'dirty');
   if (!j.hole && rand(s) < j.watch / (j.leader ? 500 : 250)) { out.found = true; j.hole = 1; j.watch = clamp(j.watch - 40); j.good = clamp(j.good - 20); j.infamy = clamp(j.infamy + 3); j.shivs = Math.max(0, j.shivs - 2); if (!j.life) { j.left += 2; j.total += 2; } feel(s, -8); note(s, `Guards tore the cell apart. The hole${j.life ? '' : ', and six more months'}.`, 0, 'bad'); }

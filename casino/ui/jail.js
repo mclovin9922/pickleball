@@ -5,13 +5,14 @@ import * as Lw from '../engine/law.js';
 import { avatar, portrait } from './avatar.js';
 import { who } from './trade.js';
 import { act, meter } from './you.js';
+import { seasonOf, ageOf } from '../engine/saga.js';
 
 const { usd } = L, pc = (x) => Math.round(x * 100) + '%', esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const UNIFORM = { title: 'Inmate', top: '#b5642f', hat: null };
 export const JPLACE = { cell: 150, jwork: 430, canteen: 700, jyard: 990, visit: 1270, gate: 1520 }, JWIDTH = 1660;
 export const JNAME = { cell: 'Your cell', jwork: 'Workshops', canteen: 'Canteen', jyard: 'The yard', visit: 'Visiting room', gate: 'The gate' };
 const SEASON = ['Spring', 'Summer', 'Autumn', 'Winter'];
-export const when = (j) => `Year ${Math.floor((j.turn - 1) / 4) + 1}`, season = (j) => SEASON[(j.turn - 1) % 4];
+export const when = (j) => `Year ${Math.floor((j.turn - 1) / 4) + 1}`, season = (j, s) => (s?.saga ? `${seasonOf(s).name}, age ${ageOf(s)}` : SEASON[(j.turn - 1) % 4]);
 const left = (s) => (s.jail.life ? 'Life' : `${P.span(P.seasonsLeft(s))} left`);
 
 // ---- the yard
@@ -46,7 +47,7 @@ export function jailThought(s) {
   if (j.watch > 60) return 'That guard has walked past four times.'; if (j.turn === 1) return 'Do not look scared.'; if (j.rat) return 'They know I talked.';
   return j.life ? ['They are not going to let me out. So I will have to.', 'Everyone here is afraid of someone.', 'Build a name. Then use it.'][j.turn % 3] : ['Do the time. Do not let it do you.', 'Another season down.', 'Keep my head down, or make a name?'][j.turn % 3];
 }
-export const jailHud = (s) => ({ under: s.jail.leader ? 'Runs Blackmere' : s.jail.life ? 'Serving life' : 'Inmate', day: `<b>${when(s.jail)}</b><span>${season(s.jail)}, Blackmere</span><button data-act="go" data-v="visit">${left(s)}</button>` });
+export const jailHud = (s) => ({ under: s.jail.leader ? 'Runs Blackmere' : s.jail.life ? 'Serving life' : 'Inmate', day: `<b>${when(s.jail)}</b><span>${season(s.jail, s)}${s.saga ? '' : ', Blackmere'}</span><button data-act="go" data-v="visit">${left(s)}</button>` });
 export const jailGoal = (s) => { const j = s.jail, bar = j.life || j.infamy > 40; return `<div class="goal"><span>${bar ? 'Infamy' : 'Time served'} <b>${bar ? Math.floor(j.infamy) : pc(1 - j.left / j.total)}</b></span><i><u style="width:${bar ? j.infamy : (1 - j.left / j.total) * 100}%"></u></i><span><b>${bar ? (j.leader ? 'The riot' : 'Take over') : 'Released'}</b>${bar ? ', 100' : `, ${P.span(P.seasonsLeft(s))}`}</span></div>`; };
 export const jailPrimary = (s) => { const j = s.jail; return j.hole ? act('lightsout', '', `Sit it out, ${j.hole} season${j.hole > 1 ? 's' : ''} in the hole`, false, 'main') : `${act('quietyear', '', 'A quiet year', false, 'pale')}${act('lightsout', '', j.acts ? `Lights out, ${j.acts} thing${j.acts > 1 ? 's' : ''} undone` : 'Lights out', false, 'main')}`; };
 export const jailDock = (s) => { const j = s.jail, f = P.foeOf(s), free = j.acts > 0 && !j.hole; return [['jwork', 'Work', `${Math.round(j.good)} behaviour`, free && !j.life], ['canteen', 'Hustle', `${Math.floor(j.infamy)} infamy`, free && j.life], ['jyard', 'The yard', f ? f[0] : 'All beaten', free && P.canLead(s)], ['cell', 'Your cell', j.watch ? `${Math.round(j.watch)}% watched` : 'Nobody looking', j.watch > 55], ['visit', 'Visiting', s.partner ? s.partner.name : 'Lawyer', false], ['gate', 'The gate', j.leader ? 'Plan the riot' : 'Shut', P.riotReady(s)]]; };

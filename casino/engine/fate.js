@@ -9,6 +9,7 @@ import { worth } from './estate.js';
 import { shortValue } from './market.js';
 import { kidSkill } from './kin.js';
 import { r2, rand, note, away, need, fail, feel, usd, week, debt, netWorth, newLife, stockValue, weekday } from './life.js';
+import { homeOf } from './saga.js';
 
 const X = C.STRESS;
 /** What wears you down each night, as [reason, mood]. The home screen lists the same reasons. */
@@ -41,7 +42,7 @@ export function liquidate(s, target) {
   for (const id of s.things) lots.push([C.THINGS[id].cost * C.RESALE.thing, C.THINGS[id].name, () => { s.things = s.things.filter((t) => t !== id); }]);
   for (const p of s.props) lots.push([Math.max(0, r2(worth(p) - p.loan - (p.broken ? C.PROPS[p.type].repair : 0))), C.PROPS[p.type].name, () => { s.props = s.props.filter((q) => q !== p); }]);
   if (!s.credit) for (const id of Object.keys(s.firms)) for (let i = 0; i < s.firms[id]; i++) lots.push([(C.FIRMS[id].cost + (i === s.firms[id] - 1 ? spent(s, id) : 0)) * C.RESALE.firm, C.FIRMS[id].name, () => dropFirm(s, id)]);
-  if (s.home) lots.push([C.HOMES[s.home].down, C.HOMES[s.home].name, () => { s.home = 0; }]);
+  if (s.home) lots.push([homeOf(s).down, homeOf(s).name, () => { s.home = 0; }]);
   lots.sort((a, b) => a[0] - b[0]); const sold = [];
   for (const [v, name, go] of lots) { if (s.clean >= target) break; go(); s.clean = r2(s.clean + v); sold.push(name); }
   if (sold.length) { feel(s, -15); note(s, `Sold to cover your debts: ${sold.slice(0, 4).join(', ').toLowerCase()}${sold.length > 4 ? ` and ${sold.length - 4} more` : ''}.`, 0, 'bad'); }

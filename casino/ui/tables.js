@@ -48,7 +48,7 @@ function roulette(s) {
   for (let n = 1; n <= 36; n++) h += cell('n' + n, 'n ' + (K.colour(n) === 'red' ? 'r' : 'k'), n, `--r:${Math.floor((n - 1) / 3)};--c:${(n - 1) % 3}`);
   for (let i = 0; i < 3; i++) h += cell('d' + (i + 1), 'd', label('d' + (i + 1)), `--i:${i}`) + cell('c' + (i + 1), 'c', '2:1', `--i:${i}`);
   h += [['low', '1-18'], ['even', 'Even'], ['red', '<i class="dia"></i>'], ['black', '<i class="dia k"></i>'], ['odd', 'Odd'], ['high', '19-36']].map(([k, l], i) => cell(k, 'e', l, `--i:${i}`)).join('');
-  return `<div class="hist" aria-label="Last numbers">${T.hist.length ? T.hist.map((n) => `<i class="${K.colour(n)}">${n}</i>`).join('') : '<span>Last numbers show here</span>'}</div><div class="board">${h}</div>${message(s, sum(b) ? 'Ready when you are.' : `Numbers pay ${NUMBER - 1} to 1. On zero, outside bets pay double.`)}${rail(s)}`;
+  return `<div class="hist" aria-label="Last numbers">${T.hist.length ? T.hist.map((n) => `<i class="${K.colour(n)}">${n}</i>`).join('') : '<span>Last numbers show here</span>'}</div><div class="board">${h}</div>${message(s, sum(b) ? 'Ready when you are.' : `Numbers pay ${NUMBER - 1} to 1. ${s.saga ? `${K.COVER} at most.` : 'On zero, outside bets pay double.'}`)}${rail(s)}`;
 }
 
 const say = (c) => { const v = K.handValue(c); return (v.soft && v.total < 21 ? 'soft ' : '') + v.total; };
@@ -100,6 +100,7 @@ export function floor(s) {
 function place(s, k, v) {
   const b = bets(), money = dirtyTotal(s) - sum(b), most = Math.min(room(s, k), left(s)); let x = +v;
   if (v === 'max') x = money > 0 ? Math.min(most, r2(money)) : most;
+  if (s.saga && T.game === 'roulette' && K.isInside(k) && !b[k] && Object.keys(b).filter((y) => b[y] && K.isInside(y)).length >= K.COVER) throw new Error(`${K.COVER} numbers a spin is the most they allow.`);
   if (left(s) <= 0 || x > left(s)) throw new Error(`You only have ${usd(K.bankroll(s))} to play with.`);
   if (room(s, k) <= 0 || x > room(s, k)) throw new Error(isSide(k) ? `Side bets stop at ${usd(K.sideMax(s))} each.` : T.game === 'roulette' ? `The limit is ${usd(cap(s))} on ${K.isInside(k) ? 'numbers' : 'outside bets'}.` : `The limit here is ${usd(cap(s))} a round.`);
   T.past.push({ ...b }); b[k] = r2((b[k] || 0) + x); T.drop = k;

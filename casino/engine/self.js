@@ -2,6 +2,7 @@
 import { careerMods } from './career.js';
 import * as C from './config.js';
 import { r2, note, need, away, fail, feel, netWorth } from './life.js';
+import { seasonMods } from './saga.js';
 
 // `mod` multiplies: wage, crime, bust, biz, rent, bills, price, stress, drift (daily mood loss), fade (how fast love cools), meet, box, fans, trust, rake, raid.
 // `add`: hours an evening, heist (readiness), luck (every skill check).
@@ -31,7 +32,7 @@ export const TRAITS = {
   numbers: t('Head for numbers', '+8% company profit', '-10% crime pay', { biz: 1.08, crime: .9 }),
   soft: t('Soft heart', '+30% trust, and love fades slower', '15% more busts', { trust: 1.3, fade: .8, bust: 1.15 }),
 };
-const each = (s) => [ARCH[s.arch], ...(s.traits || []).map((k) => TRAITS[k]), careerMods(s)].filter(Boolean);
+const each = (s) => [ARCH[s.arch], ...(s.traits || []).map((k) => TRAITS[k]), careerMods(s), seasonMods(s)].filter(Boolean);
 export const mod = (s, k) => each(s).reduce((x, q) => x * (q.mod[k] ?? 1), 1);
 export const add = (s, k) => each(s).reduce((x, q) => x + (q.add[k] || 0), 0);
 /** Sets the background and traits, and the skills that come with the background. */
