@@ -1,6 +1,6 @@
 // Your page: one post a day, followers, sponsors, and what happens when the wrong post goes viral. No DOM.
 import * as C from './config.js';
-import { r2, rand, note, away, fail, week } from './life.js';
+import { r2, rand, note, away, fail, week, seize, owe } from './life.js';
 import { opYears } from './law.js';
 import { caught, tell } from './fate.js';
 import { incomeBoost } from './family.js';
@@ -24,8 +24,8 @@ export function post(s, risky) {
   const text = lines[Math.floor(rand(s) * lines.length)];
   g.last = s.day; g.posts = [{ day: s.day, text, gain, viral, busted, likes: Math.round((g.followers + 2 * gain) * (.2 + rand(s) * .5) * (viral ? 9 : 1)) + 1 }, ...g.posts].slice(0, 12);
   if (busted) {
-    const slot = ops[Math.floor(rand(s) * ops.length)], o = C.OPS[s.ops[slot].tier], lost = s.dirty[slot], years = opYears(s, slot);
-    s.ops[slot] = null; s.heat[slot] = 0; s.dirty[slot] = 0; const gone = strip(s); s.fines = { amount: (s.fines?.amount || 0) + o.fine, weeks: P.fineWeeks }; caught(s, `Running ${o.name.toLowerCase()}`, years);
+    const slot = ops[Math.floor(rand(s) * ops.length)], o = C.OPS[s.ops[slot].tier], lost = seize(s, slot), years = opYears(s, slot);
+    s.ops[slot] = null; s.heat[slot] = 0; const gone = strip(s); s.fines = { amount: (s.fines?.amount || 0) + o.fine, weeks: P.fineWeeks }; caught(s, `Running ${o.name.toLowerCase()}`, years);
     note(s, `Your post went viral, and the police saw it. The ${o.name.toLowerCase()} operation is shut down.`, -lost, 'bad');
     tell(s, { kind: 'raid', op: o.name, lost, fine: o.fine, gone });
   } else note(s, `${viral ? 'Your post went viral' : 'Posted to your page'}. ${gain.toLocaleString('en-US')} new followers.`, 0, viral ? 'good' : 'home');
@@ -36,7 +36,7 @@ export function post(s, risky) {
 export function follow(s, gain, viral = false) {
   const g = s.page, deals = []; g.followers = Math.min(P.max, g.followers + gain);
   while (nextDeal(s) && g.followers >= nextDeal(s).at) {
-    const d = nextDeal(s); g.deal++; deals.push(d); s.clean = r2(s.clean + d.bonus); note(s, `${d.brand} signed you: ${d.at.toLocaleString('en-US')} followers.`, d.bonus, 'good');
+    const d = nextDeal(s); g.deal++; deals.push(d); owe(s, 'clean', d.bonus); note(s, `${d.brand} signed you: ${d.at.toLocaleString('en-US')} followers. Paid on Monday.`, d.bonus, 'good');
   }
   if (viral || deals.length) tell(s, { kind: 'page', gain: viral ? gain : 0, bonus: deals.reduce((t, d) => t + d.bonus, 0), brand: deals.at(-1)?.brand, weekly: deals.at(-1)?.weekly });
 }

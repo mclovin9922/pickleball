@@ -15,7 +15,7 @@ test('social: one post a day, repeats and fakery cost reach, and the trend pays'
   s.day++; assert.equal(N.comments(s).length, 0); while (N.trending(s) === 'life') s.day++; const one = N.pull(s, 'life'); s.net.run = 3; assert.ok(N.pull(s, 'life') < one); assert.throws(() => N.share(s, 'love', 0), /nothing like/);
 });
 test('social: going live, adverts and likes each have a limit', () => {
-  const s = life(); assert.match(N.noLive(s), /Needs/); s.page.followers = 5000; const was = s.clean; N.goLive(s); assert.ok(s.clean > was); assert.match(N.noLive(s), /Once/);
+  const s = life(); assert.match(N.noLive(s), /Needs/); s.page.followers = 5000; N.goLive(s); assert.ok(s.pot.clean > 0); assert.match(N.noLive(s), /Once/);
   const a = N.advert(s), real = s.net.real; assert.ok(a.pay > 0); N.answerAd(s, true); assert.ok(s.net.real < real); assert.equal(N.advert(s), null);
   const w = N.wall(s); if (w.length) { const p = s.people[w[0].id].trust; N.like(s, w[0].id); N.like(s, w[0].id); assert.ok(s.people[w[0].id].trust - p < 1.5); }
 });

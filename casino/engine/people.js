@@ -22,13 +22,13 @@ export function sway(s, k, d) { const q = s.people[k]; if (!q || q.gone) return;
 export const known = (s, k) => !s.people[k].gone && !(k === 'boss' && !job(s)) && !(k === 'teddy' && !job(s) && !s.quit);
 export const FAVOUR = { need: 60, cost: 18, call: 7 };
 export function ring(s, k) {
-  away(s); const q = s.people[k]; if (!known(s, k)) fail('They do not pick up.'); if (q.rang === week(s)) fail('You already caught up this week.'); if (tasks(s).length) fail('After work.'); if (s.evening || hoursLeft(s) < 1) fail('Too late to call.');
-  q.rang = week(s); spend(s, 1); sway(s, k, FAVOUR.call); learn(s, 'charm', .12); feel(s, 4); s.social = s.day; note(s, `Caught up with ${PEOPLE[k].name}.`, 0, 'home');
+  away(s); const q = s.people[k]; if (!known(s, k)) fail('They do not pick up.'); if (q.rungOn === s.day) fail('You already caught up today.'); if (tasks(s).length) fail('After work.'); if (s.evening || hoursLeft(s) < 1) fail('Too late to call.');
+  q.rang = week(s); q.rungOn = s.day; spend(s, 1); sway(s, k, FAVOUR.call); learn(s, 'charm', .12); feel(s, 4); s.social = s.day; note(s, `Caught up with ${PEOPLE[k].name}.`, 0, 'home');
 }
 /** Why a favour is not on offer, or ''. */
-export const noFavour = (s, k) => { const q = s.people[k]; return !known(s, k) ? 'Gone.' : q.asked === week(s) ? 'Once a week is enough.' : q.trust < FAVOUR.need ? `Needs ${FAVOUR.need} trust.` : k === 'boss' && !tasks(s).includes('job') ? 'Only on a working day, before your shift.' : k === 'crane' && !s.market ? 'Only once you trade.' : ''; };
+export const noFavour = (s, k) => { const q = s.people[k]; return !known(s, k) ? 'Gone.' : q.asked === s.day ? 'Once a day is enough.' : q.trust < FAVOUR.need ? `Needs ${FAVOUR.need} trust.` : k === 'boss' && !tasks(s).includes('job') ? 'Only on a working day, before your shift.' : k === 'crane' && !s.market ? 'Only once you trade.' : ''; };
 export function askFavour(s, k) {
-  away(s); const no = noFavour(s, k); if (no) fail(no); const q = s.people[k]; q.asked = week(s); q.trust = r2(q.trust - FAVOUR.cost);
+  away(s); const no = noFavour(s, k); if (no) fail(no); const q = s.people[k]; q.asked = s.day; q.trust = r2(q.trust - FAVOUR.cost);
   if (k === 'boss') { work(s, .8); return 'Paid, and nobody clocked you in.'; }
   if (k === 'teddy') { const x = Math.round(Math.max(200, Math.min(20000, netWorth(s) * .04)) / 50) * 50; s.clean = r2(s.clean + x); note(s, 'Teddy lent you some money.', x, 'good'); return `${usd(x)}, no questions.`; }
   if (k === 'okafor') { feel(s, 22); s.stress = Math.max(0, s.stress - 15); s.social = s.day; note(s, 'Dinner at Mrs. Okafor’s table. Seconds were not optional.', 0, 'home'); return 'Seconds were not optional.'; }

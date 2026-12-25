@@ -34,18 +34,18 @@ test('a mail carrier keeps $325 to $425 of a solid week', () => {
 });
 test('no sleep until the shift and the run are done; weekends are off', () => {
   const s = life({ clean: 1200 }); L.startOp(s, 'weed'); assert.deepEqual(L.tasks(s), ['job', 'drug']); assert.throws(() => L.sleep(s));
-  L.work(s, .5); assert.throws(() => L.sleep(s)); L.runOp(s, 'drug', 1); assert.equal(L.dirtyTotal(s), 120); assert.throws(() => L.work(s, 1)); L.sleep(s); assert.equal(s.day, 2);
+  L.work(s, .5); assert.throws(() => L.sleep(s)); L.runOp(s, 'drug', 1); assert.equal(L.dirtyTotal(s), 0); assert.equal(s.pot.drug, 120); assert.throws(() => L.work(s, 1)); L.sleep(s); assert.equal(s.day, 2);
   assert.deepEqual(L.tasks(life({ day: 6 })), []);
 });
 test('better work pays more, and pay lands on Friday after tax', () => {
   const pay = (x) => L.work(life(), x); assert.equal(pay(0), 154.8); assert.ok(pay(.5) < pay(.9)); assert.equal(pay(1), 283.8);
   const s = life({ day: 5, earned: 920 }); L.work(s, 0); assert.equal(s.clean, L.r2(1074.8 * .83)); assert.equal(s.earned, 0);
 });
-test('setup delay, sloppy heat, and a bust that hits one operation and the bills', () => {
-  const s = life({ clean: 2500, day: 6 }); L.startOp(s, 'acid'); assert.deepEqual(L.tasks(s), []); L.sleep(s); assert.deepEqual(L.tasks(s), ['drug']);
+test('ready the same day, sloppy heat, and a bust that hits one operation and the bills', () => {
+  const s = life({ clean: 2500, day: 6 }); L.startOp(s, 'acid'); s.day = 7; assert.deepEqual(L.tasks(s), ['drug']);
   L.runOp(s, 'drug', .1); near(L.bustChance(s, 'drug'), .06, 1e-9, 'heat');
   s.paidWeek = 1; s.dirty.loose = 9; for (let i = 0; ; i++) if (L.rand({ rng: i }) < .06) { s.rng = i; break; }
-  L.sleep(s); assert.equal(s.dirty.drug, 0); assert.equal(s.dirty.loose, 9); assert.ok(s.ops.drug); assert.ok(L.bills(s).some((b) => b.name === 'Court fine' && b.amount === 250));
+  L.sleep(s); assert.equal(s.dirty.drug + s.pot.drug, 0); assert.equal(s.dirty.loose, 9); assert.ok(s.ops.drug); assert.ok(L.bills(s).some((b) => b.name === 'Court fine' && b.amount === 250));
 });
 test('bills: Sunday gate, late fee, forced sale on the third notice, and no creep', () => {
   const s = life({ day: 7, clean: 100 }), due = L.billsTotal(s); assert.throws(() => L.sleep(s)); assert.throws(() => L.payBills(s));
@@ -62,7 +62,7 @@ test('property: rent, breakage until repaired, loan interest and seizure', () =>
 });
 test('quitting needs $100,000 clean; then the market opens, shifts stop and a crew makes the runs', () => {
   const s = life({ clean: 99999, ops: { drug: { tier: 'weed', start: 1 }, gun: null } }); assert.throws(() => L.quitJob(s)); assert.throws(() => L.buyStock(s, 'GRID', 1)); assert.throws(() => L.sleep(s));
-  s.clean = 100000; L.quitJob(s); assert.deepEqual(L.tasks(s), []); L.buyStock(s, 'GRID', 500); L.sellStock(s, 'GRID', Infinity); assert.equal(s.clean, 100000); L.sleep(s); assert.equal(s.dirty.drug, 96);
+  s.clean = 100000; L.quitJob(s); assert.deepEqual(L.tasks(s), []); L.buyStock(s, 'GRID', 500); L.sellStock(s, 'GRID', Infinity); assert.equal(s.clean, 100000); L.sleep(s); assert.equal(s.pot.drug, 96);
   const u = life({ roll: 0, clean: 100000 }); assert.throws(() => L.buyStock(u, 'GRID', 1)); L.quitJob(u); L.buyStock(u, 'GRID', 1);
   for (const c of Object.values(C.STOCK_CLASSES)) near(c.table.reduce((t, [, p]) => t + p, 0), 1, 1e-9, 'odds');
 });
@@ -203,9 +203,9 @@ test('posting: once a day, the right gains, viral odds, a bust, and a fine that 
 test('sponsors sign at each milestone, pay a bonus once, and the weekly fee steps up', () => {
   for (const [from, bonus, weekly] of [[99, 1000, 100], [999, 5000, 200], [2499, 10000, 300], [4999, 10000, 400], [9999, 10000, 500], [99999, 1e6, 50000], [999999, 5e7, 2e6]]) {
     const deal = C.PAGE.deals.findIndex((d) => d.at === from + 1), s = life({ clean: 0, page: { followers: from, last: 0, deal, posts: [] } }); Pg.post(s, false);
-    assert.equal(s.clean, bonus); assert.equal(s.alert.weekly, weekly); Pg.pageMonday(s); assert.equal(s.clean, bonus + weekly); s.day++; Pg.post(s, false); assert.equal(s.clean, bonus + weekly);
+    assert.equal(s.pot.clean, bonus); assert.equal(s.alert.weekly, weekly); Pg.pageMonday(s); assert.equal(s.clean, weekly); s.day++; Pg.post(s, false); assert.equal(s.pot.clean, bonus);
   }
-  const s = life({ clean: 0, page: { followers: 2499, last: 0, deal: 0, posts: [] } }); Pg.post(s, false); assert.equal(s.clean, 16000); assert.equal(s.page.deal, 3);
+  const s = life({ clean: 0, page: { followers: 2499, last: 0, deal: 0, posts: [] } }); Pg.post(s, false); assert.equal(s.pot.clean, 16000); assert.equal(s.page.deal, 3);
   assert.deepEqual(Pg.reach(life(), 'safe'), [3, 8]); const big = life({ page: { followers: 50000, last: 0, deal: 5, posts: [] } }); assert.deepEqual(Pg.reach(big, 'risky'), [265, 425]); assert.deepEqual(Pg.reach(big, 'safe'), [153, 308]);
   const old = life(); delete old.page; delete old.fines; L.upgrade(old); Pg.post(old, false);
 });
@@ -231,8 +231,8 @@ test('politics opens at a billion with the right Motion, and never before', () =
   const things = ['suit', 'diver', 'coupe', 'chrono', 'saloon', 'canvas', 'super', 'skeleton', 'yacht', 'stable', 'heli', 'jet', 'master', 'club'];
   for (const [o, open] of [[{ clean: 5e8, things: things.slice(0, 13) }, false], [{ clean: 9e9, things: [] }, false], [{ clean: 9e9, things }, true]]) { const s = rich({ pol: null, ...o }); Q.checkPolitics(s); assert.equal(!!s.pol, open); assert.equal(!!s.alert, open); }
 });
-test('influence: once a week each, and laws need enough of it', () => {
-  const s = rich(); s.pol.influence = 0; Q.donate(s); Q.gala(s); assert.equal(s.pol.influence, C.POLITICS.donate.gain + C.POLITICS.gala.gain); assert.ok(s.evening); assert.throws(() => Q.donate(s), /this week/); s.day += 7; Q.donate(s);
+test('influence: once a day each, and laws need enough of it', () => {
+  const s = rich(); s.pol.influence = 0; Q.donate(s); Q.gala(s); assert.equal(s.pol.influence, C.POLITICS.donate.gain + C.POLITICS.gala.gain); assert.ok(s.evening); assert.throws(() => Q.donate(s), /today/); s.day += 7; Q.donate(s);
   assert.throws(() => Q.lobby(s, 'boom'), /influence/); Q.lobby(s, 'credit'); assert.throws(() => Q.lobby(s, 'gaming'), /One bill/); const a = Q.voteOdds(s); Q.push(s); near(Q.voteOdds(s) - a, .15, 1e-9, 'push'); assert.throws(() => Q.push(s));
   let yes = 0; const N = 2000; for (let i = 0; i < N; i++) { const q = rich({ rng: i * 7717, day: 22 }); q.pol.influence = 50; q.pol.bill = { id: 'tax', due: 22, push: false }; Q.politicsMonday(q); if (Q.law(q, 'tax')) yes++; assert.equal(q.pol.bill, null); } near(yes / N, .65, .035, 'vote');
 });
@@ -282,8 +282,8 @@ test('trade: size and quality multiply the take, runners take a cut, guns only p
 test('trade: machines pack, runners deliver, and together the business runs itself', () => {
   const todo = (t, day) => L.tasks(dealer(t, { day, done: { job: true } })).includes('drug'); // weed packs on odd days and delivers on even ones
   assert.deepEqual([todo({}, 1), todo({}, 2)], [true, true]); assert.deepEqual([todo({ auto: 1 }, 1), todo({ auto: 1 }, 2)], [false, true]); assert.deepEqual([todo({ run: 1 }, 1), todo({ run: 1 }, 2)], [true, false]); assert.deepEqual([todo({ auto: 1, run: 1 }, 1), todo({ auto: 1, run: 1 }, 2)], [false, false]);
-  const s = dealer({ auto: 3, run: 3 }, { done: { job: true } }); L.sleep(s); assert.equal(s.dirty.drug, 108); // full skill, less 10%
-  const d = dealer({ auto: 0 }, { day: 1, done: { job: true } }); L.runOp(d, 'drug', 1); B.improve(d, 'auto'); L.sleep(d); assert.equal(d.dirty.drug, 120); // never paid twice in a day
+  const s = dealer({ auto: 3, run: 3 }, { done: { job: true } }); L.sleep(s); assert.equal(s.pot.drug, 108); // full skill, less 10%
+  const d = dealer({ auto: 0 }, { day: 1, done: { job: true } }); L.runOp(d, 'drug', 1); B.improve(d, 'auto'); L.sleep(d); assert.equal(d.pot.drug, 120); // never paid twice in a day
   const old = life(); delete old.trade; L.upgrade(old); assert.equal(old.trade.size, 0);
 });
 test('trade: size draws the police, runners keep every bust off you', () => {
@@ -324,7 +324,7 @@ test('runners: a lawyer keeps them quiet, and without one a few talk', () => {
   for (const [run, want] of [[1, .3], [2, .2], [3, .12]]) { let n = 0; for (let i = 0; i < 2000; i++) { const s = held(run, i); if (B.answerRunner(s, false)) { n++; assert.equal(s.record, 1); assert.ok(s.court > 0 && s.stress > 20); } else assert.equal(s.record, 0); } near(n / 2000, want, .035, 'flip ' + run); }
 });
 test('rivals: districts lift the take, raids come only to a real operation, and defence decides them', () => {
-  const s = dealer({ size: 2, guard: 3 }); const was = B.topDay(s, 'drug'); let n = 0; while (!Tf.takeTurf(s, 'flats')) { s.day += 7; n++; assert.ok(n < 20); } near(B.topDay(s, 'drug'), was * 1.15, 1, 'take'); assert.throws(() => Tf.takeTurf(s, 'mid'), /week/); assert.throws(() => Tf.takeTurf(dealer(), 'flats'), /guards/); assert.throws(() => Tf.takeTurf(life({ clean: 1e6 }), 'flats'), /sell/);
+  const s = dealer({ size: 2, guard: 3 }); const was = B.topDay(s, 'drug'); let n = 0; while (!Tf.takeTurf(s, 'flats')) { s.day += 7; n++; assert.ok(n < 20); } near(B.topDay(s, 'drug'), was * 1.15, 1, 'take'); assert.throws(() => Tf.takeTurf(s, 'mid'), /day/); assert.throws(() => Tf.takeTurf(dealer(), 'flats'), /guards/); assert.throws(() => Tf.takeTurf(life({ clean: 1e6 }), 'flats'), /sell/);
   assert.equal(Tf.raidChance(dealer({ size: 1 })), 0); assert.ok(Tf.raidChance(s) > .3); assert.ok(Tf.raidChance(dealer({ size: 2, eyes: 3 })) < .04);
   const go = (t, score) => { let held = 0; for (let i = 0; i < 800; i++) { const r = dealer({ size: 3, ...t }, { rng: i * 977 }); r.dirty.drug = 500; r.raid = { who: 'X', str: 32 }; const x = Tf.settleRaid(r, score); assert.equal(r.raid, null); if (x.held) { held++; assert.ok(r.dirty.drug > 500); } else { assert.equal(r.dirty.drug, 0); assert.equal(r.trade.size, 2); } } return held / 800; };
   assert.ok(go({}) < .06); near(go({ guard: 2 }), .55, .06, 'even'); assert.ok(go({ guard: 3, wall: 3 }) > .93); assert.equal(go({}, .9), 1); assert.equal(go({ guard: 5 }, .2), 0);
@@ -400,7 +400,7 @@ test('boxing: wins climb to the belt, defences pay more, and a loss takes it bac
   while (!s.box.belt) { const [p, r] = bout(.7); assert.ok(r.win && p >= purse * .99, 'purse'); purse = p; assert.ok(E.motionBase(s) >= motion); motion = E.motionBase(s); assert.ok(n < 40); }
   assert.equal(n, C.BOX.tiers.reduce((t, x) => t + x.wins, 0)); assert.equal(s.box.w, n); assert.ok(s.page.followers > 4e4 && s.page.deal >= 5);
   const [a] = bout(.95), [b, r] = bout(.7); assert.ok(b > a); assert.ok(r.motion > 0); assert.equal(s.box.def, 2); assert.equal(s.box.ko, 1);
-  const c = s.clean, m = E.motionBase(s), [p, l] = bout(.05); assert.ok(l.lost && l.ko && !s.box.belt); assert.equal(s.clean - c, Math.round(p / 2)); assert.ok(E.motionBase(s) < m); X.fightDay(s); assert.equal(s.box.card, null, 'hurt'); s.day += 7; X.fightDay(s); assert.ok(s.box.card);
+  const c = s.pot.clean, m = E.motionBase(s), [p, l] = bout(.05); assert.ok(l.lost && l.ko && !s.box.belt); assert.equal(s.pot.clean - c, Math.round(p / 2)); assert.ok(E.motionBase(s) < m); X.fightDay(s); assert.equal(s.box.card, null, 'hurt'); s.day += 7; X.fightDay(s); assert.ok(s.box.card);
 });
 test('boxing: the odds are the odds', () => {
   assert.ok(Math.abs(X.winOdds(boxer({}, { speed: 40, power: 40, guard: 40 }), 40) - .5) < 1e-9); let w = 0; const N = 4000, s = boxer({ quiet: true }, { speed: 40, power: 40, guard: 40 });
@@ -408,7 +408,7 @@ test('boxing: the odds are the odds', () => {
 });
 test('boxing: a fixer pays dirty cash to lose, and sometimes the commission notices', () => {
   let offers = 0, seen = 0; const N = 3000; for (let i = 0; i < N; i++) { const s = boxer({ day: 6, rng: i * 991, clean: 10, page: { followers: 0, last: 0, deal: 7, posts: [] } }, { tier: 3, up: 2 }); X.fightDay(s); const c = s.box.card; if (!c.fix) { assert.throws(() => X.throwFight(s)); continue; }
-    offers++; assert.equal(c.fix, c.purse * 3); const r = X.throwFight(s); assert.ok(!r.win && !r.ko); assert.equal(L.dirtyTotal(s), c.fix); assert.equal(s.clean, 10 + Math.round(c.purse / 2)); assert.equal(s.box.up, 1); assert.equal(s.record, r.caught ? 1 : 0); assert.equal(s.court, r.caught ? Math.round(c.fix / 2) : 0);
+    offers++; assert.equal(c.fix, c.purse * 3); const r = X.throwFight(s); assert.ok(!r.win && !r.ko); assert.equal(L.dirtyTotal(s), c.fix); assert.equal(s.pot.clean, Math.round(c.purse / 2)); assert.equal(s.box.up, 1); assert.equal(s.record, r.caught ? 1 : 0); assert.equal(s.court, r.caught ? Math.round(c.fix / 2) : 0);
     s.day = 34; X.fightDay(s); assert.equal(!!s.box.card, !r.caught); s.day = 41; X.fightDay(s); assert.ok(s.box.card); seen += r.caught; }
   near(offers / N, .2, .03, 'offers'); near(seen / offers, .12, .05, 'caught');
   const s = boxer({ day: 6 }, { tier: 1 }); for (let i = 0; i < 100; i++) { X.fightDay(s); assert.ok(!s.box.card.fix); } s.box.card.fix = 5; X.refuseFix(s); assert.ok(s.box.card && !s.box.card.fix); assert.equal(L.dirtyTotal(s), 0);
@@ -423,7 +423,7 @@ test('boxing: a trainer costs $15,000 once and trains you every night', () => {
 test('boxing: take the bribe and win, and they come for it', () => {
   const take = (o = {}, c = {}) => { const s = boxer({ day: 6, clean: 100, page: { followers: 0, last: 0, deal: 7, posts: [] }, ...o }, { tier: 3, card: card({ fix: 3000, ...c }) }); X.doubleCross(s); assert.equal(s.dirty.loose, 3000); assert.throws(() => X.decline(s), /took the money/); assert.throws(() => X.throwFight(s)); return s; };
   const l = take(); X.settleFight(l, .3); assert.equal(l.box.hunt, null); assert.equal(l.dirty.loose, 3000); assert.equal(l.record, 0);
-  const s = take(); s.roll = 0; assert.equal(X.settleFight(s, .7).crossed, 3000); assert.equal(s.clean, 1100); assert.equal(X.hunted(s), false); s.day = s.box.hunt.day; assert.ok(X.hunted(s) && s.day >= 8 && s.day <= 10); s.paidWeek = 9; assert.throws(() => L.sleep(s), /door/);
+  const s = take(); s.roll = 0; assert.equal(X.settleFight(s, .7).crossed, 3000); assert.equal(s.pot.clean, 1000); L.settlePot(s); assert.equal(X.hunted(s), false); s.day = s.box.hunt.day; assert.ok(X.hunted(s) && s.day >= 8 && s.day <= 10); s.paidWeek = 9; assert.throws(() => L.sleep(s), /door/);
   const pay = structuredClone(s), win = structuredClone(s), lose = structuredClone(s), broke = Object.assign(structuredClone(s), { clean: 0, dirty: { drug: 0, gun: 0, loose: 5 } });
   X.payHunt(pay); assert.equal(pay.dirty.loose, 0); assert.equal(pay.clean, 1100); assert.equal(pay.box.hunt, null);
   assert.ok(X.settleHunt(win, .8).held); assert.equal(win.dirty.loose, 3000); assert.equal(X.settleHunt(lose, .2).lost, 4100); assert.equal(lose.clean, 0); assert.equal(L.dirtyTotal(lose), 0); assert.ok(lose.stress <= 90 && !lose.over);

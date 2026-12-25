@@ -41,7 +41,7 @@ function apply(s, id, e) {
   if (e.kid && s.kid) { s.kid.skill ||= { charm: 1, brains: 1, nerve: 1, hands: 1 }; for (const [k, d] of Object.entries(e.kid)) s.kid.skill[k] = Math.min(10, r2(s.kid.skill[k] + d)); }
   if (e.buzz) s.buzz = Math.min(BUZZ.max, r2(s.buzz + e.buzz)); if (e.fans) follow(s, Math.round(e.fans + s.page.followers * .002 * e.fans / 10));
   if (e.flag) s.flags[e.flag] = s.day; if (e.un) delete s.flags[e.un]; if (e.later) s.later.push({ id: e.later[0], day: s.day + e.later[1] });
-  if (e.lead) s.lead = Math.min(2, (s.lead || 0) + e.lead); if (e.shade) s.shade = week(s); if (e.heat && s.ops.drug) s.heat.drug += e.heat; if (e.drugLoss) s.dirty.drug = r2(s.dirty.drug * (1 - e.drugLoss));
+  if (e.lead) s.lead = Math.min(2, (s.lead || 0) + e.lead); if (e.shade) s.shade = week(s); if (e.heat && s.ops.drug) s.heat.drug += e.heat; if (e.drugLoss) { s.dirty.drug = r2(s.dirty.drug * (1 - e.drugLoss)); s.pot.drug = r2(s.pot.drug * (1 - e.drugLoss)); }
   if (e.hours) spend(s, Math.min(e.hours, Math.max(0, hoursLeft(s)))); if (e.gone) s.people[e.gone].gone = true;
   if (e.caught) { s.court += cashOf(s, e.fine || 300); caught(s, 'Being in the wrong place', 1); } if (e.off) work(s, .75); if (w) s.social = s.day;
 }

@@ -12,9 +12,9 @@ export const TRACKS = {
   inside: { name: 'Inside track', line: 'The job hides the other one: 15% more from crime, 25% fewer busts.', mod: { crime: 1.15, bust: .75 } },
 };
 /** Shifts a week your team can work for you, by rank, and the bonus for a week averaging 80% or better. */
-export const TEAM = [0, 0, 0, 1, 2, 3, 5], BONUS = [0, 0, .05, .1, .15, .2, .3], TARGET = .8, LEGACY = .02, RAISE = { step: .06, max: 5, days: 28 };
+export const TEAM = [0, 0, 0, 1, 2, 3, 5], BONUS = [0, 0, .05, .1, .15, .2, .3], TARGET = .8, LEGACY = .02, RAISE = { step: .06, max: 5, shifts: 10 };
 export const careerMods = (s) => (!s.career ? null : s.quit ? { mod: { biz: 1 + LEGACY * (s.legacy || 0) }, add: {} } : s.career.track && s.roll ? { mod: TRACKS[s.career.track].mod, add: {} } : null);
-export const newCareer = () => ({ rank: 0, marks: 0, hunted: 0, offer: 0, track: null, raises: 0, asked: 0, sent: 0, sentWeek: 0, sum: 0, count: 0 });
+export const newCareer = () => ({ rank: 0, marks: 0, hunted: 0, offer: 0, track: null, raises: 0, sent: 0, sentWeek: 0, sum: 0, count: 0 });
 export const rankOf = (s) => RANKS[s.career.rank];
 export const nextRank = (s) => RANKS[s.career.rank + 1] || null;
 export const wageOf = (s) => (job(s) ? job(s).gross * rankOf(s).pay * (1 + RAISE.step * (s.career.raises || 0)) * mod(s, 'wage') : 0);
@@ -35,14 +35,14 @@ export const teamLeft = (s) => (job(s) ? Math.max(0, TEAM[s.career.rank] - (s.ca
 /** Your people do the shift. Returns the pay. */
 export function sendTeam(s) { away(s); if (!tasks(s).includes('job')) fail('No shift to hand over.'); if (!teamLeft(s)) fail(s.career.rank < 3 ? 'That comes with Supervisor.' : 'They have done their share this week.'); if (s.career.sentWeek !== week(s)) { s.career.sentWeek = week(s); s.career.sent = 0; } s.career.sent++; return work(s, .8); }
 export const raiseOdds = (s) => Math.min(.9, odds(s, 'charm', 3 + (s.career.raises || 0), trustOf(s, 'boss')) - (average(s) && average(s) < .6 ? .2 : 0));
-export const noRaise = (s) => (!job(s) ? 'No job.' : (s.career.raises || 0) >= RAISE.max ? 'As high as this job goes.' : s.career.asked && s.day - s.career.asked < RAISE.days ? `Ask again in ${RAISE.days - (s.day - s.career.asked)} days.` : '');
-export function askRaise(s) { away(s); const no = noRaise(s); if (no) fail(no); const ok = rand(s) < raiseOdds(s); s.career.asked = s.day; learn(s, 'charm', .2); if (ok) { s.career.raises = (s.career.raises || 0) + 1; feel(s, 10); note(s, `A raise: ${Math.round(RAISE.step * 100)}% more, every week.`, 0, 'good'); } else { sway(s, 'boss', -5); feel(s, -4); note(s, 'You asked for a raise. She looked at the clock.', 0, 'bad'); } return ok; }
+export const noRaise = (s) => (!job(s) ? 'No job.' : (s.career.raises || 0) >= RAISE.max ? 'As high as this job goes.' : s.career.askedAt != null && s.career.marks - s.career.askedAt < RAISE.shifts ? `Work ${Math.ceil(RAISE.shifts - (s.career.marks - s.career.askedAt))} more good shifts first.` : '');
+export function askRaise(s) { away(s); const no = noRaise(s); if (no) fail(no); const ok = rand(s) < raiseOdds(s); s.career.askedAt = s.career.marks; learn(s, 'charm', .2); if (ok) { s.career.raises = (s.career.raises || 0) + 1; feel(s, 10); note(s, `A raise: ${Math.round(RAISE.step * 100)}% more, every week.`, 0, 'good'); } else { sway(s, 'boss', -5); feel(s, -4); note(s, 'You asked for a raise. She looked at the clock.', 0, 'bad'); } return ok; }
 /** The boss has had enough. Checked every night. */
 export function firing(s) { if (!job(s) || trustOf(s, 'boss') > 3) return false; const t = job(s).title.toLowerCase(); lose(s); feel(s, -20); note(s, `Fired from the ${t} job.`, 0, 'bad'); return t; }
 export function lose(s) { payday(s); s.roll = 0; s.career = { ...newCareer(), hunted: s.career.hunted }; s.people.boss.trust = 45; }
 /** An evening hour of asking around. Brains and what you have done before decide how good the offer is. */
 export function lookForWork(s) {
-  away(s); if (s.quit || s.office) fail('You are done with bosses.'); if (tasks(s).length) fail('After today’s work.'); if (s.career.hunted === week(s)) fail('You asked everywhere this week.'); if (s.evening || hoursLeft(s) < 1) fail('Everything is shut.');
-  spend(s, 1); s.career.hunted = week(s); learn(s, 'brains', .1); s.career.offer = Math.max(1, Math.min(36, Math.round(1 + rand(s) * 16 + s.skill.brains * 1.5 + s.career.marks / 8 + s.career.rank * 2))); return s.career.offer;
+  away(s); if (s.quit || s.office) fail('You are done with bosses.'); if (tasks(s).length) fail('After today’s work.'); if (s.career.hunted === s.day) fail('You asked everywhere today.'); if (s.evening || hoursLeft(s) < 1) fail('Everything is shut.');
+  spend(s, 1); s.career.hunted = s.day; learn(s, 'brains', .1); s.career.offer = Math.max(1, Math.min(36, Math.round(1 + rand(s) * 16 + s.skill.brains * 1.5 + s.career.marks / 8 + s.career.rank * 2))); return s.career.offer;
 }
 export function takeJob(s, yes) { const n = s.career.offer || fail('No offer.'); s.career.offer = 0; if (!yes) return; payday(s); s.roll = n; s.career = { ...newCareer(), hunted: s.career.hunted }; s.people.boss.trust = 45; s.done.job = true; feel(s, 6); note(s, `New job: ${JOBS[n - 1].title.toLowerCase()}. You start tomorrow.`, 0, 'good'); }

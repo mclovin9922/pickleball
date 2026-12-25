@@ -72,10 +72,10 @@ export const creditRoom = (s) => Math.max(0, Math.floor(creditMax(s) - s.credit)
 export function takeCredit(s, amount) { away(s); amount = r2(amount); if (!(amount > 0) || amount > creditRoom(s)) fail(`The bank will lend up to ${usd(creditRoom(s))}.`); s.credit = r2(s.credit + amount); s.clean = r2(s.clean + amount); note(s, 'Drew on your credit line.', amount, 'loan'); }
 export function payCredit(s, amount) { away(s); amount = r2(Math.min(amount, s.credit)); need(s, amount); s.credit = r2(s.credit - amount); s.clean = r2(s.clean - amount); note(s, 'Paid down your credit line.', -amount, 'loan'); }
 
-// ---- deals: an offer some Mondays, settled two weeks later
+// ---- deals: an offer some Mondays, settled a week later
 export function answerDeal(s, yes) {
   const d = s.offer || fail('No offer on the table.');
-  if (yes) { need(s, d.stake); s.clean = r2(s.clean - d.stake); s.deals.push({ ...d, due: s.day + 14 }); note(s, `Backed ${d.name}.`, -d.stake, 'asset'); } else note(s, `Passed on ${d.name}.`);
+  if (yes) { need(s, d.stake); s.clean = r2(s.clean - d.stake); s.deals.push({ ...d, due: s.day + 7 }); note(s, `Backed ${d.name}.`, -d.stake, 'asset'); } else note(s, `Passed on ${d.name}.`);
   s.offer = null;
 }
 export const dealValue = (s) => s.deals.reduce((t, d) => t + d.stake, 0);

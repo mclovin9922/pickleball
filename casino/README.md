@@ -203,7 +203,10 @@ The walk-up is a room, not a dashboard (`ui/room.js`), and every building on the
 
 - Every building opens. Main ones are labelled and one tap goes in; the rest have no label, you walk to the door. `engine/venues.js` says who is behind each counter, `ui/venues.js` draws them.
 - `engine/shops.js` and `engine/goods.js`: things you buy stand in your home. The pawn shop buys and sells at prices that move, with a rare underpriced find now and then. `engine/nights.js` and `ui/scenes.js` are the cut scenes.
-- Skipping the week needs three shifts first and pays 25% less from every source (`C.SKIP`).
+- No day can be skipped. Bed opens at 6 PM or once your free hours are used up (`canBed`); before that you can sit for an hour at a time.
+- Wages come on Friday. Runs, scores, heists, contracts, purses, tips and sponsor bonuses go into `s.pot` (`owe`) and are paid on Monday (`settlePot`), after the bust check. A bust takes that trade's share of the pot too (`seize`).
+- Progress does not wait on the calendar: no set-up days, cooling-off periods or offer deadlines. Steps cost hours of the evening instead.
+- `engine/apps.js`: each phone app comes from a building, and goes on the phone the first time you walk in. Map, Contacts, Bank, Family, Goals, News, You and Settings are there from the start.
 - `engine/clock.js` turns the day: 20 real seconds an hour (40 if slowed), paused in menus and shifts. Be at work by 10 AM; after that pay is docked, and after 2 PM the shift is gone. Shops keep hours, thieves come out after 11 PM in the first three towns, and at 3 AM you fall asleep where you are. `s.clock` is only set on the paper page, and lives without it play as before. `ui/dial.js` draws the dial.
 
 ## The map test

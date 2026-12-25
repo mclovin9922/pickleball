@@ -1,6 +1,6 @@
 // The drug business: size, quality, automation and runners. Upgrades belong to you, not to one product. No DOM.
 import * as C from './config.js';
-import { r2, rand, note, need, away, fail, gameFor, usd } from './life.js';
+import { seize, r2, rand, note, need, away, fail, gameFor, usd } from './life.js';
 import { caught, tell } from './fate.js';
 import { newTurf } from './turf.js';
 import { LINE } from './racket.js';
@@ -35,7 +35,7 @@ export function improve(s, k) {
 }
 
 // ---- a runner in a cell. Pay the lawyer and they keep quiet; do not, and they may talk.
-export function arrest(s, slot) { s.jailed.push({ slot, op: C.OPS[s.ops[slot].tier].name, lost: s.dirty[slot], cost: Math.max(C.LAWYER, topDay(s, slot)), fine: fineFor(s, slot), flip: stepOf(s, 'run').flip, years: opYears(s, slot) }); s.dirty[slot] = 0; if (slot === 'drug' && s.trade.size) { s.trade.size--; s.lines = s.lines.slice(0, Math.max(0, s.trade.size - LINE.from + 1)); } }
+export function arrest(s, slot) { s.jailed.push({ slot, op: C.OPS[s.ops[slot].tier].name, lost: seize(s, slot), cost: Math.max(C.LAWYER, topDay(s, slot)), fine: fineFor(s, slot), flip: stepOf(s, 'run').flip, years: opYears(s, slot) }); s.dirty[slot] = 0; if (slot === 'drug' && s.trade.size) { s.trade.size--; s.lines = s.lines.slice(0, Math.max(0, s.trade.size - LINE.from + 1)); } }
 export function answerRunner(s, pay) {
   const j = s.jailed[0] || fail('Nobody is in a cell.'); if (pay) need(s, j.cost); s.jailed.shift();
   if (pay) { s.clean = r2(s.clean - j.cost); note(s, 'Paid for your runner’s lawyer. They said nothing.', -j.cost, 'crime'); return false; }

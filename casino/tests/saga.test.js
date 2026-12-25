@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../engine/life.js';
+import * as A from '../engine/apps.js';
 import * as S from '../engine/saga.js';
 import * as K from '../engine/casino.js';
 import * as Pr from '../engine/prison.js';
@@ -24,10 +25,10 @@ test('three goals of five bring the knock, and money can stand in for one', () =
   s.people.sam.trust = 100; S.check(s); s.clean = 30000; S.skipGoal(s, 'heist'); assert.equal(s.clean, 5000); assert.ok(s.saga.knock); assert.equal(S.scene(s).title, 'A knock at the door');
   assert.throws(() => S.skipGoal(s, 'fights'), /Once/); assert.throws(() => L.sleep(s));
 });
-test('wait two seasons and Crane takes it, with a warning halfway', () => {
-  const s = knock(life()), k = s.saga.knock; s.day = k.day + 14; S.sagaMorning(s); assert.deepEqual(s.saga.queue, ['warn']); S.answerScene(s, 0);
-  const p = S.hqPrice(s, 'good'); s.day = k.day + 28; S.sagaMorning(s); assert.deepEqual(s.saga.queue, ['late']); S.answerScene(s, 0); assert.equal(s.saga.rival, 2); assert.ok(S.hqPrice(s, 'good') > p); s.day += 28; S.sagaMorning(s); assert.equal(s.saga.queue.length, 0);
+test('the offer waits for as long as you like, and old saves lose their deadline', () => {
+  const s = knock(life()), p = S.hqPrice(s, 'good'); s.day += 200; S.sagaMorning(s); assert.deepEqual(s.saga.queue, []); { const r = structuredClone(s); r.saga.queue = ['knock']; S.answerScene(r, 1); assert.equal(r.saga.rival, 2); assert.ok(r.saga.knock); } assert.equal(s.saga.rival, 0); assert.equal(S.hqPrice(s, 'good'), p);
 });
+test('a racket counts once it has grown, not once it has aged', () => { const s = life(); s.rackets = { chop: { level: 1, push: 'steady', since: -99 } }; const at = () => S.goals(s).find((g) => g.id === 'racket').have; assert.equal(at(), 1); s.rackets.chop.level = 2; assert.equal(at(), 2); });
 test('short of the house, he lends it and owns you until it is paid', () => {
   const s = pack(life()); s.clean = 2000; S.leave(s); assert.equal(s.saga.owe.amount, 12000); dream(s); s.clean = 20000; const o = s.saga.owe.amount; S.sagaMonday(s); assert.ok(s.clean <= 20000 - o * .04 + 1); S.payOwe(s, 1e9); assert.equal(s.saga.owe, null);
 });
@@ -44,7 +45,7 @@ test('the card game: win and the house is half, lose and a favor is owed', () =>
 test('betrayal costs the person and makes an enemy', () => { const s = knock(life()); S.choosePath(s, S.fits(s)[0]); S.testSell(s, 'sam'); assert.ok(s.people.sam.gone); assert.equal(s.saga.rival, 1); assert.ok(!S.canCome(s).includes('sam')); });
 test('contracts: planning lowers the risk, an alibi keeps the names apart, and too close is life', () => {
   const s = pack(life()); S.leave(s); dream(s); s.done = { job: true, drug: true }; s.saga.queue = []; S.takeContract(s, S.board(s)[0].id); const r = S.hitRisk(s), g = S.linkGain(s);
-  for (const k of ['watch', 'way', 'cover']) { S.prepare(s, k); assert.throws(() => S.prepare(s, 'cover')); s.day++; s.evening = false; s.hours = 0; s.done = { job: true, drug: true }; } assert.ok(S.hitRisk(s) < r && S.linkGain(s) < g);
+  for (const k of ['watch', 'way', 'cover']) { S.prepare(s, k); assert.throws(() => S.prepare(s, k), /Done/); s.day++; s.evening = false; s.hours = 0; s.done = { job: true, drug: true }; } assert.ok(S.hitRisk(s) < r && S.linkGain(s) < g);
   s.rng = 3; s.saga.link = 99; let out = S.doContract(s, 1); if (!out.life) { assert.ok(out.got > 0); assert.deepEqual(s.saga.queue, ['exposed']); S.answerScene(s, 0); assert.ok(s.charge); }
 });
 test('letting them go counts, pays nothing and annoys Crane', () => { const s = pack(life()); S.leave(s); dream(s); s.saga.queue = []; const d = L.dirtyTotal(s), r = s.saga.rival; s.done = { job: true, drug: true }; S.takeContract(s, S.board(s)[0].id); S.prepare(s, 'watch'); s.day++; s.evening = false; s.hours = 0; S.spare(s); assert.equal(s.saga.closed, 1); assert.equal(L.dirtyTotal(s), d); assert.equal(s.saga.rival, r + 1); });
@@ -56,7 +57,6 @@ test('a day inside is a season: ten years is forty days, and you come out older'
   const s = life(); s.clean = 5000; s.record = 3; Lw.book(s, 'Testing', 10); s.rng = 11; Pr.jail(s, { name: 'Testing' }, 10); s.charge = null; const a = S.ageOf(s); let n = 0; while (s.jail && n < 60) { s.jail.good = 40; Pr.lightsOut(s); n++; } assert.equal(n, 40); assert.equal(S.ageOf(s) - a, 10); assert.ok(S.lived(s) <= 2);
   const p = L.newLife(5, who); Pr.jail(p, { name: 'Testing' }, 1); const d = p.day; Pr.lightsOut(p); assert.equal(p.day, d + 7);
 });
-test('live the week works the shifts and stops for the bills', () => { let ran = 0; for (let i = 1; i < 12; i++) { const s = life(i); s.clean = 4000; if (L.shiftsOwed(s)) assert.throws(() => S.liveWeek(s), /3 more shifts/); s.wk = { w: L.week(s), n: 3 }; const n = S.liveWeek(s); ran += n; assert.ok(L.billsNight(s) || S.waiting(s) || L.weekday(s) === 0 || n >= 0); assert.ok(s.stats.shifts <= 5); } assert.ok(ran > 25, `${ran}`); });
 test('roulette takes twelve numbers at most in chapters, and any in the open game', () => { const bets = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`n${i}`, 1])), s = life(); s.clean = 1000; K.enter(s); assert.throws(() => K.roulette(s, bets), /12 numbers/); delete bets.n0; K.roulette(s, bets); const p = L.newLife(5, who); p.clean = 1000; K.enter(p); bets.n0 = 1; K.roulette(p, bets); });
 test('children age in years on this calendar', () => { const s = life(); s.kid = { name: 'Micah', born: s.day, look: {} }; assert.equal(Kn.stage(s, s.kid), 0); s.day += 56 * 6; assert.equal(Kn.STAGES[Kn.stage(s, s.kid)][1], 'Child'); s.day += 56 * 9; assert.equal(Kn.STAGES[Kn.stage(s, s.kid)][1], 'Teenager'); });
 test('memories never offer a lone choice or an unknown effect', () => { const ok = new Set(['cash', 'dollars', 'mood', 'stress', 'skill', 'trust', 'trustA', 'trustB', 'heat', 'fans', 'box', 'wed', 'grudge', 'left']); for (const [k, m] of Object.entries(MEMORIES)) { if (m.c) assert.ok(m.c.length > 1, k); for (const e of m.c ? m.c.map((c) => c[2]) : [m.eff]) for (const q of Object.keys(e)) assert.ok(ok.has(q), `${k} ${q}`); } });
@@ -104,10 +104,13 @@ test('chapter lives from before the headquarters open and carry on', () => {
   for (const ch of [1, 2]) for (const ended of [false, true]) { const s = ch === 1 ? life() : climb('kingpin', 'arms', 2), q = s.saga; for (const k of ['op', 'crew', 'others', 'dirt', 'table', 'story', 'hq', 'pick', 'stage']) delete q[k]; q.house = 'good'; if (ch === 2) { s.home = 2; q.ended = ended; q.spec = ended ? 'hitman' : null; } const o = L.upgrade(JSON.parse(JSON.stringify(s))); S.upgradeSaga(o); assert.ok(o.saga.op && o.saga.others); while (S.scene(o)) S.answerScene(o, 0); assert.ok(Number.isFinite(L.netWorth(o))); if (ch === 2) assert.equal(o.saga.hq, 'good'); }
 });
 
-test('skipping a week takes a quarter off every source, once', () => {
-  const monday = (skip) => { const s = life(3); Object.assign(s, { quit: true, clean: 50000, day: 7, evening: true }); s.page.followers = 12000; s.page.deal = 4; if (skip) L.startSkip(s); L.payBills(s); s.log = []; L.sleep(s); return s.log; };
-  const a = monday(true), b = monday(false), sum = (l) => l.filter((x) => /Sponsorship/.test(x.text)).reduce((n, x) => n + x.amount, 0), dock = a.find((x) => /skipped the end/.test(x.text));
-  assert.ok(sum(a) > 0 && dock && !b.some((x) => /skipped the end/.test(x.text))); assert.ok(Math.abs(dock.amount + sum(a) * .25) < 1, `${dock.amount} ${sum(a)}`);
-  const s = life(4); assert.equal(L.shiftsOwed(s), s.roll ? 3 : 0); for (const n of [1, 2, 3]) { s.done = {}; if (L.job(s)) L.work(s, 1); assert.equal(L.shiftsDone(s), L.job(s) ? n : 0); } assert.ok(L.canSkip(s));
-  const pay = (x) => { const q = life(4); q.roll ||= 5; q.earned = 1000; if (x) q.skipped = L.week(q); const c = q.clean; L.payday(q); return q.clean - c; }; assert.ok(pay(1) < pay(0) * .8 && pay(1) > pay(0) * .7);
+test('crime waits for Monday, wages for Friday, and a bust reaches what you are owed', () => {
+  const s = life(3); Object.assign(s, { quit: true, day: 7, evening: true, clean: 50000 }); L.payBills(s); L.owe(s, 'loose', 900); L.owe(s, 'clean', 70); const d = L.dirtyTotal(s); assert.equal(L.owedDirty(s), 900);
+  s.log = []; L.sleep(s); assert.equal(L.owedDirty(s), 0); assert.equal(s.pot.clean, 0); assert.ok(L.dirtyTotal(s) >= d + 900); assert.ok(s.log.some((l) => l.amount === 70));
+  const q = life(4); L.owe(q, 'drug', 400); q.dirty.drug = 100; assert.equal(L.seize(q, 'drug'), 500); assert.equal(q.pot.drug + q.dirty.drug, 0);
+});
+test('apps come from their buildings, and older lives keep what they use', () => {
+  const s = life(4); assert.ok(A.has(s, 'stocks'), 'no town, nothing to fetch'); s.clock = 420; s.apps = []; assert.equal(A.has(s, 'stocks'), false); assert.ok(A.has(s, 'pay'));
+  assert.deepEqual(A.visit(s, 'bank'), ['Stocks']); assert.deepEqual(A.visit(s, 'bank'), []); assert.ok(A.has(s, 'stocks')); assert.deepEqual(A.visit(s, 'hq'), ['Business', 'Side jobs']); s.saga.ch = 2; s.apps = []; assert.deepEqual(A.visit(s, 'hq'), ['Business']); assert.deepEqual(A.visit(s, 'crime'), ['Side jobs']);
+  delete s.apps; s.market = { price: {}, pos: {} }; assert.ok(A.already(s).includes('stocks'));
 });

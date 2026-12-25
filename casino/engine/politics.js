@@ -17,8 +17,8 @@ export const isOpen = (s) => !!s.pol;
 const sway = (s, n) => { s.pol.influence = Math.max(0, Math.min(P.max, r2(s.pol.influence + n))); };
 const inside = (s) => s.pol || fail('Nobody in the capital knows you yet.');
 const pay = (s, cost, text) => { need(s, cost); s.clean = r2(s.clean - cost); note(s, text, -cost, 'home'); };
-const once = (s, k) => { if (s.pol.acts[k] === week(s)) fail('You did that this week.'); s.pol.acts[k] = week(s); };
-export const acted = (s, k) => s.pol.acts[k] === week(s);
+const once = (s, k) => { if (acted(s, k)) fail('You did that today.'); s.pol.acts[k] = s.day; };
+export const acted = (s, k) => s.pol.acts[k] === s.day;
 
 /** Opens politics once you are rich and known enough. It never closes again. */
 export function checkPolitics(s) {
@@ -29,14 +29,14 @@ export function checkPolitics(s) {
 }
 
 export const donateCost = (s) => price(s, P.donate.cost);
-export function donate(s) { away(s); inside(s); if (acted(s, 'donate')) fail('You did that this week.'); pay(s, donateCost(s), 'Funded a campaign or two. Both sides, naturally.'); once(s, 'donate'); sway(s, P.donate.gain); }
+export function donate(s) { away(s); inside(s); if (acted(s, 'donate')) fail('You did that today.'); pay(s, donateCost(s), 'Funded a campaign or two. Both sides, naturally.'); once(s, 'donate'); sway(s, P.donate.gain); }
 export const galaCost = (s) => price(s, P.gala.cost);
 export function gala(s) {
-  away(s); inside(s); if (acted(s, 'gala')) fail('You did that this week.'); if (hoursLeft(s) < C.EVENING_HOURS) fail('That takes the whole evening.');
+  away(s); inside(s); if (acted(s, 'gala')) fail('You did that today.'); if (hoursLeft(s) < C.EVENING_HOURS) fail('That takes the whole evening.');
   pay(s, galaCost(s), 'Hosted the capital for a night. Everyone owes you something now.'); once(s, 'gala'); spend(s, C.EVENING_HOURS); s.social = s.day; feel(s, P.gala.mood); sway(s, P.gala.gain);
 }
 
-// ---- laws: one bill at a time, voted on two Mondays later
+// ---- laws: one bill at a time, voted on the next Monday
 export const lawCost = (s) => price(s, P.vote.cost);
 export const pushCost = (s) => price(s, P.vote.pushCost);
 export const voteOdds = (s) => Math.min(P.vote.best, P.vote.base + s.pol.influence * P.vote.per + (s.pol.bill?.push ? P.vote.push : 0));

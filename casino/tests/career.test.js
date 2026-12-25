@@ -19,8 +19,8 @@ test('the team covers shifts up to its limit, and a strong week pays a bonus on 
   assert.throws(() => J.sendTeam(rank(2)), /Supervisor/); const s = rank(3); assert.ok(J.sendTeam(s) > 0); s.day = 2; s.done = {}; assert.throws(() => J.sendTeam(s), /share/); s.day = 8; assert.equal(J.teamLeft(s), 1);
   const run = (q) => { const x = rank(3); for (let d = 1; d <= 5; d++) { x.day = d; x.done = {}; x.mood = 60; L.work(x, q); } return x.log.some((l) => /Bonus/.test(l.text)); }; assert.ok(run(.85) && !run(.7));
 });
-test('raises stack, wait a month, and end; the rank follows you into your companies', () => {
-  const s = rank(4); let n = 0; for (let i = 0; i < 200; i++) { if (J.noRaise(s)) { s.day += 28; if (/high/.test(J.noRaise(s))) break; } if (J.askRaise(s)) n++; s.people.boss.trust = 90; } assert.equal(n, J.RAISE.max); assert.match(J.noRaise(s), /high/);
+test('raises stack, take good shifts between them, and end; the rank follows you into your companies', () => {
+  const s = rank(4); let n = 0; for (let i = 0; i < 200; i++) { if (J.noRaise(s)) { s.career.marks += J.RAISE.shifts; if (/high/.test(J.noRaise(s))) break; } if (J.askRaise(s)) n++; s.people.boss.trust = 90; } assert.equal(n, J.RAISE.max); assert.match(J.noRaise(s), /high/);
   const q = rank(4), b = mod(q, 'biz'); L.quitJob(q); assert.ok(Math.abs(mod(q, 'biz') / b - 1.08) < 1e-9); const old = life(); old.career = { rank: 1, marks: 3, hunted: 0, offer: 0 }; delete old.land; L.upgrade(old); assert.ok(J.wageOf(old) > 0); L.work(old, .9); assert.equal(old.land.index, 1);
 });
 test('rentals: tenants, building work, sets, the market and auctions', () => {

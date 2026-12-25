@@ -1,5 +1,5 @@
 // One-off crimes for a free evening, contract killing, police heat, and the lieutenants who run your rackets. No DOM.
-import { r2, rand, note, away, need, fail, feel, usd, week, tasks, hoursLeft, spend } from './life.js';
+import { owe, r2, rand, note, away, need, fail, feel, usd, week, tasks, hoursLeft, spend } from './life.js';
 import { caught } from './fate.js';
 import { mod, learn } from './self.js';
 import { RACKETS, points, running, weeklyOf } from './racket.js';
@@ -19,7 +19,7 @@ export const SCORES = {
 };
 /** Contract killing. Nothing pays like it, and there is only one sentence. */
 export const HITS = [['A bookie who kept the money', 75000, 4, .1], ['A union boss with a long memory', 350000, 5, .12], ['A witness in a hotel by the airport', 1800000, 6, .14], ['A man who owns three judges', 9000000, 7, .16]];
-export const HIT = { heat: 35, rest: 14, fear: 28 };
+export const HIT = { heat: 35, fear: 28 };
 export const target = (s) => HITS[Math.min(s.hits, HITS.length - 1)];
 /** How closely you are watched: raises every risk below, and the weekly bust chance on everything you run. */
 export const heatX = (s) => 1 + s.heat2 / 100;
@@ -30,22 +30,22 @@ export function setCop(s, on) { away(s); s.cop = !!on; note(s, on ? 'A sergeant 
 
 export const scorePay = (s, id) => { const x = SCORES[id]; return Math.round(x.take * mod(s, 'crime') * (x.feeds?.some((k) => s.rackets[k]) ? x.lift : 1)); };
 export const scoreRisk = (s, id, play = .8) => Math.min(.7, SCORES[id].risk * heatX(s) * mod(s, 'bust') * (1.8 - play));
-export const noScore = (s, id) => { const x = SCORES[id]; return s.office ? 'Not in this job.' : x.needs && s.skill[x.needs[0]] < x.needs[1] - 1e-9 ? `Needs ${x.needs[1]} ${x.needs[0][0].toUpperCase() + x.needs[0].slice(1)}. You have ${(Math.floor(s.skill[x.needs[0]] * 10) / 10).toFixed(1)}.` : s.scored === s.day ? 'One a night is plenty.' : tasks(s).length ? 'After today’s work.' : s.evening || hoursLeft(s) < 1 ? 'Too late tonight.' : ''; };
+export const noScore = (s, id) => { const x = SCORES[id]; return s.office ? 'Not in this job.' : x.needs && s.skill[x.needs[0]] < x.needs[1] - 1e-9 ? `Needs ${x.needs[1]} ${x.needs[0][0].toUpperCase() + x.needs[0].slice(1)}. You have ${(Math.floor(s.skill[x.needs[0]] * 10) / 10).toFixed(1)}.` : tasks(s).length ? 'After today’s work.' : s.evening || hoursLeft(s) < 1 ? 'Too late tonight.' : ''; };
 /** Settles a score. Returns { got, years } where years is set if you were caught. */
 export function doScore(s, id, play) {
   away(s); const x = SCORES[id] || fail('No such job.'), no = noScore(s, id); if (no) fail(no); const risk = scoreRisk(s, id, play), full = scorePay(s, id);
-  spend(s, 1); s.scored = s.day; warm(s, x.heat); learn(s, x.needs?.[0] || 'nerve', .25); learn(s, 'nerve', .1);
+  spend(s, 1); warm(s, x.heat); learn(s, x.needs?.[0] || 'nerve', .25); learn(s, 'nerve', .1);
   if (rand(s) < risk) { const fine = Math.round(x.take * .1); s.court += fine; note(s, `${x.name}: caught in the act.`, 0, 'bad'); caught(s, x.name, x.years); return { got: 0, years: x.years, fine }; }
   const got = play < .3 ? 0 : r2(full * (.4 + .6 * play)); if (!got) { feel(s, -4); note(s, `${x.name}: it fell apart, and you ran.`, 0, 'crime'); return { got }; }
-  if (s.saga) s.saga.scores++; if (x.clean) s.clean = r2(s.clean + got); else s.dirty.loose = r2(s.dirty.loose + got); note(s, `${x.name}: done.`, got, x.clean ? 'good' : 'dirty'); return { got, clean: !!x.clean };
+  if (s.saga) s.saga.scores++; owe(s, x.clean ? 'clean' : 'loose', got); note(s, `${x.name}: done. Paid on Monday.`, got, x.clean ? 'good' : 'dirty'); return { got, clean: !!x.clean };
 }
-export const noHit = (s) => { const [, , nerve] = target(s); return s.office ? 'Not in this job.' : s.saga ? (openContracts(s) ? 'Your contracts are on the chapter page.' : 'Nobody trusts you with that yet.') : s.skill.nerve < nerve - 1e-9 ? `Needs ${nerve} Nerve. You have ${(Math.floor(s.skill.nerve * 10) / 10).toFixed(1)}.` : s.day < s.hitDay ? `Nobody calls for another ${s.hitDay - s.day} day${s.hitDay - s.day > 1 ? 's' : ''}.` : tasks(s).length ? 'After today’s work.' : s.evening || hoursLeft(s) < 2 ? 'It needs two hours of the evening.' : ''; };
+export const noHit = (s) => { const [, , nerve] = target(s); return s.office ? 'Not in this job.' : s.saga ? (openContracts(s) ? 'Your contracts are on the chapter page.' : 'Nobody trusts you with that yet.') : s.skill.nerve < nerve - 1e-9 ? `Needs ${nerve} Nerve. You have ${(Math.floor(s.skill.nerve * 10) / 10).toFixed(1)}.` : tasks(s).length ? 'After today’s work.' : s.evening || hoursLeft(s) < 2 ? 'It needs two hours of the evening.' : ''; };
 export const hitRisk = (s, play = .8) => Math.min(.8, target(s)[3] * heatX(s) * mod(s, 'bust') * (1.8 - play));
 export function doHit(s, play) {
-  away(s); const no = noHit(s); if (no) fail(no); const [name, pay] = target(s), risk = hitRisk(s, play); spend(s, 2); s.hitDay = s.day + HIT.rest; warm(s, HIT.heat); learn(s, 'nerve', .5);
+  away(s); const no = noHit(s); if (no) fail(no); const [name, pay] = target(s), risk = hitRisk(s, play); spend(s, 2); warm(s, HIT.heat); learn(s, 'nerve', .5);
   if (rand(s) < risk) { note(s, 'The contract went wrong, and there were cameras.', 0, 'bad'); caught(s, 'Murder', 'life'); return { got: 0, life: true }; }
   if (play < .4) { feel(s, -10); note(s, 'You could not get close. The money went to someone else.', 0, 'crime'); return { got: 0 }; }
-  s.hits++; s.fear = s.day + HIT.fear; feel(s, -12); s.dirty.loose = r2(s.dirty.loose + pay); note(s, `The contract is closed: ${name[0].toLowerCase() + name.slice(1)}.`, pay, 'dirty'); return { got: pay };
+  s.hits++; s.fear = s.day + HIT.fear; feel(s, -12); owe(s, 'loose', pay); note(s, `The contract is closed: ${name[0].toLowerCase() + name.slice(1)}. Paid on Monday.`, pay, 'dirty'); return { got: pay };
 }
 
 // ---- lieutenants: each one runs a racket for you
@@ -60,7 +60,7 @@ export function assign(s, name, id) { const m = s.men.find((x) => x.name === nam
 export const wage = (s, m) => Math.round(250 * m.skill + (m.post && s.rackets[m.post] ? weeklyOf(s, m.post) * .05 * m.skill : 0));
 export const manTake = (s, id) => 1 + .15 * (manOf(s, id)?.skill || 0), manRisk = (s, id) => 1 - .15 * (manOf(s, id)?.skill || 0);
 export const bonusCost = (s, m) => wage(s, m) * 2;
-export function bonus(s, name) { away(s); const m = s.men.find((x) => x.name === name) || fail('Not one of yours.'), cost = bonusCost(s, m); if (m.treated === week(s)) fail('Once a week is enough.'); if (cash(s) < cost) fail(`That needs ${usd(cost)}, dirty or clean.`); spendCash(s, cost); m.treated = week(s); m.loyal = Math.min(100, m.loyal + 25); note(s, `A little extra for ${name}.`, -cost, 'crime'); }
+export function bonus(s, name) { away(s); const m = s.men.find((x) => x.name === name) || fail('Not one of yours.'), cost = bonusCost(s, m); if (m.treated === s.day) fail('Once a day is enough.'); if (cash(s) < cost) fail(`That needs ${usd(cost)}, dirty or clean.`); spendCash(s, cost); m.treated = s.day; m.loyal = Math.min(100, m.loyal + 25); note(s, `A little extra for ${name}.`, -cost, 'crime'); }
 export function dismiss(s, name) { s.men = s.men.filter((m) => m.name !== name); note(s, `${name} is out.`, 0, 'crime'); }
 export const cash = (s) => r2(s.dirty.loose + s.dirty.drug + s.dirty.gun + s.clean);
 /** Pays from the dirty pile first. */

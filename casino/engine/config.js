@@ -94,13 +94,13 @@ export const DEAL = { chance: .4, share: .1, min: 5000, names: [
   ends: [{ p: .3, x: 2.2, say: 'a hit.' }, { p: .35, x: 1.25, say: 'a solid return.' }, { p: .25, x: .5, say: 'it limped home.' }, { p: .1, x: 0, say: 'gone, all of it.' }] };
 export const MARKS = [[1e5, 'Six figures'], [1e6, 'Millionaire'], [1e7, 'Eight figures'], [1e8, 'Nine figures'], [1e9, 'Billionaire'], [1e10, 'Ten billion'], [1e11, 'A hundred billion'], [1e12, 'Trillionaire']];
 
-export const OPS = { // delay: days until the first run. fine: added to Sunday's bills on a bust.
-  weed:    { name: 'Weed',    slot: 'drug', cost: 1200,  daily: 120,  bust: 0.03, delay: 0, fine: 150,  play: [['weigh', 'weed'], ['route', 'drop'], ['belt', 'product'], ['drive', 'getaway']] },
-  acid:    { name: 'Acid',    slot: 'drug', cost: 2500,  daily: 220, bust: 0.04, delay: 1, fine: 250,  play: [['timing', 'drip'], ['route', 'drop'], ['belt', 'product'], ['drive', 'getaway']] },
-  ecstasy: { name: 'Ecstasy', slot: 'drug', cost: 5000,  daily: 400, bust: 0.05, delay: 2, fine: 400,  play: [['sort', 'candy'], ['route', 'drop'], ['pump', 'gas'], ['drive', 'getaway']] },
-  cocaine: { name: 'Cocaine', slot: 'drug', cost: 10000, daily: 680, bust: 0.07, delay: 3, fine: 700,  play: [['belt', 'product'], ['route', 'drop'], ['drive', 'getaway']] },
-  meth:    { name: 'Meth',    slot: 'drug', cost: 20000, daily: 1040, bust: 0.09, delay: 5, fine: 1200, play: [['hold', 'heat'], ['route', 'drop'], ['pump', 'gas'], ['drive', 'getaway']] },
-  guns:    { name: 'Guns',    slot: 'gun',  cost: 35000, daily: 800, bust: 0.12, delay: 7, fine: 1750, play: [['order', 'crate'], ['route', 'drop'], ['code', 'locks'], ['drive', 'getaway']] },
+export const OPS = { // fine: added to Sunday's bills on a bust.
+  weed:    { name: 'Weed',    slot: 'drug', cost: 1200,  daily: 120,  bust: 0.03, fine: 150,  play: [['weigh', 'weed'], ['route', 'drop'], ['belt', 'product'], ['drive', 'getaway']] },
+  acid:    { name: 'Acid',    slot: 'drug', cost: 2500,  daily: 220, bust: 0.04, fine: 250,  play: [['timing', 'drip'], ['route', 'drop'], ['belt', 'product'], ['drive', 'getaway']] },
+  ecstasy: { name: 'Ecstasy', slot: 'drug', cost: 5000,  daily: 400, bust: 0.05, fine: 400,  play: [['sort', 'candy'], ['route', 'drop'], ['pump', 'gas'], ['drive', 'getaway']] },
+  cocaine: { name: 'Cocaine', slot: 'drug', cost: 10000, daily: 680, bust: 0.07, fine: 700,  play: [['belt', 'product'], ['route', 'drop'], ['drive', 'getaway']] },
+  meth:    { name: 'Meth',    slot: 'drug', cost: 20000, daily: 1040, bust: 0.09, fine: 1200, play: [['hold', 'heat'], ['route', 'drop'], ['pump', 'gas'], ['drive', 'getaway']] },
+  guns:    { name: 'Guns',    slot: 'gun',  cost: 35000, daily: 800, bust: 0.12, fine: 1750, play: [['order', 'crate'], ['route', 'drop'], ['code', 'locks'], ['drive', 'getaway']] },
 };
 /** Upgrades to the drug business. `x` multiplies the take, `does` is how well hired hands work, `cut` is the runners' share, `risk` multiplies the bust chance. */
 export const TRADE = {
@@ -277,7 +277,7 @@ export const SLOT = { // weights per 20-stop reel; `pay` (three alike) and `pair
 export const POLITICS = {
   worth: 1e9, level: 6, floor: 1e7, max: 100, fame: 100000, // followers that add a point a week
   donate: { cost: .004, gain: 2 }, gala: { cost: .006, gain: 2, mood: 8 },
-  vote: { base: .45, per: .004, push: .15, pushCost: .01, cost: .03, weeks: 3, gain: 5, best: .95 },
+  vote: { base: .45, per: .004, push: .15, pushCost: .01, cost: .03, weeks: 1, gain: 5, best: .95 },
   ranks: [[0, 'Outsider'], [15, 'Donor'], [35, 'Insider'], [65, 'Power broker'], [100, 'Kingmaker']],
   gift: { chance: .22, gap: 3, thing: .03, firm: .02, cash: .004, from: ['A grateful contractor', 'A shipping family', 'A minister’s brother', 'A bank you have never used', 'An old rival, now a friend'] },
   expunge: { base: .05, per: .01, max: .12 },
@@ -343,7 +343,5 @@ export const AFFAIRS = [
   { text: 'A border village has voted to join you. Nobody asked it to.', a: ['Welcome them', { approval: 5, alarm: 8 }], b: ['Hand it back', { approval: -4, rel: 6 }] },
 ];
 
-/** Letting the rest of a week go by: the shifts you owe it first, and what everybody holds back from your pay. */
 // The pawn shop lends less than a sale would pay, so it is only ever for things you want back. The agency's push counts as so many safe posts.
 export const PAWN = { lend: .45, owe: .55, days: 14, bargain: .75, top: 5e6 }, AGENCY = { cost: 300, per: .15, posts: 12 };
-export const SKIP = { shifts: 3, cut: .25 };

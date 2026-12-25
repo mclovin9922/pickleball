@@ -1,5 +1,5 @@
 // Prison: a sentence served a season at a time, legal work, hustles, allies, infamy, the leader, and the riot. No DOM.
-import { r2, rand, note, need, fail, feel, usd, week } from './life.js';
+import { settlePot, r2, rand, note, need, fail, feel, usd, week } from './life.js';
 import { learn, odds } from './self.js';
 import { rating } from './box.js';
 import { part } from './family.js';
@@ -96,7 +96,7 @@ export function riot(s, play) {
 // ---- time
 /** One season inside is one week outside, or in chapters the whole season, with news from home. Whoever minds your affairs keeps half of what they make. */
 function outside(s) {
-  s.day += 7; s.paidWeek = week(s); if (s.shark) s.shark.due += 7; s.hitDay = 0; const had = s.clean, quiet = s.quiet; s.quiet = true;
+  settlePot(s); s.day += 7; s.paidWeek = week(s); if (s.shark) s.shark.due += 7; s.hitDay = 0; const had = s.clean, quiet = s.quiet; s.quiet = true;
   eraMonday(s); if (!s.over) { empireMonday(s); rentMonday(s); marketMonday(s); kinMonday(s); } s.quiet = quiet; s.offer = null; s.bizq = null;
   const made = r2(s.clean - had); if (made > 0) s.clean = r2(had + made / 2); if (Math.abs(made) >= 1) note(s, made > 0 ? 'Your affairs outside, after the person minding them took half.' : 'Costs outside.', made > 0 ? r2(made / 2) : made, made > 0 ? 'good' : 'bad');
   const take = weeklyTake(s); if (take) { s.dirty.loose = r2(s.dirty.loose + take / 2); note(s, 'Your lieutenants sent your half.', take / 2, 'dirty'); }

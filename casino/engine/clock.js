@@ -22,6 +22,8 @@ export const lateBy = (s) => (on(s) ? Math.max(0, Math.min(.5, (s.clock - DAY.la
 export const missedWork = (s) => on(s) && s.clock > DAY.shut;
 /** Clocks you in and out: the day jumps to the end of the shift. Called by life.js. */
 export function workday(s) { if (on(s)) s.clock = Math.min(DAY.end, Math.max(s.clock, DAY.opens) + DAY.shift); }
+/** Nobody skips a day: bed opens at 6 in the evening, or once you have used up your free hours. */
+export const canBed = (s) => !on(s) || s.evening || s.clock >= 1080;
 /** Settles what you slept through. Called by sleep() once nothing else is in the way. */
 export function tally(s, due) {
   if (!on(s)) return;

@@ -1,7 +1,7 @@
 // The chapters: a calendar with seasons and ages, goals, the knock, the price, the move and the jump. No DOM.
 // Everything here is off unless a life has `s.saga`, which only the chapters page gives it.
 import * as C from './config.js';
-import { r2, rand, note, need, away, fail, feel, usd, week, weekday, tasks, work, runOp, evening, sleep, eveningCost, hoursLeft, spend, billsNight, netWorth, job, dirtyTotal, startSkip } from './life.js';
+import { r2, rand, note, need, away, fail, feel, usd, week, weekday, tasks, work, runOp, evening, sleep, eveningCost, hoursLeft, spend, billsNight, netWorth, job, dirtyTotal, owe, settlePot } from './life.js';
 import { odds, learn, mod } from './self.js';
 import { PEOPLE, sway } from './people.js';
 import { caught } from './fate.js';
@@ -61,10 +61,10 @@ export const INTRO = 5000;
 // ---- goals: any three of five bring the knock
 const g = (name, how, at, of) => ({ name, how, at, of });
 const base = (s, k) => s.saga.base[k] || 0, best = (s) => Math.max(...Object.entries(s.people).filter(([k, q]) => k !== 'crane' && !q.gone).map(([, q]) => q.trust), 0);
-const oldest = (s) => Math.max(0, ...Object.values(s.rackets).map((x) => s.day - Math.max(x.since || s.day, s.saga.from)));
+const biggest = (s) => Math.max(0, ...Object.values(s.rackets).map((x) => x.level));
 const GOALS = {
   senior: g('Make Senior', 'Good shifts, a boss who trusts you.', (s) => (job(s) ? s.career.rank : s.quit ? 2 : 0), 2),
-  racket: g('Hold a racket for a season', 'Side jobs, then Rackets.', oldest, SEASON),
+  racket: g('Grow a racket to size 2', 'Side jobs, then Rackets. Open one, then put money in.', biggest, 2),
   fights: g('Win three fights', 'Join the gym. Fights are Saturdays.', (s) => s.box.w - base(s, 'w'), 3),
   trust: g('Earn someone’s full trust', 'Ring them, say yes, turn up.', best, 100),
   heist: g('Pull off a heist', 'Side jobs, then Heist. Plan it, crew it, go.', (s) => (s.stats.heists || 0) - base(s, 'heists'), 1),
@@ -108,7 +108,7 @@ export function skipGoal(s, id) { away(s); if (!canSkip(s)) fail('Once a chapter
 export function check(s) {
   const q = s.saga; if (!q || q.jump || q.ch > 5 || s.over || s.jail) return;
   for (const x of goals(s)) if (!x.done && x.have >= x.of) { q.done.push(x.id); note(s, `Chapter goal: ${x.name.toLowerCase()}.`, 0, 'good'); feel(s, 6); }
-  if (!q.knock && doneCount(s) >= NEED) { q.knock = { day: s.day, path: null, test: null, game: 0, prize: null, late: false }; if (untold(s)) q.queue.push('truth'); q.queue.push('knock'); }
+  if (!q.knock && doneCount(s) >= NEED) { q.knock = { day: s.day, path: null, test: null, game: 0, prize: null }; if (untold(s)) q.queue.push('truth'); q.queue.push('knock'); }
 }
 
 // ---- starting a life
@@ -124,8 +124,8 @@ export function begin(s) {
 }
 /** Lives from before the later chapters: the brownstone becomes a headquarters in Midtown, and a finished chapter two becomes an open door. */
 export function upgradeSaga(s) {
-  const q = s.saga; if (!q || q.op) return; for (const [k, v] of Object.entries(more())) q[k] ??= v; const h = q.house; delete q.house; q.queue = q.queue.filter((x) => x !== 'end');
-  if (q.ch === 2) { q.hq = h || 'modest'; if (s.home === 2) s.home = h === 'grand' ? 2 : 1; q.lies = q.lies.map((l) => ({ ...l, ch: Math.min(l.ch, 1) })); if (!PATHS[q.path].start && q.path !== 'kingpin') q.path = 'kingpin'; if (q.ended && !q.knock) q.knock = { day: s.day, path: q.spec, test: 'job', game: 0, prize: null, late: false }; if (q.ended) q.knock.test ||= 'job'; } else if (q.knock?.house !== undefined) delete q.knock.house;
+  const q = s.saga; if (!q || q.op) return; for (const [k, v] of Object.entries(more())) q[k] ??= v; const h = q.house; delete q.house; q.queue = q.queue.filter((x) => !['end', 'warn', 'late'].includes(x));
+  if (q.ch === 2) { q.hq = h || 'modest'; if (s.home === 2) s.home = h === 'grand' ? 2 : 1; q.lies = q.lies.map((l) => ({ ...l, ch: Math.min(l.ch, 1) })); if (!PATHS[q.path].start && q.path !== 'kingpin') q.path = 'kingpin'; if (q.ended && !q.knock) q.knock = { day: s.day, path: q.spec, test: 'job', game: 0, prize: null }; if (q.ended) q.knock.test ||= 'job'; } else if (q.knock?.house !== undefined) delete q.knock.house;
   if (q.ch === 1 && h) q.pick = h; if (q.knock?.prize === 'house') q.knock.prize = 'hq'; q.ended = false; q.spec = q.ch < 3 ? null : q.spec;
 }
 const ALIAS = ['The Florist', 'Mr. Quiet', 'The Lamplighter', 'Nine', 'The Tailor', 'Saint'];
@@ -133,15 +133,11 @@ export const alias = (s) => ALIAS[(s.seed || 0) % ALIAS.length];
 export const visitor = (s) => VISITOR[s.saga.ch];
 
 // ---- scenes: { who, title, text, c: [[label, act]] }
-export const WAIT = 2 * SEASON;
-export const daysLeft = (s) => s.saga.knock.day + WAIT - s.day;
 const some = (s) => PEOPLE[s.saga.with[0]]?.name || 'an old friend';
 export const callCost = (s) => Math.max(2000, Math.round(Math.max(0, s.clean) * .15));
 const SCENES = {
   open: (s) => ({ title: 'Chapter one', sub: `The Flats, age ${ageOf(s)}`, who: 'me', text: 'Rent is due, nobody knows your name, and the walls are thin enough to hear what everyone thinks about that.', more: 'Do three things people will remember. Then somebody will knock.', c: [['Start', () => '']] }),
-  knock: (s) => { const v = visitor(s); return { title: 'A knock at the door', who: 'visitor', text: `${v.first} ${v.line}`, more: `You have two seasons to answer ${s.saga.ch === 5 ? 'the Table' : v.name}. After that somebody else gets the building.`, c: [['Hear them out', () => 'Your chapter page has what they want from you.'], ['Turn it down, rudely', (z) => { refuse(z); return 'Julian Crane was waiting in the car outside. You can still move, on worse terms, and with an enemy.'; }]] }; },
-  warn: () => ({ title: 'The offer is cooling', who: 'visitor', text: '“One more season,” says the voice on the phone. “Then I ring Julian Crane. He picks up faster than you do.”', c: [['Understood', () => '']] }),
-  late: () => ({ title: 'Somebody else took it', who: 'crane', text: 'Julian Crane bought the drinks. “They said you couldn’t decide. I said I’d decide for you.”', more: 'You can still move, on worse terms: buildings cost a third more, and Crane now thinks of you as something to finish.', c: [['Drink up and leave', () => '']] }),
+  knock: (s) => { const v = visitor(s); return { title: 'A knock at the door', who: 'visitor', text: `${v.first} ${v.line}`, more: `The offer stands until you answer it. Nobody is counting the days but you.`, c: [['Hear them out', () => 'Your chapter page has what they want from you.'], ['Turn it down, rudely', (z) => { z.saga.rival += 2; return 'Julian Crane was waiting in the car outside, and heard all of it. The offer stands. So does Crane.'; }]] }; },
   favor: (s) => ({ title: 'The favor', who: 'augie', text: '“You remember that you owe me one,” says Augie Bell. “I need a car moved tonight. Don’t look in the trunk.”', c: [['Move the car', (z) => { z.heat2 = Math.min(100, z.heat2 + 25); feel(z, -6); learn(z, 'nerve', .5); if (rand(z) < .15) { caught(z, 'Moving a car', 2); return 'Blue lights at the second bridge. They looked in the trunk.'; } return 'You did not look. It knocked once, at the lights.'; }], [`Pay your way out, ${usd(callCost(s))}`, (z) => { const c = callCost(z); need(z, c); z.clean = r2(z.clean - c); note(z, 'Bought back a favor.', -c, 'bad'); return 'He counted it, and looked disappointed.'; }, s.clean < callCost(s)], [`Send ${some(s)} instead`, (z) => { const k = z.saga.with[0]; if (k) sway(z, k, -45); z.saga.rival++; return `${some(z)} did it, came back at dawn, and washed their hands for a long time.`; }]] }),
   exposed: (s) => { const hit = s.saga.path === 'kingpin' && (s.saga.ch === 2 || s.saga.spec === 'hitman'), m = s.saga.ch === 2 && s.saga.path === 'kingpin' ? PATHS.kingpin.meter : meterOf(s), c = r2(Math.max(0, s.clean) * .25);
     return { title: m.title, who: m.cost === 'cell' ? 'voss' : 'old', text: hit ? `Detective Voss puts two photographs on your table. One is you at a party. The other is ${alias(s)}, leaving a hotel.` : m.text, more: { cell: 'You let it get too close.', cash: 'It will take a third of your cash, and some of what you control.', hold: 'Half of what you control goes tonight.', body: 'You will be no use to anyone for two weeks.', fans: 'Half your followers are gone by morning.' }[m.cost], c: [
@@ -161,7 +157,6 @@ function pay(s, kind, hit) {
 const evScene = (k) => { const [, p, i] = k.split(':'), e = EVENTS[p][+i]; return { title: e.title, who: 'me', text: e.text, c: e.c.map(([label, said, eff]) => [label, (z) => { effect(z, eff); return said; }]) }; };
 export const scene = (s) => { const k = s.saga?.queue[0]; return !k ? null : k.startsWith('ev:') ? evScene(k) : k in ENDINGS ? ENDINGS[k](s) : SCENES[k](s); };
 export function answerScene(s, i) { const x = scene(s) || fail('Nobody is there.'), c = x.c[i] || fail('No such answer.'); if (c[2]) fail('You cannot pay that.'); const r = c[1](s); s.saga.queue.shift(); return r; }
-function refuse(s) { const k = s.saga.knock; if (k.late) return; k.late = true; s.saga.rival += 2; note(s, `Julian Crane took your place in ${AREAS[s.saga.ch].area}.`, 0, 'bad'); }
 
 // ---- the price: one test, your choice
 export function choosePath(s, id) { away(s); const k = s.saga.knock || fail('Nobody has asked.'); if (s.saga.ch !== 1 || !PATHS[id]) fail('That is not on offer.'); if (k.test) fail('That is settled.'); if (!fits(s).includes(id) && !(k.intro ||= []).includes(id)) { need(s, INTRO); s.clean = r2(s.clean - INTRO); k.intro.push(id); note(s, `An introduction: ${PATHS[id].name.toLowerCase()}.`, -INTRO, 'home'); } k.path = id; }
@@ -180,18 +175,17 @@ export const PASS = .6;
 /** Who you could hand over: anybody around who thinks well of you. */
 export const marks = (s) => Object.keys(s.people).filter((k) => !['crane', 'boss'].includes(k) && !s.people[k].gone && s.people[k].trust >= 45);
 const ready1 = (s) => { away(s); const k = s.saga.knock || fail('Nobody has asked.'); if (!k.path) fail(s.saga.ch === 1 ? 'Choose a path first.' : 'Choose a specialty first.'); if (k.test) fail('That is settled.'); return k; };
-export const jobWait = (s) => Math.max(0, (s.saga.knock?.again || 0) - s.day);
-export function testJob(s, score) { const k = ready1(s); if (jobWait(s)) fail(`Not for another ${jobWait(s)} days.`); if (score >= PASS) { k.test = 'job'; learn(s, 'nerve', .5); note(s, 'Passed the test.', 0, 'good'); return true; } k.again = s.day + 7; feel(s, -5); note(s, 'Failed the test. Another chance in a week.', 0, 'bad'); return false; }
+export function testJob(s, score) { const k = ready1(s); if (score >= PASS) { k.test = 'job'; learn(s, 'nerve', .5); note(s, 'Passed the test.', 0, 'good'); return true; } feel(s, -5); note(s, 'Failed the test. Try again when you are ready.', 0, 'bad'); return false; }
 export function testFavor(s) { const k = ready1(s); k.test = 'favor'; s.saga.favor = s.saga.ch === 1 ? 1 : s.day + 9; note(s, 'You owe a favor now. He did not say what.', 0, 'crime'); }
 export function testSell(s, who) { const k = ready1(s); if (!marks(s).includes(who)) fail('Not them.'); k.test = 'sell'; s.saga.sold = who; s.people[who].gone = true; s.people[who].trust = 0; s.saga.with = s.saga.with.filter((x) => x !== who); s.saga.rival++; feel(s, -20); s.stress = Math.min(90, s.stress + 12); note(s, `Gave up ${PEOPLE[who].name}. It took one phone call.`, 0, 'bad'); }
 
 // ---- the visitor's game: three cards, one night
 export const cardOdds = (s) => Math.min(.62, .5 + (odds(s, 'nerve', 5) - .5) * .2);
 export function cardGame(s, prize) { const k = ready2(s); if (k.game) fail('He only plays once.'); if (!['hq', 'head'].includes(prize)) fail('No such prize.'); const won = rand(s) < cardOdds(s); k.game = won ? 1 : -1; if (won) k.prize = prize; else s.saga.favor = 1; note(s, won ? `Turned the right card. ${prize === 'hq' ? 'The building is half price.' : 'The next chapter starts one goal ahead.'}` : 'Turned the wrong card. You owe him a favor you cannot refuse.', 0, won ? 'good' : 'bad'); return won; }
-const ready2 = (s) => { away(s); const k = s.saga.knock || fail('Nobody has asked.'); if (k.late) fail('Nobody is in the mood.'); return k; };
+const ready2 = (s) => { away(s); const k = s.saga.knock || fail('Nobody has asked.'); return k; };
 
 // ---- the move
-export const hqPrice = (s, id) => { const k = s.saga.knock; return Math.round(HQ_PRICE[s.saga.ch + 1] * HQS[id][1] * (k?.late ? 1.33 : 1) * (k?.prize === 'hq' ? .5 : 1)); };
+export const hqPrice = (s, id) => { const k = s.saga.knock; return Math.round(HQ_PRICE[s.saga.ch + 1] * HQS[id][1] * (k?.prize === 'hq' ? .5 : 1)); };
 export const seats = (s) => (s.saga.pick === 'grand' ? 3 : 2);
 export const canCome = (s) => Object.keys(s.people).filter((k) => !['crane', 'boss'].includes(k) && !s.people[k].gone);
 export function pickHq(s, id) { if (!HQS[id]) fail('No such building.'); s.saga.pick = id; s.saga.with = s.saga.with.slice(0, seats(s)); }
@@ -246,7 +240,7 @@ function recall(s, e) {
 }
 /** The years are over. Settles the money, the plan and the path, and opens the next chapter on a Monday morning. */
 export function land(s) {
-  const q = s.saga, j = q.jump || fail('Nothing to wake from.'); if (j.i < j.list.length) fail('There is more to remember.'); const was = s.clean, wake = [], w0 = week(s);
+  settlePot(s); const q = s.saga, j = q.jump || fail('Nothing to wake from.'); if (j.i < j.list.length) fail('There is more to remember.'); const was = s.clean, wake = [], w0 = week(s);
   const put = r2(was * q.stake), roll = rand(s), x = q.plan === 'grow' ? (roll < .25 ? .5 : roll < .75 ? 2 : 3) : q.plan === 'safe' ? 1.5 : 1, share = Math.max(-.12, Math.min(.2, j.cash)); // chance never takes more than an eighth
   s.clean = Math.max(500, r2((was - put) * (1 + share) + put * x + j.dollars)); if (put) wake.push([`The ${usd(put)} you put away ${x > 1 ? 'grew to' : x === 1 ? 'is still' : 'shrank to'} ${usd(r2(put * x))}`, x >= 1]);
   s.day += j.years * YEAR; s.day -= weekday(s); q.gone += week(s) - w0; wake.unshift([`${j.years} years went by. You are ${ageOf(s)}`, true]);
@@ -293,18 +287,18 @@ export const PREPS = { watch: ['Watch them', 'You learn who they are. Lowers the
 export const openContracts = (s) => s.saga?.ch === 2 && s.saga.path === 'kingpin'; // the first contracts; from chapter three they are run from headquarters
 export const target = (s) => CONTRACTS.find((c) => c.id === s.saga.hit?.id);
 export const board = (s) => CONTRACTS.filter((c) => !s.saga.offers.includes(c.id)).slice(0, 2);
-export function takeContract(s, id) { away(s); if (!openContracts(s)) fail('Nobody calls you for that.'); if (s.saga.hit) fail('One at a time.'); if (s.day < s.hitDay) fail('Let the last one go cold.'); if (!board(s).some((c) => c.id === id)) fail('That one is gone.'); s.saga.hit = { id, prep: [], day: 0 }; s.saga.offers.push(id); note(s, `${alias(s)} took a contract.`, 0, 'crime'); }
-export const noPrep = (s, k) => (!s.saga.hit ? 'No contract.' : s.saga.hit.prep.includes(k) ? 'Done.' : tasks(s).length ? 'After work.' : s.saga.hit.day === s.day ? 'One step a night.' : s.evening || hoursLeft(s) < 1 ? 'Too late tonight.' : '');
+export function takeContract(s, id) { away(s); if (!openContracts(s)) fail('Nobody calls you for that.'); if (s.saga.hit) fail('One at a time.'); if (!board(s).some((c) => c.id === id)) fail('That one is gone.'); s.saga.hit = { id, prep: [], day: 0 }; s.saga.offers.push(id); note(s, `${alias(s)} took a contract.`, 0, 'crime'); }
+export const noPrep = (s, k) => (!s.saga.hit ? 'No contract.' : s.saga.hit.prep.includes(k) ? 'Done.' : tasks(s).length ? 'After work.' : s.evening || hoursLeft(s) < 1 ? 'Too late tonight.' : '');
 export function prepare(s, k) { away(s); if (!PREPS[k]) fail('No such step.'); const no = noPrep(s, k); if (no) fail(no); spend(s, 1); s.saga.hit.prep.push(k); s.saga.hit.day = s.day; learn(s, PREPS[k][2], .3); note(s, `${PREPS[k][0]}: done.`, 0, 'crime'); }
 export const hitRisk = (s, play = .8) => { const h = s.saga.hit, x = target(s); return Math.max(.02, Math.min(.8, (x.risk - (h.prep.includes('watch') ? .06 : 0) - (h.prep.includes('way') ? .14 : 0)) * heatX(s) * mod(s, 'bust') * (1.8 - play))); };
 export const linkGain = (s) => Math.round((s.saga.hit?.prep.includes('cover') ? 8 : 32) + level(s) * 3 + Math.min(12, s.page.followers / 2500));
-export const noNight = (s) => (!s.saga.hit ? 'No contract.' : !s.saga.hit.prep.length ? 'Plan at least one step first.' : s.saga.hit.day === s.day ? 'Tomorrow, at the earliest.' : tasks(s).length ? 'After work.' : s.evening || hoursLeft(s) < 2 ? 'It needs two hours of the evening.' : '');
-const closeUp = (s) => { s.saga.closed++; s.saga.hit = null; s.hitDay = s.day + 7; if (s.saga.link >= 100) s.saga.queue.push('exposed'); };
+export const noNight = (s) => (!s.saga.hit ? 'No contract.' : !s.saga.hit.prep.length ? 'Plan at least one step first.' : tasks(s).length ? 'After work.' : s.evening || hoursLeft(s) < 2 ? 'It needs two hours of the evening.' : '');
+const closeUp = (s) => { s.saga.closed++; s.saga.hit = null; if (s.saga.link >= 100) s.saga.queue.push('exposed'); };
 export function doContract(s, play) {
   away(s); const no = noNight(s); if (no) fail(no); const x = target(s), risk = hitRisk(s, play); spend(s, 2); learn(s, 'nerve', .5); s.heat2 = Math.min(100, s.heat2 + 20);
   if (rand(s) < risk) { s.saga.hit = null; note(s, 'The contract went wrong, and there were cameras.', 0, 'bad'); caught(s, 'Murder', 'life'); return { life: true, got: 0 }; }
   if (play < .4) { s.saga.hit.day = s.day; feel(s, -6); note(s, 'You could not get close. Another night.', 0, 'crime'); return { got: 0 }; }
-  s.saga.link = Math.min(100, s.saga.link + linkGain(s)); s.dirty.loose = r2(s.dirty.loose + x.pay); s.hits++; feel(s, -10); note(s, `${alias(s)} closed a contract: ${x.name.toLowerCase()}.`, x.pay, 'dirty'); closeUp(s); return { got: x.pay };
+  s.saga.link = Math.min(100, s.saga.link + linkGain(s)); owe(s, 'loose', x.pay); s.hits++; feel(s, -10); note(s, `${alias(s)} closed a contract: ${x.name.toLowerCase()}. Paid on Monday.`, x.pay, 'dirty'); closeUp(s); return { got: x.pay };
 }
 /** Let them run. It still counts as closed, but only you know how. */
 export function spare(s) { away(s); const h = s.saga.hit || fail('No contract.'); if (!h.prep.includes('watch')) fail('You do not know enough about them.'); const no = noNight(s); if (no) fail(no); spend(s, 2); s.saga.spared++; s.saga.rival++; feel(s, 10); note(s, 'You drove them to the station and told the client it was done.', 0, 'home'); closeUp(s); }
@@ -333,11 +327,10 @@ export function sagaMonday(s) {
     else { sway(s, k[0], -15); note(s, `Julian Crane told ${PEOPLE[k[0]].name} a story about you. Most of it was true.`, 0, 'bad'); }
   }
 }
-/** Every morning: a new season, the visitor's patience, favors called in. */
+/** Every morning: a new season, favors called in. */
 export function sagaMorning(s) {
   const q = s.saga; if (!q || s.over) return; const n = Math.floor((s.day - 1) / SEASON); if (n !== q.season) { q.season = n; note(s, `${seasonOf(s).name}. ${seasonOf(s).line}`, 0, 'home'); }
-  if (s.jail) return; const k = q.knock; check(s);
-  if (k && !k.late) { if (daysLeft(s) <= 0) { refuse(s); q.queue.push('late'); } else if (!k.warned && daysLeft(s) <= SEASON) { k.warned = true; q.queue.push('warn'); } }
+  if (s.jail) return; check(s);
   if (q.ch >= 2 && q.favor && s.day >= q.favor) { q.favor = 0; q.queue.push('favor'); }
   opMorning(s); tableMorning(s);
 }
@@ -345,16 +338,6 @@ export const night = (s, won, barred) => { const q = s.saga; if (!q) return; q.n
 
 /** Is anything waiting that a person has to answer? */
 export const waiting = (s) => !!(s.over || s.jail || s.charge || s.alert || s.tale || s.event || s.offer || s.matter || s.meet || s.raid || s.sharkOffer || s.jailed.length || s.box.card || hunted(s) || s.casino.inside || s.saga?.queue.length || s.saga?.jump || wantsAsking(s));
-/** Lives routine days on their own, at half effort, until Sunday's bills or anything that matters. Returns the days that passed. */
-export function liveWeek(s) {
-  away(s); if (waiting(s)) fail('Something is waiting for you.'); if (billsNight(s)) fail('The bills are due tonight.'); startSkip(s); const hasty = s.hasty, from = s.day; let done = s.saga.done.length;
-  do {
-    for (const t of tasks(s)) t === 'job' ? work(s, .5) : runOp(s, t, .5); if (waiting(s)) break;
-    for (const id of [s.partner?.bond < 70 && 'date', s.partner && 'stay', 'cook', 'film', 'read', 'bath', 'rest']) { const e = id && C.EVENINGS[id]; if (!e || s.evening || (e.hours || 0) > hoursLeft(s) || eveningCost(s, e) > s.clean / 4) continue; try { evening(s, id); } catch { /* not in this home */ } }
-    s.hasty = true; try { sleep(s); } finally { s.hasty = hasty; }
-  } while (!waiting(s) && !billsNight(s) && weekday(s) && s.saga.done.length === done && !s.later.some((x) => x.day <= s.day));
-  return s.day - from;
-}
 
 // ---- a cell: every day inside is a season outside
 const NEWS = [

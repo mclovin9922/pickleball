@@ -33,8 +33,8 @@ test('life never ends by waiting, and can be escaped', () => {
   const o = inside({ kid: { name: 'Iris', look: {}, born: 1 } }, 'life'); P.growOld(o); assert.equal(o.over, 'cell');
 });
 test('scores: pay kinds, needs, heat, and a contract gone wrong is life', () => {
-  const s = life({ skill: { charm: 9, brains: 9, nerve: 9, hands: 9 }, done: { job: true } }); let r; for (let i = 1; i < 50; i++) { s.rng = i * 977; r = Sc.doScore(s, 'mail', 1); if (r.got) break; s.charge = null; s.scored = 0; s.hours = 0; } assert.ok(r.clean && r.got > 0); assert.ok(s.heat2 >= 6); assert.match(Sc.noScore(s, 'lift'), /One a night/); assert.match(Sc.noScore(life({ done: { job: true } }), 'run'), /Needs 6 Nerve/);
-  let caught = 0, paid = 0; for (let i = 0; i < 200; i++) { const h = life({ rng: i * 977 + 1, skill: { charm: 1, brains: 1, nerve: 9, hands: 1 }, done: { job: true } }), x = Sc.doHit(h, .8); if (x.life) { caught++; assert.ok(h.charge.life); } else { paid++; assert.equal(h.dirty.loose, 75000); assert.equal(h.hits, 1); } } assert.ok(caught > 6 && paid > 140, `${caught} ${paid}`);
+  const s = life({ skill: { charm: 9, brains: 9, nerve: 9, hands: 9 }, done: { job: true } }); let r; for (let i = 1; i < 50; i++) { s.rng = i * 977; r = Sc.doScore(s, 'mail', 1); if (r.got) break; s.charge = null; s.hours = 0; } assert.ok(r.clean && r.got > 0); assert.ok(s.heat2 >= 6); assert.match(Sc.noScore(life({ done: { job: true } }), 'run'), /Needs 6 Nerve/);
+  let caught = 0, paid = 0; for (let i = 0; i < 200; i++) { const h = life({ rng: i * 977 + 1, skill: { charm: 1, brains: 1, nerve: 9, hands: 1 }, done: { job: true } }), x = Sc.doHit(h, .8); if (x.life) { caught++; assert.ok(h.charge.life); } else { paid++; assert.equal(h.pot.loose, 75000); assert.equal(h.hits, 1); } } assert.ok(caught > 6 && paid > 140, `${caught} ${paid}`);
   const h = life({ heat2: 50 }); assert.ok(Sc.scoreRisk(h, 'car') > Sc.scoreRisk(life(), 'car')); Sc.cool(h); assert.equal(h.heat2, 47);
 });
 test('lieutenants add to a racket, take the fall, and keep it running from outside', () => {

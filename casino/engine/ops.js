@@ -1,6 +1,6 @@
 // The work of a path: take a piece of work, plan it over a few evenings, then do it yourself, pay, send somebody, or use what you know.
 // Every specialty plays through this, adding a team at stage two and the powers at stage three. State lives in s.saga.op.
-import { r2, rand, note, need, away, fail, feel, usd, tasks, hoursLeft, spend, week } from './life.js';
+import { owe, r2, rand, note, need, away, fail, feel, usd, tasks, hoursLeft, spend, week } from './life.js';
 import { odds, learn, mod } from './self.js';
 import { level } from './empire.js';
 import { PATHS, FLAWS, HIDDEN, HANDS, RIVALS, EVENTS } from './paths.js';
@@ -27,11 +27,11 @@ export function board(s) {
 export const current = (s) => (q(s).op.job ? board(s).find((w) => w.id === q(s).op.job.id) || null : null);
 /** At stage three every job pleases one power and insults another. */
 export const sides = (s, id) => { const n = id === 9 ? q(s).op.count : id * 2 + q(s).ch; return [n % 5, (n + 2) % 5]; };
-export function take(s, id) { away(s); const o = q(s).op, w = board(s).find((x) => x.id === id) || fail('That one is gone.'); if (o.job) fail('One at a time.'); if (w.gone) fail('Somebody else has it this season.'); if (s.day < o.cool) fail('Let the last one settle first.'); o.job = { id, prep: [], day: 0 }; note(s, `Took it on: ${w.name}.`, 0, 'home'); }
-export function drop(s) { away(s); if (!q(s).op.job) fail('Nothing to drop.'); q(s).op.job = null; q(s).op.cool = s.day + 2; }
+export function take(s, id) { away(s); const o = q(s).op, w = board(s).find((x) => x.id === id) || fail('That one is gone.'); if (o.job) fail('One at a time.'); if (w.gone) fail('Somebody else has it this season.'); o.job = { id, prep: [], day: 0 }; note(s, `Took it on: ${w.name}.`, 0, 'home'); }
+export function drop(s) { away(s); if (!q(s).op.job) fail('Nothing to drop.'); q(s).op.job = null; }
 export const PREPS = { watch: ['Look into it', 'You learn what is really going on. Finish the job and it is yours to keep.', 'brains'], way: ['Plan it', 'Easier on the night, for you or anyone you send.', 'hands'], cover: ['Cover yourself', 'Keeps attention off you.', 'charm'] };
 const busy = (s, h) => (tasks(s).length ? 'After work.' : s.evening || hoursLeft(s) < h ? `Needs ${h === 1 ? 'an hour' : 'two hours'} of the evening.` : '');
-export const noPrep = (s, k) => { const j = q(s).op.job; return !j ? 'Nothing taken on.' : j.prep.includes(k) ? 'Done.' : j.day === s.day ? 'One step a night.' : busy(s, 1); };
+export const noPrep = (s, k) => { const j = q(s).op.job; return !j ? 'Nothing taken on.' : j.prep.includes(k) ? 'Done.' : busy(s, 1); };
 export function prepare(s, k) { away(s); if (!PREPS[k]) fail('No such step.'); const no = noPrep(s, k); if (no) fail(no); spend(s, 1); const j = q(s).op.job; j.prep.push(k); j.day = s.day; learn(s, PREPS[k][2], .3); note(s, `${PREPS[k][0]}: done.`, 0, 'home'); }
 
 // ---- four ways through the door
@@ -43,13 +43,13 @@ export function rise(s, route, play = .8, m = null) {
   const j = q(s).op.job, cover = j?.prep.includes('cover') ? 14 : 0, hq = [0, 3, 6][['modest', 'good', 'grand'].indexOf(q(s).hq)] || 0;
   const x = route === 'self' ? 24 + (1 - play) * 22 + Math.min(8, level(s)) : route === 'buy' ? 9 : route === 'send' ? 14 + (m?.flaw === 'talks' ? 9 : 0) : route === 'ally' ? 6 : 0; return Math.max(0, Math.round((x - cover - hq) * mod(s, 'bust')));
 }
-export const noDo = (s, route = 'self') => { const j = q(s).op.job, w = current(s); if (!j) return 'Nothing taken on.'; if (s.day < (q(s).op.laid || 0)) return `You are in no state for it for ${q(s).op.laid - s.day} days.`; if (!j.prep.length && route !== 'dirt') return 'Plan at least one step first.'; if (j.day === s.day && route !== 'dirt') return 'Tomorrow, at the earliest.'; if (route === 'buy' && s.clean < price(s, w)) return `Costs ${usd(price(s, w))}.`; if (route === 'dirt' && !q(s).dirt.length) return 'You know nothing worth using.'; if (route === 'send' && !free(s).length) return 'Nobody to send.'; if (route === 'ally' && !ally(s)) return 'No friend in high places.'; return busy(s, route === 'self' ? 2 : 1); };
-function gain(s, x) { if (PATHS[q(s).path].dirty) s.dirty.loose = r2(s.dirty.loose + x); else s.clean = r2(s.clean + x); }
+export const noDo = (s, route = 'self') => { const j = q(s).op.job, w = current(s); if (!j) return 'Nothing taken on.'; if (s.day < (q(s).op.laid || 0)) return `You are in no state for it for ${q(s).op.laid - s.day} days.`; if (!j.prep.length && route !== 'dirt') return 'Plan at least one step first.'; if (route === 'buy' && s.clean < price(s, w)) return `Costs ${usd(price(s, w))}.`; if (route === 'dirt' && !q(s).dirt.length) return 'You know nothing worth using.'; if (route === 'send' && !free(s).length) return 'Nobody to send.'; if (route === 'ally' && !ally(s)) return 'No friend in high places.'; return busy(s, route === 'self' ? 2 : 1); };
+function gain(s, x) { if (PATHS[q(s).path].dirty) owe(s, 'loose', x); else owe(s, 'clean', x); }
 export function raise(s, n) { const x = q(s); x.link = Math.max(0, Math.min(100, x.link + n)); if (x.link >= 100 && !x.queue.includes('exposed')) x.queue.push('exposed'); }
 /** The work is done, however it was done. */
 function close(s, w, share, how, up) {
   const x = q(s), o = x.op, got = Math.round(w.pay * share), low = x.link < 30; gain(s, got); o.count++; o.hold += w.id === 9 ? 1 : NAMED; if (w.id !== 9) o.done.push(w.id); if (low) o.low++;
-  if (o.job?.id === w.id) { if (o.job.prep.includes('watch') && w.id !== 9) learnSecret(s, w.name, w.secret); o.job = null; } o.cool = s.day + 3; feel(s, w.id === 9 ? 2 : 6);
+  if (o.job?.id === w.id) { if (o.job.prep.includes('watch') && w.id !== 9) learnSecret(s, w.name, w.secret); o.job = null; } feel(s, w.id === 9 ? 2 : 6);
   if (stageOf(s) === 3) { const [a, b] = sides(s, w.id); shift(s, a, 30); shift(s, b, -18); }
   note(s, `${w.name}: ${how}`, got, PATHS[x.path].dirty ? 'dirty' : 'good'); raise(s, up); return { ok: true, got };
 }
@@ -80,7 +80,7 @@ export const digOdds = (s) => odds(s, 'brains', 3 + stageOf(s));
 export function dig(s, id) { away(s); const m = who(s, id), no = busy(s, 1); if (no) fail(no); if (m.known) fail('You already know.'); spend(s, 1); learn(s, 'brains', .3); if (rand(s) < digOdds(s)) { m.known = true; return HIDDEN[m.hidden]; } m.loyal -= 6; note(s, `${m.name} noticed somebody asking questions.`, 0, 'home'); return null; }
 export function hire(s, id) { away(s); const m = q(s).op.cands.find((x) => x.id === id) || fail('They have gone.'); if (!hasTeam(s)) fail('You work alone.'); if (q(s).crew.length >= room(s)) fail(`Your headquarters has room for ${room(s)}.`); const c = fee(s, m); need(s, c); s.clean = r2(s.clean - c); q(s).op.cands = q(s).op.cands.filter((x) => x !== m); q(s).crew.push(m); note(s, `${m.name} works for you now.`, -c, 'home'); }
 export const bonus = (s) => Math.round(size(s) * .04);
-export function treat(s, id) { away(s); const m = who(s, id), c = bonus(s); need(s, c); if (m.treated === week(s)) fail('Once a week.'); m.treated = week(s); s.clean = r2(s.clean - c); m.loyal = Math.min(100, m.loyal + 15); note(s, `${m.name}: a little extra.`, -c, 'home'); }
+export function treat(s, id) { away(s); const m = who(s, id), c = bonus(s); need(s, c); if (m.treated === s.day) fail('Once a day.'); m.treated = s.day; s.clean = r2(s.clean - c); m.loyal = Math.min(100, m.loyal + 15); note(s, `${m.name}: a little extra.`, -c, 'home'); }
 export function letGo(s, id) { away(s); const m = q(s).crew.find((x) => x.id === id) || fail('Nobody by that name.'); q(s).crew = q(s).crew.filter((x) => x !== m); q(s).op.away = q(s).op.away.filter((a) => a.id !== id); if (m.loyal < 40) raise(s, 8); note(s, `${m.name} cleared their desk.`, 0, 'home'); }
 export const sendOdds = (s, m) => Math.max(.1, Math.min(.96, .36 + (m.skill + (m.hidden === 'best' ? 1 : 0)) * .09 + (q(s).op.job?.prep.length || 0) * .06 + (m.flaw === 'drinks' ? -.15 : 0) + (m.loyal - 50) * .003));
 export function send(s, id) { away(s); const no = noDo(s, 'send'); if (no) fail(no); const m = free(s).find((x) => x.id === id) || fail('They are busy.'), o = q(s).op, w = current(s), p = sendOdds(s, m), d = m.flaw === 'slow' ? 5 : 3; if (o.job.prep.includes('watch') && w.id !== 9) learnSecret(s, w.name, w.secret); const up = rise(s, 'send', .8, m); o.away.push({ id, w: { id: w.id, name: w.name, pay: w.pay, secret: w.secret }, p, due: s.day + d, up }); o.job = null; o.cool = s.day + 1; note(s, `${m.name} went to see about it: ${w.name}.`, 0, 'home'); return d; }
@@ -99,7 +99,7 @@ export function sellSecret(s, i) { away(s); const d = q(s).dirt[i] || fail('You 
 export const newOthers = () => Object.fromEntries(Object.keys(RIVALS).map((k) => [k, { rung: 1, feel: 0, seen: 0 }]));
 export const RUNG = ['Nobody', 'Nobody', 'Up and coming', 'A name', 'A boss', 'Untouchable', 'At the Table'];
 export const meetOdds = (s, k) => Math.max(.1, odds(s, 'charm', 3 + q(s).others[k].rung));
-export function meet(s, k) { away(s); const o = q(s).others[k] || fail('Nobody by that name.'), no = busy(s, 1); if (no) fail(no); if (o.seen === week(s)) fail('You saw them this week.'); o.seen = week(s); spend(s, 1); const ok = rand(s) < meetOdds(s, k); o.feel = Math.max(-100, Math.min(100, o.feel + (ok ? 26 : -8))); learn(s, 'charm', .3); note(s, ok ? `Dinner with ${RIVALS[k].name}. It went well.` : `Dinner with ${RIVALS[k].name}. Somebody paid early.`, 0, ok ? 'good' : 'home'); return ok; }
+export function meet(s, k) { away(s); const o = q(s).others[k] || fail('Nobody by that name.'), no = busy(s, 1); if (no) fail(no); if (o.seen === s.day) fail('You saw them today.'); o.seen = s.day; spend(s, 1); const ok = rand(s) < meetOdds(s, k); o.feel = Math.max(-100, Math.min(100, o.feel + (ok ? 26 : -8))); learn(s, 'charm', .3); note(s, ok ? `Dinner with ${RIVALS[k].name}. It went well.` : `Dinner with ${RIVALS[k].name}. Somebody paid early.`, 0, ok ? 'good' : 'home'); return ok; }
 export function expose(s, k) { away(s); const o = q(s).others[k] || fail('Nobody by that name.'), no = busy(s, 1); if (no) fail(no); if (!q(s).dirt.length) fail('You know nothing worth using.'); q(s).dirt.shift(); spend(s, 1); q(s).op.ruined = true; o.rung = Math.max(1, o.rung - 2); o.feel = Math.max(-100, o.feel - 50); feel(s, 3); note(s, `${RIVALS[k].name} woke up to a very bad newspaper.`, 0, 'crime'); }
 
 // ---- time
@@ -108,7 +108,7 @@ export const weekly = (s) => { const x = q(s); if (!x?.op) return 0; return Math
 /** What the headquarters of a criminal can wash in a week, for 12%. */
 export const laundry = (s) => (PATHS[q(s).path]?.dirty && q(s).ch > 1 ? Math.round(size(s) * { modest: 1, good: 1.5, grand: 2.5 }[q(s).hq]) : 0);
 export function opMonday(s) {
-  const x = q(s); if (!x.op) return; const w = weekly(s); if (w > 0) { gain(s, w); note(s, 'What you control paid in.', w, PATHS[x.path]?.dirty ? 'dirty' : 'good'); }
+  const x = q(s); if (!x.op) return; const w = weekly(s); if (w > 0) { if (PATHS[x.path]?.dirty) s.dirty.loose = r2(s.dirty.loose + w); else s.clean = r2(s.clean + w); note(s, 'What you control paid in.', w, PATHS[x.path]?.dirty ? 'dirty' : 'good'); }
   const c = Math.min(s.dirty.loose, laundry(s)); if (c >= 1) { s.dirty.loose = r2(s.dirty.loose - c); s.clean = r2(s.clean + c * .88); note(s, 'Washed through your headquarters, less 12%.', c * .88, 'good'); }
   if (!stage(s)) return; raise(s, -8);
   for (const m of [...x.crew]) {
