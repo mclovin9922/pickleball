@@ -20,7 +20,7 @@ export const shownOut = (s) => !s.cheat && (!!here(s)?.out || upTonight(s) > wat
 export function enter(s) { if (!s.cheat && here(s)?.out) fail(`${HOMES[s.home].casino} will not deal to you again tonight.`); s.casino.inside = true; s.casino.chips = 0; s.casino.start = bankroll(s); note(s, 'Walked into the casino.', 0, 'casino'); }
 export function leave(s) {
   if (s.casino.bj && !s.casino.bj.over) fail('Finish your blackjack hand first.');
-  if (s.casino.war) fail('Settle your war hand first.');
+  if (s.casino.war) fail('Settle your war hand first.'); if (s.casino.run) fail('Finish the round you are in first.');
   const barred = shownOut(s), won = upTonight(s), out = s.casino.chips, diff = r2(bankroll(s) - s.casino.start);
   s.clean = r2(s.clean + out); s.table = r2(s.table + diff); tableMood(s, diff, s.casino.start);
   s.casino = { inside: false, chips: 0, bj: null, war: null }; s.tonight = { day: s.day, home: s.home, won, out: barred };
@@ -35,7 +35,7 @@ export function rakebackMonday(s) {
 }
 /** The house limit: the most you may put on one round. Doubling and splitting may go past it. */
 export const maxBet = (s) => Math.round(HOMES[s.home].max * perks(s).limit * (law(s, 'gaming') ? 5 : 1));
-const limit = (s, x) => { if (shownOut(s)) fail('They have stopped dealing to you. Cash out.'); if (x > maxBet(s)) fail(`The limit at ${HOMES[s.home].casino} is ${usd(maxBet(s))} a round.`); };
+export const limit = (s, x) => { if (shownOut(s)) fail('They have stopped dealing to you. Cash out.'); if (x > maxBet(s)) fail(`The limit at ${HOMES[s.home].casino} is ${usd(maxBet(s))} a round.`); };
 /** Dirty money goes first, then chips already won, then clean cash. */
 export function stake(s, amount) {
   amount = r2(amount);
@@ -46,7 +46,7 @@ export function stake(s, amount) {
   const from = (obj, key) => { const x = Math.min(left, obj[key]); obj[key] = r2(obj[key] - x); left = r2(left - x); };
   from(s.dirty, 'gun'); from(s.dirty, 'drug'); from(s.dirty, 'loose'); from(s.casino, 'chips'); from(s, 'clean');
 }
-const pay = (s, amount) => { s.casino.chips = r2(s.casino.chips + amount); };
+export const pay = (s, amount) => { s.casino.chips = r2(s.casino.chips + amount); };
 
 // ---- cards: 0..51, rank = c % 13 (0 is the ace), suit = floor(c / 13)
 export const rankOf = (c) => c % 13;
