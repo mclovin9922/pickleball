@@ -9,6 +9,7 @@ import { mod } from './self.js';
 import { opYears } from './law.js';
 export { opYears };
 import { on } from './clock.js';
+import { hand } from './folk.js';
 
 const T = { ...C.TRADE, ...C.COMPOUND };
 export const newTrade = () => ({ size: 0, grade: 0, auto: 0, run: 0, wall: 0, guard: 0, eyes: 0 });
@@ -27,6 +28,7 @@ export const cover = (s) => stepOf(s, 'run').risk * stepOf(s, 'eyes').bust;
 export const fineFor = (s, slot) => Math.round(C.OPS[s.ops[slot].tier].fine * (slot === 'drug' ? 1 + s.trade.size : 1));
 /** Who does today's part: runners deliver, machines make. Returns how well, 0 to 1, or null if it is on you. */
 export function hands(s, slot) {
+  if (hand(s, 'stock')) return hand(s, 'stock');
   const key = on(s) ? 'auto' : ['route', 'drive'].includes(gameFor(s, slot)[0]) ? 'run' : slot === 'drug' ? 'auto' : null; // with stock on a shelf, machines make and runners only sell
   return key && s.trade[key] ? stepOf(s, key).does : null;
 }

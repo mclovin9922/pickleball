@@ -13,8 +13,8 @@ test('stock: bigger loads pay more for the same goods, carry more risk and take 
   const t = life(4); assert.equal(Q.noDeal(t, 'drug', 'regular'), ''); assert.ok(Q.noDeal(t, 'drug', 'bulk')); assert.ok(Q.noDeal(life(), 'drug', 'corner'));
 });
 test('stock: every way a sale can end', () => {
-  const seen = {}; for (let i = 0; i < 400; i++) for (const [play, run] of [[1, 0], [.1, 0], [null, 1]]) { const s = life(15, 'guns', 'gun'); s.rng = i * 7919 + 13; s.trade.run = run; const had = s.stash.gun, r = Q.sell(s, 'gun', 'ship', play); seen[r.how] = (seen[r.how] || 0) + 1;
-    assert.ok(s.stash.gun >= 0); if (r.how === 'sold') { assert.equal(s.stash.gun, 0); assert.equal(s.dirty.gun, r.got); assert.ok(r.got > had * (play === null ? .9 : 1.4)); } else assert.equal(s.dirty.gun, 0); if (r.how === 'caught') assert.ok((s.jail || s.charge) && s.ops.gun); if (r.how === 'runner') assert.ok(s.jailed.length === 1 && !s.charge); if (r.how === 'spoiled') assert.ok(Math.abs(s.stash.gun - had / 2) < 1); }
+  const seen = {}; for (let i = 0; i < 400; i++) for (const [play, run] of [[1, 0], [.1, 0], ['run', 1]]) { const s = life(15, 'guns', 'gun'); s.rng = i * 7919 + 13; s.trade.run = run; const had = s.stash.gun, r = Q.sell(s, 'gun', 'ship', play); seen[r.how] = (seen[r.how] || 0) + 1;
+    assert.ok(s.stash.gun >= 0); if (r.how === 'sold') { assert.equal(s.stash.gun, 0); assert.equal(s.dirty.gun, r.got); assert.ok(r.got > had * (play === 'run' ? .9 : 1.4)); } else assert.equal(s.dirty.gun, 0); if (r.how === 'caught') assert.ok((s.jail || s.charge) && s.ops.gun); if (r.how === 'runner') assert.ok(s.jailed.length === 1 && !s.charge); if (r.how === 'spoiled') assert.ok(Math.abs(s.stash.gun - had / 2) < 1); }
   assert.deepEqual(Object.keys(seen).sort(), ['caught', 'runner', 'sold', 'spoiled']);
 });
 test('stock: a full shelf draws Monday’s raid, and the raid takes it', () => { const a = life(), b = life(7); assert.ok(L.bustChance(b, 'drug') > L.bustChance(a, 'drug') * 3.5); assert.equal(L.seize(b, 'drug'), 7 * B.topDay(b, 'drug')); assert.equal(b.stash.drug, 0); });

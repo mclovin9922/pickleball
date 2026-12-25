@@ -1,4 +1,5 @@
 // The chapters on screen: goals, the visitor's offer, contracts, unfinished business, and the jump.
+import { comingRow } from './folk.js';
 import * as C from '../engine/config.js';
 import * as L from '../engine/life.js';
 import * as S from '../engine/saga.js';
@@ -60,7 +61,7 @@ const STEPS = {
   },
   who(s) {
     const q = s.saga, can = S.canCome(s), kin = [s.partner?.name, s.kid?.name].filter(Boolean);
-    return [`<p><b>Choose ${Math.min(can.length, S.seats(s))}.</b> The rest stay in ${low(S.AREAS[q.ch - 1].area)}, and most of them will not forgive you.</p><div class="peeps">${can.map((k) => `<button data-act="sagabring" data-v="${k}" aria-pressed="${q.with.includes(k)}">${face(k)}<span><b>${short(k)}</b>${meter(s.people[k].trust)}<small>${PEOPLE[k].role}</small></span></button>`).join('')}</div>${dim(kin.length ? `${kin.join(' and ')} come${kin.length > 1 ? '' : 's'} with you anyway.` : 'Someone you love would come without taking a place.')}`, ''];
+    return [`<p><b>Choose ${Math.min(can.length, S.seats(s))}.</b> The rest stay in ${low(S.AREAS[q.ch - 1].area)}, and most of them will not forgive you.</p><div class="peeps">${can.map((k) => `<button data-act="sagabring" data-v="${k}" aria-pressed="${q.with.includes(k)}">${face(k)}<span><b>${short(k)}</b>${meter(s.people[k].trust)}<small>${PEOPLE[k].role}</small></span></button>`).join('')}</div>${dim(kin.length ? `${kin.join(' and ')} come${kin.length > 1 ? '' : 's'} with you anyway.` : 'Someone you love would come without taking a place.')}${comingRow(s)}`, ''];
   },
   plan(s) {
     const q = s.saga, put = L.r2(Math.max(0, s.clean) * q.stake);

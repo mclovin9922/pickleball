@@ -60,7 +60,9 @@ function downward(el) {
   el.addEventListener('pointerdown', (e) => { const b = e.target.closest('.stage button'); if (b && !e.button) { b.releasePointerCapture?.(e.pointerId); b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })); } });
   el.addEventListener('click', (e) => { if (e.detail) e.stopImmediatePropagation(); }, true);
 }
+export const rig = { on: false };
 export async function play(host, game, face, o = {}) {
+  if (rig.on) return 1;
   const [kind, theme] = game, a = about(game);
   host.innerHTML = `<div class="game"><header><span class="gface">${face(60)}</span><div><h2>${a.title}</h2><p>${a.how}</p></div></header><div class="clock"><i></i></div><div class="stage k-${kind}"></div></div>`;
   if (TAPS.has(kind)) downward($(host, '.game'));

@@ -4,6 +4,7 @@ import * as C from './config.js';
 import { r2, rand, note, need, away, fail, feel, usd, week, weekday, tasks, work, runOp, evening, sleep, eveningCost, hoursLeft, spend, billsNight, netWorth, job, dirtyTotal, owe, settlePot } from './life.js';
 import { odds, learn, mod } from './self.js';
 import { PEOPLE, sway } from './people.js';
+import { trustee, coming, promote, keepFaith } from './folk.js';
 import { caught } from './fate.js';
 import { nextRank } from './career.js';
 import { hunted } from './box.js';
@@ -173,7 +174,7 @@ export const testGame = (s) => (s.saga.ch === 1 ? PATHS[s.saga.knock.path].test 
 export function testDirt(s) { const k = ready1(s); if (!s.saga.dirt.length) fail('You know nothing worth having.'); const d = s.saga.dirt.shift(); k.test = 'dirt'; note(s, `Handed over what you knew about ${d.on.replace(/^The /, 'the ')}.`, 0, 'crime'); }
 export const PASS = .6;
 /** Who you could hand over: anybody around who thinks well of you. */
-export const marks = (s) => Object.keys(s.people).filter((k) => !['crane', 'boss'].includes(k) && !s.people[k].gone && s.people[k].trust >= 45);
+export const marks = (s) => Object.keys(s.people).filter((k) => !trustee(s, k) && !['crane', 'boss'].includes(k) && !s.people[k].gone && s.people[k].trust >= 45);
 const ready1 = (s) => { away(s); const k = s.saga.knock || fail('Nobody has asked.'); if (!k.path) fail(s.saga.ch === 1 ? 'Choose a path first.' : 'Choose a specialty first.'); if (k.test) fail('That is settled.'); return k; };
 export function testJob(s, score) { const k = ready1(s); if (score >= PASS) { k.test = 'job'; learn(s, 'nerve', .5); note(s, 'Passed the test.', 0, 'good'); return true; } feel(s, -5); note(s, 'Failed the test. Try again when you are ready.', 0, 'bad'); return false; }
 export function testFavor(s) { const k = ready1(s); k.test = 'favor'; s.saga.favor = s.saga.ch === 1 ? 1 : s.day + 9; note(s, 'You owe a favor now. He did not say what.', 0, 'crime'); }
@@ -187,7 +188,7 @@ const ready2 = (s) => { away(s); const k = s.saga.knock || fail('Nobody has aske
 // ---- the move
 export const hqPrice = (s, id) => { const k = s.saga.knock; return Math.round(HQ_PRICE[s.saga.ch + 1] * HQS[id][1] * (k?.prize === 'hq' ? .5 : 1)); };
 export const seats = (s) => (s.saga.pick === 'grand' ? 3 : 2);
-export const canCome = (s) => Object.keys(s.people).filter((k) => !['crane', 'boss'].includes(k) && !s.people[k].gone);
+export const canCome = (s) => Object.keys(s.people).filter((k) => !trustee(s, k) && coming(s) !== k && !['crane', 'boss'].includes(k) && !s.people[k].gone);
 export function pickHq(s, id) { if (!HQS[id]) fail('No such building.'); s.saga.pick = id; s.saga.with = s.saga.with.slice(0, seats(s)); }
 export function bring(s, k) { if (!canCome(s).includes(k)) fail('They are not coming.'); const w = s.saga.with; if (w.includes(k)) s.saga.with = w.filter((x) => x !== k); else if (w.length >= seats(s)) fail(`There is room for ${seats(s)}.`); else w.push(k); }
 export const PLANS = { grow: ['Grow', 'Big swings. It could treble, or halve.'], safe: ['Play it safe', 'Comes back worth half as much again.'], low: ['Lie low', 'Close what is illegal. The police and Crane forget you.'], family: ['Family first', 'Whoever you love is still there, and so are your people.'] };
@@ -197,7 +198,7 @@ export function setStake(s, x) { if (!STAKES.includes(x)) fail('No such amount.'
 /** What still stands between you and the door, or ''. */
 export function notReady(s) {
   const q = s.saga, k = q.knock; if (!k) return 'Nobody has knocked yet.'; if (!k.path) return q.ch === 1 ? 'Choose a path.' : 'Choose a specialty.'; if (!k.test) return 'Pass the test.'; const turn = turnCost(s);
-  if (!q.pick) return 'Choose a building.'; const n = Math.min(seats(s), canCome(s).length); if (q.with.length < n) return `Choose ${n - q.with.length} more to bring.`; if (s.shark) return 'Not with a loan shark behind you.'; if (s.clean < turn + (q.pick === 'modest' ? 0 : hqPrice(s, q.pick))) return `You need ${usd(turn + (q.pick === 'modest' ? 0 : hqPrice(s, q.pick)))}.`; return '';
+  if (!q.pick) return 'Choose a building.'; const w = q.with.filter((x) => canCome(s).includes(x)).length, n = Math.min(seats(s), canCome(s).length); if (w < n) return `Choose ${n - w} more to bring.`; if (s.shark) return 'Not with a loan shark behind you.'; if (s.clean < turn + (q.pick === 'modest' ? 0 : hqPrice(s, q.pick))) return `You need ${usd(turn + (q.pick === 'modest' ? 0 : hqPrice(s, q.pick)))}.`; return '';
 }
 /** Buys the headquarters and closes the door on this district. Short of the cheapest one, the visitor lends it. */
 export function leave(s) {
@@ -208,7 +209,7 @@ export function leave(s) {
   if (q.ch === 1) q.path = k.path; else { const p = SPECS[k.path], first = !q.spec; if (p !== was) { q.path = p; q.changed = true; q.stage = 1; q.crew = []; q.renew = true; for (const b of q.built) b.weekly = Math.round(b.weekly / 2); } else q.stage = first ? 1 : Math.min(3, q.stage + 1); q.spec = k.path; }
   q.hq = q.pick; q.pick = null; note(s, `Took ${hqName(s, q.path, q.ch + 1).replace(/^(A|An|The) /, (m) => m.toLowerCase())} in ${AREAS[q.ch].area}.`, -pay, 'home'); q.head = k.prize === 'head' ? 1 : 0;
   const left = canCome(s).filter((x) => !q.with.includes(x)); q.behind = [...new Set([...q.behind, ...left])]; q.story.push({ ch: q.ch, age: ageOf(s), path: was, spec: q.ch > 1 ? k.path : null, left: left.map((x) => PEOPLE[x].name), sold: q.sold && PEOPLE[q.sold].name, lent: !!q.owe }); q.left = left; q.sold = null;
-  for (const x of left) s.people[x].gone = true; startJump(s);
+  for (const x of left) s.people[x].gone = true; promote(s); keepFaith(s); startJump(s);
 }
 
 // ---- the jump

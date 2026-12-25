@@ -57,5 +57,5 @@ export function eraMonday(s) {
   for (const id of ALL) e.out[id] = r2(e.out[id] * (1 + A.grow + (rand(s) - .5) * A.swing));
   const got = cutTotal(s); s.clean = r2(s.clean + got); e.paid = r2(e.paid + got); e.did = {}; note(s, 'Your share of what the world earned.', got, 'good');
   if (e.weeks === A.age.warn) { note(s, 'The doctor used the word "comfortable".', 0, 'bad'); tell(s, { kind: 'say', title: 'Getting old', text: 'The doctor took a long time over the results, then asked about your family.', more: s.kid ? `Nothing to be done, and no hurry. ${s.kid.name} will have all of it when you go.` : 'Nothing to be done, and no hurry. But there is nobody to leave it to.' }); }
-  if (e.weeks > A.age.from && rand(s) < A.age.p) { s.over = 'age'; note(s, 'Went in your sleep, at home.', 0, ''); }
+  if (!s.admin?.god && e.weeks > A.age.from && rand(s) < A.age.p) { s.over = 'age'; note(s, 'Went in your sleep, at home.', 0, ''); }
 }

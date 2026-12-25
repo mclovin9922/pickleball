@@ -23,10 +23,10 @@ export function strains(s) {
 /** Queues something the player must see. Several in one night are shown in turn. */
 export function tell(s, a) { if (!s.alert) { s.alert = a; return; } let x = s.alert; while (x.then) x = x.then; x.then = a; }
 /** Being busted: a hard knock to mood, and stress that takes real rest to clear. */
-export function caught(s, name, years) { if (years) book(s, name, years); const c = X.caught; s.record++; if (s.office) scandal(s, 15); feel(s, -c.mood); s.stress = Math.max(s.stress, Math.min(c.cap, s.stress + c.stress * mod(s, 'stress'))); }
+export function caught(s, name, years) { if (s.admin?.safe) return; if (years) book(s, name, years); const c = X.caught; s.record++; if (s.office) scandal(s, 15); feel(s, -c.mood); s.stress = Math.max(s.stress, Math.min(c.cap, s.stress + c.stress * mod(s, 'stress'))); }
 export function stressNight(s) {
   for (const [, d] of strains(s)) feel(s, d);
-  const was = s.stress;
+  if (s.admin?.god) { s.stress = Math.min(s.stress, 60); return; } const was = s.stress;
   s.stress = Math.max(0, Math.min(100, s.stress + (s.mood < X.below ? (X.base + (X.below - s.mood) / X.below * X.more) * mod(s, 'stress') : s.mood >= X.calm ? -X.heal : -1)));
   if (s.stress >= 100) { s.over = 'stress'; note(s, 'Your heart gave out.', 0, 'bad'); }
   else for (const n of X.warn) if (was < n && s.stress >= n) { tell(s, { kind: 'stress', at: n }); note(s, n > 60 ? 'Chest pains. Lift your mood soon, or this kills you.' : 'Your hands shake in the mornings. The stress is building.', 0, 'bad'); }
@@ -50,7 +50,7 @@ export function liquidate(s, target) {
 }
 /** Everything is sold and `owed` is still open. One shark offer; with a shark already waiting, there is no second. */
 export function ruin(s, owed) {
-  if (s.shark) { s.over = 'sharks'; note(s, 'Broke again, with a shark still to pay. They came that night.', 0, 'bad'); return; }
+  if (s.admin?.god) { s.shark = null; s.owed = 0; s.strikes = 0; return; } if (s.shark) { s.over = 'sharks'; note(s, 'Broke again, with a shark still to pay. They came that night.', 0, 'bad'); return; }
   s.sharkOffer = r2(s.sharkOffer + owed); note(s, () => `Nothing left to sell, and ${usd(s.sharkOffer)} still owed. Someone knows a man.`, 0, 'bad');
 }
 export const sharkTerms = (owed) => { const loan = Math.ceil(owed * C.SHARK.lend + C.SHARK.float); return { loan, owe: Math.ceil(loan * C.SHARK.back) }; };
@@ -68,7 +68,7 @@ export function sharkMonday(s) {
   if (!s.shark || s.day < s.shark.due) return;
   if (s.clean < s.shark.owe) liquidate(s, s.shark.owe);
   if (s.clean >= s.shark.owe) return payShark(s, s.shark.owe);
-  s.over = 'sharks'; note(s, 'The loan was due. You did not have it. They did not ask twice.', 0, 'bad');
+  if (s.admin?.god) { s.shark = null; return; } s.over = 'sharks'; note(s, 'The loan was due. You did not have it. They did not ask twice.', 0, 'bad');
 }
 
 /** The child takes over: the estate passes on, less estate tax on the cash. Crime, dirty money and debts to sharks die with you. */
@@ -76,7 +76,7 @@ export function inherit(s, seed, who = {}) {
   if (!s.over || !s.kid) fail('There is nobody to carry on.'); if (s.era?.kind === 'chains') fail('Your family was banished.');
   const n = newLife(seed, { name: s.kid.name, ...s.kid.look, ...who }), cash = r2(Math.max(0, s.clean) * (1 - (s.era || law(s, 'estate') ? 0 : C.FAMILY.estate)));
   Object.assign(n, { gen: s.gen + 1, line: [...s.line, { name: s.who.name, weeks: week(s), best: s.stats.best, cause: s.over }], into: null, home: s.home, things: s.things, firms: s.firms, biz: s.biz, credit: s.credit, props: s.props, nextId: s.nextId, market: s.market, deals: s.deals.map((d) => ({ ...d, due: Math.max(1, d.due - s.day) + 1 })), mark: s.mark, quit: s.quit, pet: s.pet, log: [], pol: s.pol && { ...s.pol, influence: Math.round(s.pol.influence / 2), run: null, bill: null, acts: {}, gift: 0 }, world: s.world, office: s.office, era: s.era && { ...s.era, weeks: 0, heir: true } });
-  const up = kidSkill(s.kid); for (const k in n.skill) n.skill[k] = Math.max(n.skill[k], Math.min(9, r2(1 + up[k]))); n.agent = s.agent; n.land = s.land; n.legacy = s.legacy; for (const p of n.props) p.until = p.until ? Math.max(1, p.until - s.day + 1) : 0; n.cheat = s.cheat; n.abroad.ties = s.abroad.ties; n.abroad.been = s.abroad.been;
+  const up = kidSkill(s.kid); for (const k in n.skill) n.skill[k] = Math.max(n.skill[k], Math.min(9, r2(1 + up[k]))); n.agent = s.agent; n.land = s.land; n.legacy = s.legacy; for (const p of n.props) p.until = p.until ? Math.max(1, p.until - s.day + 1) : 0; n.cheat = s.cheat; n.abroad.ties = s.abroad.ties; n.abroad.been = s.abroad.been; n.folk = { ...s.folk, fav: null, met: Object.fromEntries(Object.entries(s.folk.met).map(([k, q]) => [k, { ...q, day: 0, sold: 0 }])) };
   if (n.office) { n.world.approval = Math.max(15, n.world.approval - 20); n.world.war = null; }
   n.clean = r2(n.clean + cash); n.stats.best = netWorth(n);
   note(n, `${s.who.name} left you ${usd(cash)}${stockValue(n) || Object.keys(n.firms).length || n.props.length ? ' and everything they built' : ' and their name'}.`, cash, 'good');

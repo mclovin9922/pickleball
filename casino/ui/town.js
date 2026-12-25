@@ -9,6 +9,8 @@ import { QUILL } from '../engine/fence.js';
 import { ground } from './ground.js';
 import { PEOPLE, known } from '../engine/people.js';
 import { avatar } from './avatar.js';
+import { around, person, spokeToday, FOLK } from '../engine/folk.js';
+import { lookOf, first } from './folk.js';
 import { who } from './trade.js';
 import { job } from '../engine/life.js';
 import { quarter, hqName, areaOf } from '../engine/saga.js';
@@ -61,6 +63,14 @@ export function strangerAt(s) { if (!s.spot || s.where) return null; const P = h
 const SEAT = { boss: ['work', -84], teddy: ['casino', -118], okafor: ['home', -92], rosa: ['diner', 74], voss: ['police', 76], cricket: ['crime', -84], sam: ['home', 100], crane: ['bank', -92] };
 /** The people you know who are out today, each with a place they keep coming back to. */
 export function locals(s) { if (s.where) return []; const P = here(s), at = (k) => (SEAT[k][0] === 'crime' && P0(s) ? ['hq', SEAT[k][1]] : SEAT[k]); return Object.keys(PEOPLE).filter((k, i) => SEAT[k] && known(s, k) && !s.saga?.behind.includes(k) && (s.day * 3 + i * 5) % 4).map((k) => ({ k, ...front(P, ...at(k)) })); }
+/** The people of this town, or passing through it, each somewhere on a pavement today. */
+let folkAt = ['', []];
+export function folk(s) {
+  const key = `${s.day}|${s.where}|${areaOf(s)}|${s.folk.team.length}|${s.clock == null}`; if (folkAt[0] === key) return folkAt[1];
+  const P = here(s), out = [], m = P.spots[P.home] || P.spots.home || Object.values(P.spots)[0], ids = Object.keys(FOLK), busy = locals(s).map((q) => [q.x, q.y]);
+  for (const id of around(s)) { const n = ids.indexOf(id); let p; for (let i = 0; i < 24; i++) { p = kerbside(P, s.day * 17 + n * 101 + i * 7); if (Math.hypot(p.x - m.x, p.y - m.y) < 1100 + i * 40 && Object.values(P.spots).every((q) => Math.abs(q.x - p.x) > 56 || Math.abs(q.y + 34 - p.y) > 44) && [...busy, ...out.map((q) => [q.x, q.y])].every(([x, y]) => Math.hypot(x - p.x, y - p.y) > 90)) break; } out.push({ id, ...p }); }
+  folkAt = [key, out]; return out;
+}
 export const canStand = (s, x, y) => Plan.canStand(here(s), x, y), settle = (s, p) => Plan.settle(here(s), p), route = (s, a, b) => Plan.route(here(s), a, b);
 /** The man behind the prison fence. */
 const FENCE = { x: 880, y: 776 };
@@ -71,6 +81,7 @@ export function near(s, p) {
   const go = ways(s).find((q) => Math.hypot(q.x - p.x, q.y - p.y) < 130); if (go && !go.edge) return { act: 'way', v: go.to, name: go.name };
   const w = strangerAt(s); if (w && Math.hypot(w.x - p.x, w.y - p.y) < 70) return { act: 'spot', v: '', name: spotName(s) };
   const who = locals(s).find((q) => Math.hypot(q.x - p.x, q.y - p.y) < 48); if (who) return { act: 'local', v: who.k, name: `Talk to ${PEOPLE[who.k].name.split(' ')[0].replace('Det.', 'Voss').replace('Mrs.', 'Mrs. Okafor')}` };
+  const f = folk(s).find((q) => Math.hypot(q.x - p.x, q.y - p.y) < 50); if (f) return { act: 'folk', v: f.id, name: s.folk.met[f.id] ? `Talk to ${first(f.id)}` : 'Say hello' };
   const q = sites(s).filter((x) => x.name && p.y > x.y - 6 && p.y < x.y + 96 && Math.abs(x.x - p.x) < x.w / 2).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
   return q ? { act: q.act, v: q.v, firm: q.firm, name: q.act === 'sign' ? `Look at: ${q.name}` : `Go in${q.main || q.firm || q.let ? `: ${q.name}` : ''}` } : null;
 }
@@ -144,7 +155,8 @@ export function town(s, light, ready) {
   if (light !== 'day') { out.push(`<i class="dark ${light}${s.clock != null ? ' turning' : ''}"></i>`); for (const q of list.filter((q) => q.main)) out.push(`<i class="glow" style="left:${u(q.x - q.w * .8)};top:${u(q.y - 190)};width:${u(q.w * 1.6)};height:${u(270)}"></i>`); for (const [k, x, y] of bits(s, P, se)) if (k === 'lamp') out.push(`<i class="glow" style="left:${u(x - 105)};top:${u(y - 222)};width:${u(210)};height:${u(250)}"></i>`); }
   const man = (x, y, w, o, act, v, name, d, z) => `<a class="hot townie" data-act="${act}" data-v="${v}" role="button" tabindex="0" aria-label="${name}" style="left:${u(x - 41)};top:${u(y - 138)};width:${u(83)};height:${u(145)};z-index:${z ?? Z(y)}"><svg viewBox="-60 -200 120 210"><ellipse rx="27" ry="5" opacity=".28"/><g ${d < 0 ? 'transform="scale(-1 1)"' : ''}>${avatar(w, o)}</g></svg></a>`;
   for (const q of locals(s)) out.push(man(q.x, q.y, PEOPLE[q.k].look, { mood: 20 + s.people[q.k].trust * .7 }, 'local', q.k, PEOPLE[q.k].name, Math.round(q.x) % 2 ? 1 : -1));
-  for (let i = 0, N = s.where === 'prison' ? 3 : s.where === 'airport' ? 7 : 15; i < N; i++) { const p = kerbside(P, s.day * 31 + i); if (Object.values(P.spots).some((q) => Math.abs(q.x - p.x) < 50 && Math.abs(q.y + 34 - p.y) < 40)) continue; out.push(man(p.x, p.y, who((s.day + i * 3) % 12), { mood: 26 + (i * 17) % 60 }, 'bark', i, 'Somebody passing', i % 4 < 2 ? 1 : -1)); }
+  for (const q of folk(s)) { const new1 = !spokeToday(s, q.id); out.push(man(q.x, q.y, lookOf(q.id), { mood: 30 + (s.folk.met[q.id]?.bond || 10) * .6 }, 'folk', q.id, person(q.id).name, Math.round(q.x) % 2 ? 1 : -1)); if (new1) out.push(`<svg class="says" viewBox="0 0 44 34" style="left:${u(q.x - 17)};top:${u(q.y - 168)};width:${u(38)};height:${u(29)};z-index:${Z(q.y)}"><path d="M4 3H40V24H25L20 32 17 24H4Z" fill="${s.folk.met[q.id]?.num ? '#e0b03c' : '#f6eedb'}" stroke="#241813" stroke-width="2"/><path d="M12 13.500h.1M22 13.500h.1M32 13.500h.1" stroke="#241813" stroke-width="5" stroke-linecap="round"/></svg>`); }
+  for (let i = 0, N = s.where === 'prison' ? 3 : s.where === 'airport' ? 7 : s.clock != null ? 10 : 15; i < N; i++) { const p = kerbside(P, s.day * 31 + i); if (Object.values(P.spots).some((q) => Math.abs(q.x - p.x) < 50 && Math.abs(q.y + 34 - p.y) < 40)) continue; out.push(man(p.x, p.y, who((s.day + i * 3) % 12), { mood: 26 + (i * 17) % 60 }, 'bark', i, 'Somebody passing', i % 4 < 2 ? 1 : -1)); }
   if (!s.where) for (const id of ready) { const q = list.find((x) => x.id === (id === 'job' ? 'work' : P0(s) ? 'hq' : 'crime')); out.push(`<svg class="pinned" viewBox="-24 -60 48 62" style="left:${u(q.x - 24)};top:${u(q.y - 196)};width:${u(48)};height:${u(62)}"><path d="M0 0L-15-19A21 21 0 1 1 15-19Z" fill="#e0b03c" stroke="#fff3d8" stroke-width="2"/><path d="M-3-49H4L2-31H-2ZM-3-26H3V-20H-3Z" fill="#241813"/></svg>`); }
   return `<div id="world" role="group" aria-label="The town. Tap a building or a person to go to them.">${out.join('')}</div>`;
 }

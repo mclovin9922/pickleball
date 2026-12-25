@@ -1,4 +1,5 @@
 // Meeting someone, keeping them, marriage, a child, and what each does to your money. No DOM.
+import { hand } from './folk.js';
 import * as C from './config.js';
 import { r2, rand, note, away, fail, feel, usd } from './life.js';
 import { tell } from './fate.js';
@@ -74,7 +75,7 @@ const val = (s, x) => (x ? worth(x) - x.loan : homeOf(s).down);
 /** Each night: the bond fades, faster when you are low or have slipped below the status they met you at. */
 export function familyNight(s) {
   const p = s.partner; if (!p) return; const was = p.bond;
-  p.bond = Math.max(0, p.bond - F.fade * mod(s, 'fade') - (s.mood < F.mood ? F.low : 0) - (level(s) < p.floor ? F.slipped : 0));
+  p.bond = Math.max(0, p.bond - F.fade * mod(s, 'fade') * (hand(s, 'home') || 1) - (s.mood < F.mood ? F.low : 0) - (level(s) < p.floor ? F.slipped : 0));
   if (p.bond <= 0) { const married = p.married, r = part(s, 'It had been cold for weeks'); tell(s, { kind: married ? 'divorce' : 'breakup', name: p.name, ...r }); }
   else if (was >= F.warn && p.bond < F.warn) { tell(s, { kind: 'cold', name: p.name }); note(s, `${p.name} is pulling away. Make time, or it ends.`, 0, 'bad'); }
 }

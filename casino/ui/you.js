@@ -9,6 +9,8 @@ import * as P from '../engine/people.js';
 import * as J from '../engine/career.js';
 import * as F from '../engine/family.js';
 import { portrait } from './avatar.js';
+import { contactsTab, teamTab, favButton } from './folk.js';
+import { contacts, OLD } from '../engine/folk.js';
 
 const { usd } = L, esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const act = (a, v, label, off, cls = '') => `<button class="${cls}" data-act="${a}" data-v="${v}" ${off ? 'disabled' : ''}>${label}</button>`;
@@ -24,12 +26,14 @@ export function you(s, look) {
 }
 const feelsLike = (t) => (t >= 80 ? 'Would take a bullet' : t >= 60 ? 'Trusts you' : t >= 40 ? 'Knows you' : t >= 20 ? 'Wary of you' : 'Done with you');
 export function people(s, sel) {
+  const tab = s.clock == null ? 'old' : ['met', 'yours'].includes(sel.ppl) ? sel.ppl : 'old', tabs = s.clock == null ? '' : `<div class="tabs2 three">${[['old', 'Friends'], ['met', 'Contacts', contacts(s).length], ['yours', 'Your people', s.folk.team.length]].map(([k, n, x]) => `<button data-act="pick" data-v="ppl:${k}" aria-pressed="${tab === k}">${n}${x ? ` (${x})` : ''}</button>`).join('')}</div>`;
+  if (tab !== 'old') { const [body, foot] = tab === 'met' ? contactsTab(s, sel) : teamTab(s); return ['People', tabs + body, foot]; }
   const list = Object.keys(P.PEOPLE), k = list.includes(sel.person) ? sel.person : 'sam', x = P.PEOPLE[k], q = s.people[k], ok = P.known(s, k), no = P.noFavour(s, k), busy = L.tasks(s).length > 0, called = q.rungOn === s.day;
   const f = s.fence, quill = f?.met ? `<div class="own quill"><div><b>${QUILL.name}</b><span>${f.called ? `Trusts you ${marlow(s)} of 100. Runs are at your headquarters, once a week.` : 'The man at the prison fence. He said to call.'}</span></div>${f.called ? '' : act('quill', '', 'Call him', false, 'gold')}</div>` : '';
-  return ['People', `${quill}${troubled(s).map((id) => `<div class="own quill"><div><b>Trouble in ${LANDS[id].name}</b><span>${TROUBLES[id].who}. Fly out, or send money.</span></div>${act('wire', id, `Send ${usd(fee(s, id, true))}`, s.clean < fee(s, id, true), 'pale')}</div>`).join('')}<div class="peeps">${list.map((id) => { const w = P.PEOPLE[id], t = s.people[id]; return `<button data-act="pick" data-v="person:${id}" aria-pressed="${id === k}" class="${P.known(s, id) ? '' : 'away'}"><span class="face-sm">${portrait(w.look, { mood: 20 + t.trust * .7 })}</span><span><b>${w.name.replace(/^Det\. Harlan /, 'Det. ').replace(/ (Delacroix|Marsh|Linden|Bellamy|Crane)$/, '')}</b>${meter(t.trust, t.trust < 25)}</span></button>`; }).join('')}</div>
+  return ['People', `${tabs}${quill}${troubled(s).map((id) => `<div class="own quill"><div><b>Trouble in ${LANDS[id].name}</b><span>${TROUBLES[id].who}. Fly out, or send money.</span></div>${act('wire', id, `Send ${usd(fee(s, id, true))}`, s.clean < fee(s, id, true), 'pale')}</div>`).join('')}<div class="peeps">${list.map((id) => { const w = P.PEOPLE[id], t = s.people[id]; return `<button data-act="pick" data-v="person:${id}" aria-pressed="${id === k}" class="${P.known(s, id) ? '' : 'away'}"><span class="face-sm">${portrait(w.look, { mood: 20 + t.trust * .7 })}</span><span><b>${w.name.replace(/^Det\. Harlan /, 'Det. ').replace(/ (Delacroix|Marsh|Linden|Bellamy|Crane)$/, '')}</b>${meter(t.trust, t.trust < 25)}</span></button>`; }).join('')}</div>
     <div class="detail"><h3>${x.name}</h3><p>${x.role}. ${x.about}</p><p>${ok ? `<b>${feelsLike(q.trust)}</b>, ${Math.round(q.trust)} of 100.` : q.gone ? (s.saga?.behind.includes(k) ? '<b>You left them in the Flats.</b> Your chapter page has their address.' : '<b>Gone, and not coming back.</b>') : '<b>You have not got a job, so you never see them.</b>'}${k === 'crane' ? ` Worth ${usd(P.craneWorth(s))}. You are worth ${usd(Math.round(L.netWorth(s)))}.` : ''}</p>
     ${ok ? `<p><b>${x.favour}:</b> ${x.gives.charAt(0).toLowerCase() + x.gives.slice(1)} Costs ${P.FAVOUR.cost} trust. ${no ? `<span class="soft">${no}</span>` : ''}</p>` : ''}</div>`,
-  ok ? `${act('ring', k, called ? 'Caught up today' : busy ? 'After work' : 'Catch up, 1 hour', called || busy || s.evening || L.hoursLeft(s) < 1, 'main')}${act('favour', k, 'Ask the favour', !!no, 'gold')}` : ''];
+  ok ? `${act('ring', k, called ? 'Caught up today' : busy ? 'After work' : 'Catch up, 1 hour', called || busy || s.evening || L.hoursLeft(s) < 1, 'main')}${act('favour', k, 'Ask the favour', !!no, 'gold')}${s.clock != null && OLD[k] ? favButton(s, k) : ''}` : ''];
 }
 /** The ladder under the job: what you are, what the next step takes, and what the boss thinks. */
 export function ladder(s) {

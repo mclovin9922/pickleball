@@ -5,6 +5,7 @@ import * as C from './config.js';
 import { pass, clockOf } from './clock.js';
 import { mod, learn, odds } from './self.js';
 import { tell } from './fate.js';
+import { hand } from './folk.js';
 import { CURIOS, curios, round, going, TRADE_IN } from './goods.js';
 
 const p = (city, line, man, goods, wants, curio, office) => ({ city, line, man, goods, wants, curio, office });
@@ -65,7 +66,7 @@ export function openRoute(s, id, play) {
 // ---- handshakes: business abroad
 export const TIE = { each: .03, fit: .06, share: .6, floor: 25000 };
 export const tieGain = (s, id) => (s.firms[PLACES[id].wants] ? TIE.fit : TIE.each);
-export const reach = (s) => 1 + (s.abroad?.ties || []).reduce((t, id) => t + (trouble(s, id) ? 0 : tieGain(s, id)), 0);
+export const reach = (s) => 1 + (s.abroad?.ties || []).reduce((t, id) => t + (trouble(s, id) ? 0 : tieGain(s, id)), 0) + hand(s, 'firms');
 /** income: what all your companies clear in a normal week, before tax. */
 export const tieCost = (id, income) => Math.round(Math.max(TIE.floor * size(id) ** 2, income * TIE.share) / 500) * 500;
 export function noTie(s, id, income) { if (s.where !== id) return 'You have to be there.'; if (trouble(s, id)) return 'Not until the trouble here is settled.'; if (s.abroad.ties.includes(id)) return 'You have an office here.'; if (!Object.keys(s.firms).length) return 'You need a company before anybody here wants to meet it.'; const c = tieCost(id, income); return s.clean < c ? `It takes ${usd(c)}.` : ''; }
@@ -109,7 +110,7 @@ export const gone = (s, id) => Math.floor((s.day - (s.abroad.seen?.[id] ?? s.day
 export const troubleOdds = (s, id) => { const c = s.abroad.calm?.[id]; return !holdings(s, id) || trouble(s, id) || s.where === id || (c && s.day < c.until) ? 0 : Math.min(TROUBLE.most, Math.max(0, gone(s, id) - TROUBLE.quiet) * TROUBLE.each) * TROUBLE.fame ** (c?.n || 0); };
 /** Settling it with money: about two weeks of what you make there. By wire from home it is double. */
 export const fee = (s, id, wire) => Math.round(Math.max(TROUBLE.floor * size(id) ** 2, (routePays(s, id) + villasOf(s, id).reduce((t, x) => t + C.PROPS[x.type].rent, 0)) * TROUBLE.fee) * (wire ? TROUBLE.wire : 1) / 100) * 100;
-function settle(s, id, text, cost = 0) { const c = (s.abroad.calm ||= {}); c[id] = { n: (c[id]?.n || 0) + 1, until: s.day + TROUBLE.peace * 7 }; delete s.abroad.trouble[id]; note(s, text, -cost, 'good'); }
+export function settle(s, id, text, cost = 0) { const c = (s.abroad.calm ||= {}); c[id] = { n: (c[id]?.n || 0) + 1, until: s.day + TROUBLE.peace * 7 }; delete s.abroad.trouble[id]; note(s, text, -cost, 'good'); }
 const real = (s, id) => trouble(s, id) || fail('It is quiet there.');
 export function payOff(s, id) { away(s); real(s, id); const c = fee(s, id, s.where !== id); need(s, c); s.clean = r2(s.clean - c); settle(s, id, `${TROUBLES[id].who}: paid. ${C.LANDS[id].name} is open again.`, c); }
 export const noTry = (s, id) => (s.where !== id ? 'You have to be there.' : s.abroad.tried['t-' + id] === s.day ? 'You have had your try today.' : '');
@@ -129,7 +130,7 @@ export function troubleMonday(s) {
   for (const id of Object.keys(all)) { if (!holdings(s, id)) { delete all[id]; continue; } if (++all[id].weeks % TROUBLE.worse === 0) { const text = worse(s, id); if (text) { note(s, text, 0, 'bad'); feel(s, -5); } } }
   for (const id of Object.keys(PLACES)) if (holdings(s, id)) seen[id] ??= s.day;
   if (Object.keys(all).length >= TROUBLE.atOnce) return;
-  for (const id of Object.keys(PLACES)) { const p1 = troubleOdds(s, id); if (!p1 || rand(s) >= p1) continue; all[id] = { since: s.day, weeks: 0 }; note(s, `Trouble in ${C.LANDS[id].name}: ${TROUBLES[id].who.replace(/^The /, 'the ')}.`, 0, 'bad'); tell(s, { kind: 'abroad', land: id }); return; }
+  for (const id of Object.keys(PLACES)) { const p1 = troubleOdds(s, id); if (!p1 || rand(s) >= p1) continue; all[id] = { since: s.day, weeks: 0 }; note(s, `Trouble in ${C.LANDS[id].name}: ${TROUBLES[id].who.replace(/^The /, 'the ')}.`, 0, 'bad'); if (!hand(s, 'abroad')) tell(s, { kind: 'abroad', land: id }); return; }
 }
 
 /** Monday: the crates that got through. */

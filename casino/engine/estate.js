@@ -1,4 +1,5 @@
 // Rentals in depth: renovations, what you ask in rent, and an agent who picks up the phone. No DOM.
+import { hand } from './folk.js';
 import * as C from './config.js';
 import { r2, rand, note, need, away, fail, feel, usd } from './life.js';
 import { incomeBoost } from './family.js';
@@ -42,7 +43,7 @@ function marketMove(s) {
 export const worth = (p) => Math.round(C.PROPS[p.type].down * (p.mkt || 1) * (1 + ((p.redo || 0) * REDO.cost + (p.add || []).reduce((t, k) => t + BUILD[k].cost, 0)) * REDO.keeps));
 export const redoCost = (p) => ((p.redo || 0) < REDO.max ? Math.round(C.PROPS[p.type].down * REDO.cost) : 0);
 /** A normal week's rent after upkeep and the agent, with your traits and marriage counted. */
-export const rentOf = (s, p) => { const d = C.PROPS[p.type]; const t = tenantOf(s, p), add = p.add || []; return r2((d.rent * (1 + REDO.rent * (p.redo || 0)) * ASK[p.ask || 'fair'][1] * (t ? t.pay : 1) * (1 + (add.includes('solar') ? .1 : 0) + (add.includes('desk') ? .06 : 0) + setBonus(s, p.type)) - d.upkeep) * (s.agent ? 1 - AGENT : 1) * mod(s, 'rent') * incomeBoost(s) * (d.land && s.abroad?.trouble?.[d.land] ? 0 : 1)); };
+export const rentOf = (s, p) => { const d = C.PROPS[p.type]; const t = tenantOf(s, p), add = p.add || []; return r2((d.rent * (1 + REDO.rent * (p.redo || 0)) * ASK[p.ask || 'fair'][1] * (t ? t.pay : 1) * (1 + (add.includes('solar') ? .1 : 0) + (add.includes('desk') ? .06 : 0) + setBonus(s, p.type)) - d.upkeep) * (s.agent ? 1 - AGENT : 1) * mod(s, 'rent') * (1 + hand(s, 'rent')) * incomeBoost(s) * (d.land && s.abroad?.trouble?.[d.land] ? 0 : 1)); };
 const own = (s, id) => s.props.find((p) => p.id === id) || fail('You do not own that.');
 export function redo(s, id) { away(s); const p = own(s, id), cost = redoCost(p) || fail('There is nothing left to improve.'); need(s, cost); s.clean = r2(s.clean - cost); p.redo = (p.redo || 0) + 1; note(s, `${C.PROPS[p.type].name}: ${REDO.names[p.redo].toLowerCase()}.`, -cost, 'asset'); }
 export function setAsk(s, id, how) { if (!ASK[how]) fail('No such rent.'); own(s, id).ask = how; }

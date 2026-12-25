@@ -6,6 +6,7 @@ import { newCareer, wageOf, clocked, firing, payBonus, shiftsAWeek } from './car
 import { taleMorning } from './story.js';
 import { racketMonday } from './racket.js';
 import { abroadMonday, newAbroad } from './abroad.js';
+import { newFolk, hand, folkEvening, folkMorning, folkMonday } from './folk.js';
 import { newFence } from './fence.js';
 import { heatX, cool, crewMonday } from './score.js';
 import { opYears, fugitiveMonday } from './law.js';
@@ -53,7 +54,7 @@ export function newLife(seed, who = {}) {
     done: {}, dirty: { drug: 0, gun: 0, loose: 0 }, ops: { drug: null, gun: null }, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, pot: newPot(), era: null, crown: false, heat: { drug: 0, gun: 0 }, court: 0,
     home: 0, stuff: [], paidWeek: 0, owed: 0, strikes: 0, over: false,
     things: [], buzz: 0, firms: {}, biz: {}, bizq: null, credit: 0, offer: null, deals: [], mark: 0, props: [], nextId: 1, market: null, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: 1, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), box: newBox(), fines: null, record: 0, past: false, pol: null, matter: null, office: false, world: null, table: 0, casino: { inside: false, chips: 0, bj: null, war: null },
-    stats: { shifts: 0, perfect: 0, best: 0 }, log: [], quiet: false, where: null, abroad: newAbroad(), fence: newFence(), stash: { drug: 0, gun: 0 }, ...newBits(),
+    stats: { shifts: 0, perfect: 0, best: 0 }, log: [], quiet: false, where: null, abroad: newAbroad(), fence: newFence(), stash: { drug: 0, gun: 0 }, folk: newFolk(), ...newBits(),
   };
   s.roll = Math.floor(rand(s) * 37);
   s.clean = s.roll ? C.START.employed : C.START.unemployed;
@@ -82,7 +83,7 @@ export const loanRate = (s) => perks(s).loan;
 export const maxLoan = (p) => Math.floor(worth(p) * C.LOAN.ltv);
 export const taxRate = (gross) => C.TAX.find(([top]) => gross <= top)[1];
 /** What the police already think of you, on anything illegal. */
-export const bustOf = (s) => heatX(s) * mod(s, 'bust') * (s.shade ? .5 : 1);
+export const bustOf = (s) => (s.admin?.safe ? 0 : 1) * heatX(s) * mod(s, 'bust') * (s.shade ? .5 : 1) * (hand(s, 'guard') ? .6 + hand(s, 'guard') / 2 : 1);
 /** Monday's raid. Where stock is kept, near-empty shelves are hardly worth the trip and a week's worth is worth all of it. */
 export const bustChance = (s, slot) => (C.OPS[s.ops[slot].tier].bust + s.heat[slot] * C.SLOPPY.heat + extraRisk(s, slot)) * cover(s) * bustOf(s) * (clockOn(s) ? .25 + .75 * Math.min(1, (s.stash?.[slot] || 0) / (7 * topDay(s, slot))) : 1);
 
@@ -317,10 +318,10 @@ export function sleep(s) {
   }
   if (clockOn(s)) { const due = tasks(s), slack = missedWork(s) && job(s) && weekday(s) < 5 && !s.done.job && !(s.career?.track === 'own' && weekday(s) === 2); if (light(s) !== 'day' && s.clock < DAY.danger) feel(s, 2); tally(s, slack ? [...due, 'job'] : due); }
   if (s.clock != null) s.clock = DAY.wake;
-  trainerNight(s); cool(s); s.meet = null; s.day++; s.done = {}; s.evening = false; s.hours = 0; s.did = []; feel(s, C.HOMES[s.home].mood - drift(s));
+  folkEvening(s); trainerNight(s); cool(s); s.meet = null; s.day++; s.done = {}; s.evening = false; s.hours = 0; s.did = []; feel(s, C.HOMES[s.home].mood - drift(s));
   s.stats.best = Math.max(s.stats.best, netWorth(s)); checkPolitics(s);
   if (weekday(s) === 0) monday(s);
-  if (!s.over) { familyNight(s); stressNight(s); turfNight(s); }
+  if (!s.over && !s.jail && !s.charge) folkMorning(s); if (!s.over) { familyNight(s); stressNight(s); turfNight(s); }
   if (s.over || s.jail) return; fightDay(s); pawnNight(s); stuffNight(s); { const t = firing(s); if (t) tell(s, { kind: 'say', title: 'Fired', text: `Marge put your things in a box herself. You are not a ${t} any more.`, more: 'Look for work from the Work screen, any evening.' }); }
   if (s.office ? weekday(s) === 5 && rand(s) < 0.3 : (weekday(s) === 2 || weekday(s) === 5) && rand(s) < 0.4) {
     const ids = Object.keys(C.EVENTS).filter((k) => { const e = C.EVENTS[k]; return !(e.once && s.seen.includes(k)) && !(e.noPet && s.pet) && !(e.partner && !s.partner) && level(s) >= (e.min || 0) && level(s) <= (e.max ?? 99) && s.seen.at(-1) !== k; });
@@ -335,7 +336,7 @@ export function milestone(s) { let hit = null; const n = netWorth(s); while (C.M
 export function upgrade(s) {
   upgradeSaga(s);
   s.record ??= s.log.filter((l) => /^Busted\.|the police saw it/.test(l.text)).length; // older saves kept no count, so read it from the feed
-  for (const [k, v] of Object.entries({ where: null, abroad: newAbroad(), fence: newFence(), stash: { drug: 0, gun: 0 }, home: 0, stuff: [], things: [], buzz: 0, firms: {}, biz: {}, bizq: null, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), box: newBox(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {}, past: false, pol: null, matter: null, office: false, world: null, table: 0, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, pot: newPot(), era: null, crown: !!s.world?.won, ...newBits() })) s[k] ??= v; s.id ||= `${s.day}-${s.rng}`; s.trade = { ...newTrade(), ...s.trade }; s.apps ??= already(s); s.high ??= { n: 0, w: 0, card: false }; if (s.box.camp) s.box.trainer = true; delete s.box.camp; for (const [k, v] of Object.entries(newBox())) s.box[k] ??= v; if (s.office && (s.ops.drug || s.ops.gun)) shutDown(s); mend(s); flesh(s); return s; }
+  for (const [k, v] of Object.entries({ where: null, abroad: newAbroad(), fence: newFence(), stash: { drug: 0, gun: 0 }, folk: newFolk(), home: 0, stuff: [], things: [], buzz: 0, firms: {}, biz: {}, bizq: null, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), box: newBox(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {}, past: false, pol: null, matter: null, office: false, world: null, table: 0, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, pot: newPot(), era: null, crown: !!s.world?.won, ...newBits() })) s[k] ??= v; s.id ||= `${s.day}-${s.rng}`; s.trade = { ...newTrade(), ...s.trade }; s.apps ??= already(s); s.high ??= { n: 0, w: 0, card: false }; if (s.box.camp) s.box.trainer = true; delete s.box.camp; for (const [k, v] of Object.entries(newBox())) s.box[k] ??= v; if (s.office && (s.ops.drug || s.ops.gun)) shutDown(s); mend(s); flesh(s); return s; }
 function monday(s) {
   rakebackMonday(s); sagaMonday(s);
   eraMonday(s); if (s.over) return; worldMonday(s); politicsMonday(s); pageMonday(s); empireMonday(s); sharkMonday(s); if (s.over) return;
@@ -358,5 +359,5 @@ function monday(s) {
     if (s.clean >= due) { s.clean = r2(s.clean - due); note(s, `Interest on the ${d.name.toLowerCase()} loan.`, -due, 'loan'); }
     else { s.props = s.props.filter((x) => x !== p); feel(s, -15); note(s, `Missed the interest. The bank took the ${d.name.toLowerCase()}.`, 0, 'bad'); }
   }
-  rentMonday(s); marketMonday(s); racketMonday(s); abroadMonday(s); settlePot(s); crewMonday(s); kinMonday(s); peopleMonday(s); fugitiveMonday(s); s.shade = 0; s.rush = 0; // favours run out on Monday, after its takings and raids are settled
+  rentMonday(s); marketMonday(s); racketMonday(s); abroadMonday(s); settlePot(s); folkMonday(s); crewMonday(s); kinMonday(s); peopleMonday(s); fugitiveMonday(s); s.shade = 0; s.rush = 0; // favours run out on Monday, after its takings and raids are settled
 }

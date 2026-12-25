@@ -1,4 +1,5 @@
 // Rival crews: the districts they hold, the raids they make, and what defends the compound. No DOM.
+import { hand } from './folk.js';
 import * as C from './config.js';
 import { seize, r2, rand, note, need, away, fail, feel, usd, week, weekday } from './life.js';
 import { stepOf } from './trade.js';
@@ -26,7 +27,7 @@ export function takeTurf(s, id) {
 
 // ---- raids on the compound
 /** The chance of a raid in a week. Nobody bothers with a small operation. */
-export const raidChance = (s) => (!s.ops.drug || s.day < s.fear || s.trade.size < U.from ? 0 : Math.min(.9, (U.raid.base + U.raid.each * s.turf.own.length + (s.turf.grudge ? U.raid.grudge : 0)) * stepOf(s, 'eyes').raid));
+export const raidChance = (s) => (!s.ops.drug || s.day < s.fear || s.trade.size < U.from ? 0 : Math.min(.9, (U.raid.base + U.raid.each * s.turf.own.length + (s.turf.grudge ? U.raid.grudge : 0)) * stepOf(s, 'eyes').raid * (hand(s, 'guard') || 1)));
 export const holdOdds = (s) => odds(defence(s), s.raid.str);
 export function turfNight(s) {
   if (s.raid || !weekday(s) || rand(s) >= raidChance(s) / 6) return;
