@@ -72,7 +72,7 @@ function thought() {
   if (s.spot && !t.length && (s.day % 2 || s.evening)) return 'Someone is waiting down the street.';
   if (s.heist) return `${He.HEISTS[s.heist.id].name}. I see it when I close my eyes.`;
   if (s.box.hunt) return 'That car has gone past twice.';
-  if (s.court) return 'Court on Sunday. Stay cool.';
+  if (s.court) return 'That fine is due Sunday. Stay cool.';
   if (s.strikes === 2) return 'One more missed week and they sell everything I own.';
   if (L.billsNight(s)) return s.clean < due ? `I’m ${usd(r2(due - s.clean))} short tonight.` : 'Bills night. Deep breath.';
   if (s.mood < 25) return 'I can’t keep going like this.';
@@ -187,8 +187,8 @@ const P = {
     if (s.quit) return ['Deals', `<div class="detail"><h3>${s.deals.length ? 'Your money is out working' : 'No deals running'}</h3><p>Some Mondays an offer arrives for a tenth of your cash. Each one settles two weeks later: most pay, some vanish.</p>${s.pol ? '' : `<p class="lock"><b>Politics opens at ${usd(C.POLITICS.worth)}, with the Motion of a ${C.MOTION[C.POLITICS.level].name.toLowerCase()}.</b></p>`}</div><div class="list">${s.deals.map((d) => `<div><span>${cap(d.name)}, settles in ${d.due - s.day} days</span><b>${usd(d.stake)}</b></div>`).join('')}</div><div class="marks">${C.MARKS.map(([m, n], i) => `<span class="${i < s.mark ? 'got' : ''}">${n}</span>`).join('')}</div>`];
     if (!j) return ['Work', `<div class="split"><div class="pic">${figure(s.who, look())}</div><div class="say"><h3>Nobody is hiring.</h3><p>Side jobs and the casino are how you eat, until something turns up.</p>${quit}</div></div>`, huntBtn(s) + btn('askquit', '', 'Go free', !L.canQuit(s), 'main')];
     const g = about(L.gameFor(s, 'job'));
-    return [j.place, `<div class="split gym"><div class="pic">${figure(s.who, look({ job: j }))}</div><div class="say"><h3>${j.title}</h3><p>${usd(r2(J.wageOf(s) / 5))} a day before tax, paid Fridays.</p>
-      <p><b>Today:</b> ${t ? g.title.toLowerCase() : L.weekday(s) > 4 ? 'day off' : 'done'}.</p><p><b>This week:</b> ${usd(s.earned)} earned.</p></div></div>${ladder(s)}${quit}`, `${btn('start', 'job', 'Start the shift', !t, 'main')}${btn('askquit', '', 'Quit for good', !L.canQuit(s), L.canQuit(s) ? 'gold' : 'pale')}`];
+    return [j.place, `<div class="split gym"><div class="pic">${figure(s.who, look({ job: j }))}</div><div class="say"><h3>${j.title}</h3><p>${usd(r2(J.wageOf(s) / J.shiftsAWeek(s)))} a day before tax, paid Fridays.</p>
+      <p><b>Today:</b> ${t ? g.title.toLowerCase() : L.weekday(s) > 4 || (s.career.track === 'own' && L.weekday(s) === 2) ? 'day off' : 'done'}.</p><p><b>This week:</b> ${usd(s.earned)} earned.</p></div></div>${ladder(s)}${quit}`, `${btn('start', 'job', 'Start the shift', !t, 'main')}${btn('askquit', '', 'Quit for good', !L.canQuit(s), L.canQuit(s) ? 'gold' : 'pale')}`];
   },
   crime() {
     const o = C.OPS[sel.op], cur = s.ops[o.slot], on = cur?.tier === sel.op, todo = on && L.tasks(s).includes(o.slot), left = cur ? cur.start + C.OPS[cur.tier].delay - s.day : 0;
@@ -542,6 +542,8 @@ const ACT = {
   spot: async () => { if (!s.spot) return; panel = null; if (!$('#world')) draw(); await walk(s.spot.x - 46 * Math.sign(s.spot.x - me || 1)); await tale(s.spot.id, true); },
   code: async () => { let v = ''; const p = ask('<h2>Enter a code</h2><label class="nm"><span>Code</span><input id="cc" maxlength="20" autocomplete="off" autocapitalize="characters"></label>', [['y', 'Enter'], ['n', 'Never mind', 'pale']], 'start'); modal.oninput = (e) => { v = e.target.value; }; const ok = await p; modal.oninput = null; if (ok !== 'y') return; if (v.trim().toUpperCase() !== C.CHEAT.code) return toast('Nothing happens.'); s.cheat = !s.cheat; toast(s.cheat ? 'War pays 100 to 1 for you now.' : 'War is back to normal.'); },
   aimstep: () => { M.aimStep(s); toast('One step closer.'); }, newaim: () => origin(true), ring: (v) => { Pe.ring(s, v); toast(`+${Pe.FAVOUR.call} trust or so. It was good to talk.`); }, favour: (v) => toast(Pe.askFavour(s, v)),
+  track: async (v) => { if (await sure(`${J.TRACKS[v].name}?`, `${J.TRACKS[v].line} You keep it for as long as you hold this job.`, 'Choose it')) J.chooseTrack(s, v); }, raise: () => toast(J.askRaise(s) ? `A raise. ${Math.round(J.RAISE.step * 100)}% more.` : 'Not this month.'), team: () => toast(`${usd(J.sendTeam(s))} earned, and you never left the house.`),
+  lease: (v) => { const [a, b] = two(v); Es.lease(s, +a, b); toast('Twelve weeks, signed.'); }, buildon: (v) => { const [a, b] = two(v); Es.build(s, +a, b); toast(`${Es.BUILD[b].name}: done.`); }, takelot: () => { sel.prop = s.land.lot; Es.takeLot(s); sel.nth = 99; toast('Yours, as seen. Fix it first.'); },
   rise: () => toast(`You are ${/^[aeiou]/i.test(J.rankOf(s).name) ? 'an' : 'a'} ${J.promote(s).name.toLowerCase()} now.`), hunt: () => { J.lookForWork(s); },
   plan: (v) => He.plan(s, v), prep: (v) => toast(He.prepare(s, v) ? 'That part is done.' : 'They got cold feet.'), enlist: (v) => He.enlist(s, v), heistgo: () => bigNight(), burn: async () => { if (await sure('Burn the plans?', 'Everything you prepared is lost.', 'Burn them')) He.dropPlan(s); },
   openracket: (v) => { Rk.openRacket(s, v); toast(`${Rk.RACKETS[v].name}: open.`); }, growracket: (v) => Rk.growRacket(s, v), closeracket: async (v) => { if (await sure(`Close the ${Rk.RACKETS[v].name.toLowerCase()}?`, 'You get nothing back.', 'Close it')) Rk.closeRacket(s, v); }, push: (v) => Rk.pushRacket(s, ...two(v)), addline: (v) => { Rk.addLine(s, v); toast('Two products now.'); }, dropline: (v) => Rk.dropLine(s, v),

@@ -2,13 +2,13 @@
 import { rakebackMonday } from './casino.js';
 import { mod, add, drift, newSkill, learn } from './self.js';
 import { newPeople, peopleMonday } from './people.js';
-import { newCareer, wageOf, clocked, firing } from './career.js';
+import { newCareer, wageOf, clocked, firing, payBonus, shiftsAWeek } from './career.js';
 import { taleMorning } from './story.js';
 import { racketMonday } from './racket.js';
 import { heatX, cool, crewMonday } from './score.js';
 import { opYears, fugitiveMonday } from './law.js';
 import { newMarket, marketMonday, shortsValue, mend } from './market.js';
-import { worth, rentMonday } from './estate.js';
+import { worth, rentMonday, priceNow } from './estate.js';
 import { kinMonday, flesh } from './kin.js';
 import * as C from './config.js';
 import { taxShare, incomeBoost, familyNight, mingle, dateCost } from './family.js';
@@ -38,7 +38,7 @@ export function rand(s) {
 }
 
 /** Everything added since the first saves. New lives and old ones both start from here. */
-const newBits = () => ({ tonight: null, id: '', arch: null, traits: [], skill: newSkill(), aim: null, aims: [], aimed: 0, people: newPeople(), career: newCareer(), tale: null, spot: null, later: [], told: {}, flags: {}, lead: 0, shade: 0, rush: 0, heist: null, cool: 0, ahead: null, rackets: {}, lines: [], agent: false, kids: [], cheat: false, known: {}, charge: null, probation: 0, heat2: 0, cop: false, hits: 0, hitDay: 0, fear: 0, men: [], jail: null, fugitive: false, times: 0, escapes: 0, scored: 0 });
+const newBits = () => ({ tonight: null, id: '', arch: null, traits: [], skill: newSkill(), aim: null, aims: [], aimed: 0, people: newPeople(), career: newCareer(), tale: null, spot: null, later: [], told: {}, flags: {}, lead: 0, shade: 0, rush: 0, heist: null, cool: 0, ahead: null, rackets: {}, lines: [], agent: false, kids: [], cheat: false, known: {}, charge: null, probation: 0, heat2: 0, cop: false, hits: 0, hitDay: 0, fear: 0, men: [], jail: null, fugitive: false, times: 0, escapes: 0, scored: 0, legacy: 0, land: { index: 1, was: 1, lot: null } });
 export function newLife(seed, who = {}) {
   const s = {
     v: 2, seed: seed >>> 0, rng: seed | 0, day: 1, who, clean: 0, roll: 0, quit: false, earned: 0,
@@ -81,7 +81,7 @@ export const bustChance = (s, slot) => (C.OPS[s.ops[slot].tier].bust + s.heat[sl
 export function tasks(s) {
   if (s.quit || s.jail) return []; // free: no shifts, and a crew makes the runs
   const t = [];
-  if (job(s) && weekday(s) < 5 && !s.done.job) t.push('job');
+  if (job(s) && weekday(s) < 5 && !(s.career?.track === 'own' && weekday(s) === 2) && !s.done.job) t.push('job');
   for (const slot of ['drug', 'gun']) if (s.ops[slot] && opReady(s, s.ops[slot]) && !s.done[slot] && hands(s, slot) === null) t.push(slot);
   return t;
 }
@@ -118,12 +118,12 @@ export function work(s, score) {
   if (!tasks(s).includes('job')) fail('No shift to work.');
   const j = job(s), perfect = score >= C.PAY.perfect;
   const m = s.mood >= C.MOOD.high ? 1 + C.MOOD.bonus : s.mood < C.MOOD.low ? 1 - C.MOOD.penalty : 1;
-  const pay = r2(wageOf(s) / 5 * quality(score) * m * (perfect ? 1 + C.PAY.tip : 1));
+  const pay = r2(wageOf(s) / shiftsAWeek(s) * quality(score) * m * (perfect ? 1 + C.PAY.tip : 1));
   s.earned = r2(s.earned + pay); s.done.job = true; s.stats.shifts++;
   if (perfect) s.stats.perfect++;
   feel(s, perfect ? 4 : score < 0.4 ? -5 : 1);
   note(s, perfect ? 'A perfect shift, tip included. Paid on Friday.' : score < 0.4 ? 'A rough shift. Paid on Friday.' : 'Shift done. Paid on Friday.', pay, 'soon');
-  clocked(s, score); if (weekday(s) === 4) payday(s);
+  clocked(s, score); if (weekday(s) === 4) { payBonus(s); payday(s); }
   return pay;
 }
 export function payday(s) {
@@ -147,7 +147,7 @@ export function quitJob(s) {
   away(s);
   if (s.quit) fail('You are already free.');
   if (!canQuit(s)) fail(`You need ${usd(C.FREEDOM.cash)} clean in the bank first.`);
-  const j = job(s); payday(s); s.quit = true; feel(s, 25); newMarket(s);
+  const j = job(s); payday(s); s.quit = true; s.legacy = s.roll ? s.career.rank : 0; feel(s, 25); newMarket(s);
   note(s, `${j ? `Walked out on the ${j.title.toLowerCase()} job for good.` : 'No boss, and now no need of one.'} The market is open and the days are yours.`, 0, 'stock');
 }
 
@@ -231,9 +231,9 @@ export function payPart(s) {
 // ---- property and stocks
 export function buyProp(s, type) {
   away(s);
-  const p = C.PROPS[type]; need(s, p.down);
-  s.clean = r2(s.clean - p.down); s.props.push({ id: s.nextId++, type, loan: 0, broken: false }); feel(s, 8);
-  note(s, `Bought a place to let: ${p.name.toLowerCase()}.`, -p.down, 'asset');
+  const p = C.PROPS[type], cost = priceNow(s, type); need(s, cost);
+  s.clean = r2(s.clean - cost); s.props.push({ id: s.nextId++, type, loan: 0, broken: false, mkt: s.land.index }); feel(s, 8);
+  note(s, `Bought a place to let: ${p.name.toLowerCase()}.`, -cost, 'asset');
 }
 const findProp = (s, id) => s.props.find((p) => p.id === id) || fail('You do not own that.');
 export function sellProp(s, id) {

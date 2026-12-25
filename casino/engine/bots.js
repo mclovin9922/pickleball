@@ -15,6 +15,7 @@ import * as Er from './era.js';
 import * as Tf from './turf.js';
 import * as Rk from './racket.js';
 import * as St from './story.js';
+import * as Es from './estate.js';
 import * as Cr from './career.js';
 import * as Lw from './law.js';
 import * as Pr from './prison.js';
@@ -39,7 +40,7 @@ const crime = (s) => {
   for (const id of Object.keys(Rk.RACKETS)) if (!Rk.noRacket(s, id) && spare(s) > Rk.RACKETS[id].cost * 1.5) Rk.openRacket(s, id);
   for (const id of Rk.running(s)) { const c = Rk.levelCost(s, id); if (c && spare(s) > c * 2) Rk.growRacket(s, id); }
 };
-const property = (s) => { for (const p of s.props) if (p.broken && spare(s) >= C.PROPS[p.type].repair) L.repair(s, p.id); for (const t of ['building', 'duplex', 'house', 'studio']) while (spare(s) >= C.PROPS[t].down) L.buyProp(s, t); };
+const property = (s) => { for (const p of s.props) if (p.broken && spare(s) >= C.PROPS[p.type].repair) L.repair(s, p.id); for (const t of ['building', 'duplex', 'house', 'studio']) while (spare(s) >= Es.priceNow(s, t)) L.buyProp(s, t); };
 /** Buys influence and laws, clears the record, then runs. */
 const politician = (s) => {
   if (!s.pol || s.office || s.era) return; const ok = (c) => spare(s) > c * 1.5;

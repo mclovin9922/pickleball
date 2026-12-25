@@ -29,9 +29,13 @@ export function people(s, sel) {
 }
 /** The ladder under the job: what you are, what the next step takes, and what the boss thinks. */
 export function ladder(s) {
-  const n = J.nextRank(s), c = s.career, t = P.trustOf(s, 'boss');
-  return `<div class="own"><div><b>${J.rankOf(s).name}</b><span>${n ? `Next: ${n.name}, +${Math.round((n.pay / J.rankOf(s).pay - 1) * 100)}% pay` : 'Top of the ladder'}</span></div>${n ? `<p>Good shifts: ${Math.min(n.marks, Math.floor(c.marks))} of ${n.marks}</p>${meter(c.marks / n.marks * 100)}<p>Marge’s opinion: ${Math.round(t)}, needs ${n.trust}</p>${meter(t / n.trust * 100, t < 20)}` : `<p>Marge’s opinion of you: ${Math.round(t)} of 100.</p>`}
-    <div class="acts">${n ? act('rise', '', J.canRise(s) ? 'Take the promotion' : 'Not ready yet', !J.canRise(s), 'gold') : ''}${hunt(s)}</div></div>`;
+  const n = J.nextRank(s), c = s.career, t = P.trustOf(s, 'boss'), left = J.teamLeft(s), no = J.noRaise(s), avg = J.average(s), pick = c.rank >= 2 && !c.track, pct = (x) => Math.round(x * 100) + '%';
+  return `<div class="rungs seven">${J.RANKS.map((r, i) => `<span class="${i < c.rank ? 'got' : i === c.rank ? 'now' : ''}">${r.name}</span>`).join('')}</div>
+    <div class="own job"><div><b>${J.rankOf(s).name}${c.track ? `, ${J.TRACKS[c.track].name.toLowerCase()}` : ''}</b><span>${n ? `${n.name}: +${Math.round((n.pay / J.rankOf(s).pay - 1) * 100)}% pay` : 'Top of the ladder'}</span></div>
+    ${pick ? `<p><b>What kind of ${J.rankOf(s).name.toLowerCase()}?</b> You choose once.</p><div class="acts tri">${Object.entries(J.TRACKS).map(([k, x]) => act('track', k, `<b>${x.name}</b><small>${x.line}</small>`, false, 'pale')).join('')}</div>`
+      : `${n ? `<div class="bars3 two"><div><b>Good shifts<em>${Math.min(n.marks, Math.floor(c.marks))} of ${n.marks}</em></b>${meter(c.marks / n.marks * 100)}</div><div><b>Marge<em>${Math.round(t)} of ${n.trust}</em></b>${meter(t / n.trust * 100, t < 20)}</div></div>` : ''}
+    <p>${J.BONUS[c.rank] ? `Average ${pct(J.TARGET)} this week for a ${pct(J.BONUS[c.rank])} bonus${avg ? `. You are at ${pct(avg)}` : ''}.` : 'Senior brings a weekly bonus and a choice of path. Supervisor brings a team.'}${c.rank ? ` When you quit, this rank adds ${pct(J.LEGACY * c.rank)} to company profit.` : ''}</p>
+    <div class="acts">${n && J.canRise(s) ? act('rise', '', 'Take the promotion', false, 'gold') : act('raise', '', no || `Ask for a raise, ${pct(J.raiseOdds(s))}`, !!no)}${J.TEAM[c.rank] ? act('team', '', `Send the team, ${left} left`, !left || !L.tasks(s).includes('job')) : ''}${hunt(s)}</div>`}</div>`;
 }
 export const hunt = (s) => act('hunt', '', c1(s) ? 'Asked around' : 'Look for other work, 1 hour', c1(s) || L.tasks(s).length > 0 || s.evening || L.hoursLeft(s) < 1, 'pale');
 const c1 = (s) => s.career.hunted === L.week(s);

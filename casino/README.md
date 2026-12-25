@@ -27,26 +27,29 @@ A life sim. You make a character, spin for one of 36 jobs, and play a short game
 | `ui/world.js` | The capital, the war room and its map, the new order |
 | `engine/empire.js` | Motion, status buys, companies, credit, deals |
 | `ui/main.js`, `street.js`, `avatar.js`, `art.js` | Screens, the five districts, the character, casino art |
-| `ui/worksite.js` | Five more shift games: catch, juggle, trace, match, stack |
-| `ui/games.js` | The other eleven shift games, themed per job, and the runner for all of them. `peek.step()` lets a test play them |
+| `engine/law.js`, `score.js`, `prison.js`, `ui/jail.js` | Charges, court, probation; one-night crimes, contracts, police heat, lieutenants; prison and the way out |
+| `engine/house.js`, `ui/house.js` | Mines, towers, crash, plinko, dice, keno, hi-lo, the races and the sports book |
+| `ui/quick.js`, `ui/ring.js`, `ui/worksite.js` | Shift games of about ten seconds; boxing drills and the fight; juggle, trace, match, stack |
+| `ui/games.js` | The older shift games, themed per job, and the runner for all of them. `peek.step()` lets a test play them |
 
 ## Who you are
 
 - A background, two traits and a goal, each trait a bonus and a cost. Four skills (charm, brains, nerve, hands) grow with use and set the odds in stories. Reaching a goal earns another trait. A life saved before this is asked once.
 - Eight people keep a trust score. They ring, ask, remember, and do favours. Most days bring a choice, and some come back days or weeks later. A marker on the street is an encounter.
-- Good shifts and a happy boss lead to promotions. An evening hour can be spent looking for other work.
+- Good shifts and a happy boss lead up seven ranks, from new hire to partner at 3.6 times the pay. An evening hour can be spent looking for other work.
+- From Senior a week averaging 80% pays a bonus of 5% to 30%, and you choose one path for that job: more pay, a four-day week, or cover for crime. From Supervisor your team can work one to five shifts a week for you, at 80%. A raise (6%, up to five) can be asked for every 28 days. The rank you quit at adds 2% a step to company profit for good.
 
 ## The wider city
 
 - Heists: watch, buy the kit, turn an insider, rehearse, bring people who trust you, then play two or more games in a row. Preparation and play both count.
-- Rackets: seven, opened by steps built in the whole criminal business, up to four sizes, run quiet, steady or hard. A second product can run beside the first at 60%.
+- Rackets: eleven, opened by steps built in the whole criminal business, up to four sizes, run quiet, steady or hard. A second product can run beside the first at 60%.
 - Companies can wash dirty cash through the till for a 12% fee. The more they wash, the likelier an audit.
-- Companies also have a selling plan, one-off projects and partners that lift each other. Rentals can be renovated, priced and handed to an agent. Twelve stocks have cycles, news that is right 72% of the time, and bets on a fall.
+- Companies also have a selling plan, one-off projects and partners that lift each other. Rentals can be renovated, priced and handed to an agent. Tenants sign for twelve weeks, and the better they pay the more trouble they are. Plumbing, solar and a front desk are permanent work. Three of a kind pay 8% more and six pay 15%. Prices move between 78% and 132% of normal, and about one Monday in six a broken one is auctioned at 25% off. Twelve stocks have cycles, news that is right 72% of the time, and bets on a fall.
 - Partners have tastes and a career. Up to three children grow up, go to school, and can work with you or carry on.
 
 ## Working for it
 
-- Every job has five different shift games, so no game repeats inside a working week.
+- Most shift games take ten seconds or so, and no game repeats inside a working week.
 - Monday to Friday is a shift a day, and every running crime needs its run every day. Pay is 60% of the rate for turning up, the rest for how well it went, and 10% on top for a perfect shift.
 - Wages arrive Friday, after tax. Bills are due Sunday night. Solid work leaves $200 to $650 a week, more in the top jobs. Bills stay level; only your home, things, pets and fines change them.
 - Short on Sunday: gamble, sell or borrow that night, or take a notice. On the third in a row, whatever you own is sold, cheapest first, until the bills are covered.
@@ -106,13 +109,22 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 - At the next Motion level, with a bond of 50, you may marry: half the tax and 10% more weekly income. The level after that brings a child, for another 10% off.
 - Divorce takes half of clean money, stocks and credit, and every second company, possession and property, dearest first with you keeping the first. Dirty money is untouched.
 
+## Crime, court and prison
+
+- Eight one-night crimes, one a night, from shoplifting to a drug run. They pay in cash or dirty money, need a skill, raise police heat and carry their own sentence. Contract killing pays the most and carries life. Heat falls 3 a day and makes every bust likelier.
+- Lieutenants run rackets: more money, less risk, and they keep going while you are inside. A sergeant can be kept on the payroll.
+- Being caught books a charge, and the heaviest one goes to court at once. A small first offence can end in eight weeks of probation. Otherwise fight it with one of three lawyers, plead for 60% of the term, or give names for 25% and be known for it. Drugs carry up to ten years or so, guns more, murder life.
+- Inside, a turn is a season and passes as one week outside. Each turn has two actions: honest work (needs good behaviour), a hustle (needs infamy, and draws the guards), weights, friends, the canteen, or a visit. Good behaviour shortens a term; a search lengthens it.
+- Life never ends by waiting. At full infamy you can fight Deacon Pryce to lead the yard. With six allies, five shivs and the keys you can start the riot, three quick games in a row that end in escape or the hole. Outside you are wanted until you buy new papers for $150,000. Grow old inside and the heir takes over.
+- About five weeks outside for a two-year plea, nine for five years, seventeen for ten, and around fourteen seasons to break out of life. Nobody in office is charged.
+
 ## The operation
 
 - Four upgrades, bought under Side jobs. They cost far less than they earn and carry over between products, but a bust strips them all. With runners a bust costs one step of Quantity instead. The compound always stays.
 - Quantity: 1.75 to 18 times the product, and 1 point more bust chance and a bigger fine per step. Quality: 1.3 to 2.5 times the price.
 - Automation does the making and packing. Runners do every drop, guns included, for 15% down to 10% of the take. With both, a drug business needs no shifts at all.
 - With runners a bust costs the week's cash and puts one of them in a cell. Pay the lawyer (a full day's take, at least $1,500) and they stay quiet. If not, they talk 30%, 20% or 12% of the time, by how good your runners are, and it is a normal bust: record, fine and stress. Better networks halve, then quarter, the chance. A viral risky post is the exception, since that is you on camera.
-- Scripted players quit around week 30 with no upgrades, 23 buying size alone (usually with a record), and 24 with runners early (34 in 60 with a clean record).
+- In an earlier balance, scripted players quit around week 30 with no upgrades, 23 buying size alone (usually with a record), and 24 with runners early (34 in 60 with a clean record).
 
 ### Running a company
 
@@ -142,7 +154,7 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
   - Chains: ten times the tribute, then a revolt in 3 to 5 weeks kills you. The heir is banished, so the line ends.
   - A new order: companies, stocks, rentals and all but $100M are given away, you leave office, and 0.5% of what every country earns (about $10B a week to start) is yours for good. Paying for projects makes countries earn more. Old age comes some time after week 110 of it, and the heir takes over the lot untaxed.
 - If you die in office, an heir keeps the chair with 20 less approval.
-- The scripted player enters politics around week 110, takes office around 134 and rules everything around 185. A trillion arrives around week 153, inside that.
+- The scripted player passes $1B around week 95. In an earlier balance it entered politics around week 110, takes office around 134 and rules everything around 185. A trillion arrives around week 153, inside that.
 
 ## Saves
 
