@@ -61,6 +61,7 @@ let s = null, panel = null, busy = false, me = PLACE.home, out = false, at = nul
 // ---- the paper town: the same life, on a map you can walk any way you like. `me` is a point there, and a number on a street.
 const inTown = () => PAPER && !!s && !s.jail && !s.office, P0 = (k) => (inTown() ? Tn.spotFor(s, k) : k === 'home' || PLACE[k] ? PLACE[k] : placeOf(s, k)), Pat = (k) => (inTown() ? Tn.spotFor(s, k) : placeOf(s, k));
 let far = false, zoom = 1, said = null;
+if (PAPER) await Promise.race([Promise.all(['Londrina Solid', 'Alegreya Sans'].map((f) => document.fonts.load(`20px "${f}"`))), new Promise((ok) => setTimeout(ok, 3000))]).catch(() => 0); // the signs are painted once, so the lettering has to be here first
 const save = () => { if (!Store.save(s)) elsewhere(); };
 /** Another open copy of the game holds the newer life: stop this one before it can do any harm. */
 function elsewhere() {
@@ -129,7 +130,7 @@ function paint() {
   const box = $('.scene'); if (!box) return;
   const shown = L.tasks(s).includes('job') ? L.job(s) : null;
   if (inside2()) { box.innerHTML = `${interior(s, box, at, { look: look({ job: at === 'work' ? shown : null, box: at === 'box' ? '#8c2a22' : null }), sky: sky() })}<p class="bubble"><b>${esc(nameOf(s, at))}</b></p>`; return; }
-  if (box.classList.contains('apt') && !box.classList.contains('map')) { box.innerHTML = `${room(s, box, { look: look({ job: shown }), sky: sky() })}<p class="bubble">${thought()}</p>`; return; }
+  if (box.classList.contains('apt') && !box.classList.contains('city')) { box.innerHTML = `${room(s, box, { look: look({ job: shown }), sky: sky() })}<p class="bubble">${thought()}</p>`; return; }
   if (inTown()) return paintTown(box);
   const W = Math.max(worldWidth(s), box.clientWidth / box.clientHeight * H);
   const off = !s.jail && !L.tasks(s).length, kin = (w, x, k, o) => `<g transform="translate(${x} 0) scale(${k})">${avatar(w, o)}</g>`;
@@ -139,13 +140,13 @@ function paint() {
 
 function paintTown(box) {
   if (typeof me === 'number') me = P0('home');
-  zoom = far ? box.clientWidth / Tn.W * (box.clientWidth < 700 ? 2.1 : 1) : Math.max(.6, Math.min(1.25, box.clientHeight / (box.clientWidth < 700 ? 640 : 610)));
+  zoom = far ? Math.max(box.clientWidth / Tn.W, box.clientHeight / Tn.H * 1.1) : Math.max(.6, Math.min(1.25, box.clientHeight / (box.clientWidth < 700 ? 640 : 610)));
   const kin = (w, x, k, o) => `<g transform="translate(${x} 0) scale(${k})">${avatar(w, o)}</g>`, off = !L.tasks(s).length, w = Tn.strangerAt(s);
-  box.innerHTML = `<div class="town-map ${far ? 'far' : ''}" style="width:${Tn.W * zoom}px;height:${Tn.H * zoom}px">${Tn.town(s, sky(), L.tasks(s))}
+  box.innerHTML = `<div class="town-map ${far ? 'far' : ''} ${sky()}" style="--z:${zoom};width:${Tn.W * zoom}px;height:${Tn.H * zoom}px">${Tn.town(s, sky(), L.tasks(s))}
     ${w ? `<svg class="walker-at" viewBox="-60 -240 120 250" style="left:${(w.x - 41) * zoom}px;top:${(w.y - 166) * zoom}px;width:${83 * zoom}px;height:${172 * zoom}px"><a data-act="spot" data-v="" role="button" tabindex="0" aria-label="${St.spotName(s)}">${/dog/.test(s.spot.id) ? `<g transform="scale(1.3)">${pet('dog')}</g>` : avatar(who(s.day + 4), { mood: 60 })}<g class="pin" transform="translate(0 ${/dog/.test(s.spot.id) ? -80 : -208})"><circle r="21" fill="#e0b03c" stroke="#fff3d8" stroke-width="2.500"/><path d="M-3.500-13h7l-1.500 15h-4zM-3 6h6v6h-6z" fill="#241813"/></g></a></svg>` : ''}
-    <svg id="walker" viewBox="-120 -200 240 210" style="width:${166 * zoom}px;height:${145 * zoom}px"><g id="me">${off && s.partner ? kin(s.partner.look, -56, .96, { mood: 40 + s.partner.bond / 2 }) : ''}${off && s.kid ? kin(s.kid.look, -94, .5, { mood: 70, child: true }) : ''}<ellipse rx="30" ry="6" opacity=".25"/>${s.pet ? `<g transform="translate(58 0)">${pet(s.pet)}</g>` : ''}<g id="flip">${avatar(s.who, look({ job: L.tasks(s).includes('job') ? L.job(s) : null }))}</g></g></svg>${far ? Tn.labels(s, zoom) : ''}</div>
+    <svg id="walker" viewBox="-120 -200 240 210" style="width:${166 * zoom}px;height:${145 * zoom}px"><g id="me">${off && s.partner ? kin(s.partner.look, -50, .96, { walk: 1, mood: 40 + s.partner.bond / 2 }) : ''}${off && s.kid ? kin(s.kid.look, -88, .5, { walk: 1, mood: 70, child: true }) : ''}<ellipse rx="30" ry="6" opacity=".25"/>${s.pet ? `<g transform="translate(58 0)">${pet(s.pet)}</g>` : ''}<g id="flip">${avatar(s.who, look({ walk: 1, job: L.tasks(s).includes('job') ? L.job(s) : null }))}</g></g></svg>${far ? Tn.labels(s, zoom) : ''}</div>${!far && Tn.raining(s) ? '<div class="rain"></div>' : ''}
     <p class="bubble">${thought()}</p><div class="quick">${btn('home1', '', 'Home')}${btn('mapview', '', far ? 'Back to street' : 'Map')}</div>`;
-  frameTown();
+  Tn.hang(box); frameTown();
 }
 /** Puts you on the map and points the camera at you. */
 function frameTown() {
@@ -343,7 +344,7 @@ function draw() {
   if (s.casino.inside) app.innerHTML = T.floor(s);
   else if (panel) { const [title, body, foot = ''] = P[panel](); app.innerHTML = `${hud()}<main class="panel"><header>${btn('back', '', 'Back', false, 'pale')}<h2>${title}</h2></header><div class="body">${body}</div>${foot ? `<div class="foot">${foot}</div>` : ''}</main>`; }
   else if (indoors() || inside2()) { app.innerHTML = `${slim()}<div class="scene apt"></div><div class="low apt-low">${strip()}<div class="go">${primary()}<button class="pale menu" data-act="menu" data-v="">Menu</button></div></div>`; paint(); }
-  else if (inTown()) { app.innerHTML = `${slim()}<div class="scene apt map"></div><div class="low apt-low">${strip()}<div class="go">${primary()}<button class="pale menu" data-act="menu" data-v="">Menu</button></div></div>`; paint(); doorway(); frameTown(); }
+  else if (inTown()) { app.innerHTML = `${slim()}<div class="scene apt city"></div><div class="low apt-low">${strip()}<div class="go">${primary()}<button class="pale menu" data-act="menu" data-v="">Menu</button></div></div>`; paint(); doorway(); frameTown(); }
   else { app.innerHTML = `${hud()}<div class="scene"></div><div class="low">${dock()}<div class="news">${goal()}${feed()}</div><div class="go">${primary()}</div></div>`; paint(); }
   save();
 }
@@ -363,7 +364,7 @@ function design(who, title, done, hint = '') { // the character creator
   const step = (k, label) => `<div class="step"><span>${label}</span><button class="pale" data-k="${k}" data-d="-1" aria-label="Previous ${label}">‹</button><b>${cap(who[k])}</b><button class="pale" data-k="${k}" data-d="1" aria-label="Next ${label}">›</button></div>`;
   const row = (k, label) => `<div class="sw"><span>${label}</span>${LOOK[k].map((c, i) => `<button data-k="${k}" data-i="${i}" style="background:${c}" aria-label="${label} ${i + 1}" aria-pressed="${who[k] === c}"></button>`).join('')}</div>`;
   return new Promise((ok) => {
-    const show = () => { modal.innerHTML = `<div class="sheet maker" role="dialog" aria-modal="true"><h2>${title}</h2>${hint ? `<p class="soft">${hint}</p>` : ''}<div class="stand">${figure(who, { mood: 60 })}${bust(who, { mood: 60 })}</div><label class="nm"><span>Name</span><input id="nm" maxlength="14" autocomplete="off" value="${esc(who.name)}"></label>${step('build', 'Build')}${row('skin', 'Skin')}${step('hair', 'Hair')}${row('hairColor', 'Color')}${step('extra', 'Details')}${LOOK.head ? step('head', 'Head') + step('wear', 'Known by') : ''}${row('top', 'Jacket')}<div class="foot"><button class="pale" data-r>Surprise me</button><button data-ok>${done}</button></div></div>`; };
+    const show = () => { modal.innerHTML = `<div class="sheet maker" role="dialog" aria-modal="true"><h2>${title}</h2>${hint ? `<p class="soft">${hint}</p>` : ''}<div class="stand">${figure(who, { mood: 60 })}${bust(who, { mood: 60 })}</div><label class="nm"><span>Name</span><input id="nm" maxlength="14" autocomplete="off" value="${esc(who.name)}"></label>${step('build', 'Build')}${row('skin', 'Skin')}${step('hair', 'Hair')}${row('hairColor', 'Color')}${step('extra', 'Details')}${row('top', 'Jacket')}<div class="foot"><button class="pale" data-r>Surprise me</button><button data-ok>${done}</button></div></div>`; };
     app.inert = true; show();
     modal.oninput = (e) => { who.name = e.target.value; };
     modal.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const { k, i, d } = b.dataset;
@@ -389,8 +390,8 @@ async function origin(just) {
   });
   if (!just) M.become(s, arch, traits); M.setAim(s, aim); save();
 }
-const X9 = (build, skin, hair, hairColor, extra, top, head, wear) => ({ build, skin, hair, hairColor, extra, top, head, wear });
-const PARADE = [[X9('lean', '#e8c3a6', 'crop', '#94693a', 'none', '#55585a', 'egg', 'hoodie'), 30], [X9('curvy', '#bd8257', 'waves', '#15110f', 'earrings', '#5a1c1a', 'heart', 'fur'), 80], [X9('broad', '#6b4229', 'bald', '#15110f', 'beard', '#26354a', 'block', 'turtleneck'), 45], [X9('lean', '#d9a47c', 'slick', '#33211a', 'moustache', '#23282c', 'long', 'overcoat'), 60], [X9('curvy', '#452a1c', 'afro', '#15110f', 'glasses', '#2b3f38', 'round', 'shawl'), 75], [X9('broad', '#e8c3a6', 'buzz', '#7c2f1d', 'stubble', '#6a4a2f', 'pear', 'braces'), 20], [X9('lean', '#94603b', 'locs', '#15110f', 'none', '#8a7a5f', 'long', 'scarf'), 65]];
+const X9 = (build, skin, hair, hairColor, extra, top) => ({ build, skin, hair, hairColor, extra, top });
+const PARADE = [[X9('lean', '#e8c3a6', 'crop', '#94693a', 'none', '#55585a'), 30], [X9('curvy', '#bd8257', 'waves', '#15110f', 'earrings', '#5a1c1a'), 80], [X9('broad', '#6b4229', 'bald', '#15110f', 'beard', '#26354a'), 45], [X9('lean', '#d9a47c', 'slick', '#33211a', 'moustache', '#8a7a5f'), 60], [X9('curvy', '#452a1c', 'afro', '#15110f', 'glasses', '#2b3f38'), 75], [X9('broad', '#e8c3a6', 'buzz', '#7c2f1d', 'stubble', '#6a4a2f'), 20], [X9('lean', '#94603b', 'locs', '#15110f', 'none', '#23282c'), 65]];
 async function begin(first) {
   app.innerHTML = '<div class="blank"><h1>Clean Money</h1></div>'; panel = null; homeAgain();
   if (PAPER) await ask(`<div class="line-up">${PARADE.map(([w, x]) => figure(w, { mood: x })).join('')}</div><h1>Clean Money</h1>

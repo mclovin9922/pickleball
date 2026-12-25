@@ -15,8 +15,6 @@ export const PEOPLE = {
   sam: p('Sam Bellamy', 'Your oldest friend', 'Knew you before any of this.', L('lean', '#6b4229', 'locs', '#15110f', 'beard', '#33608f'), 'Talk until it is light', 'Takes 25 off your stress.'),
   crane: p('Julian Crane', 'Your rival', 'Started the same week as you, and lets everyone know it.', L('broad', '#e8c3a6', 'slick', '#33211a', 'none', '#15110f'), 'Trade a stock tip', 'You see next week’s market early.'),
 };
-// what each of them is known by, on the paper page
-for (const [k, head, wear] of [['boss', 'long', 'turtleneck'], ['teddy', 'pear', 'hoodie'], ['okafor', 'round', 'shawl'], ['rosa', 'heart', 'fur'], ['voss', 'block', 'braces'], ['cricket', 'egg', 'scarf'], ['sam', 'long', 'turtleneck'], ['crane', 'heart', 'overcoat']]) Object.assign(PEOPLE[k].look, { head, wear });
 export const newPeople = () => Object.fromEntries(Object.keys(PEOPLE).map((k) => [k, { trust: k === 'crane' ? 25 : k === 'voss' ? 30 : k === 'sam' ? 65 : 45, rang: 0, asked: 0, gone: false }]));
 export const trustOf = (s, k) => s.people[k].trust;
 /** Moves someone's opinion of you. Traits make it climb faster or slower; it always falls at full speed. */

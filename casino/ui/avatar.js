@@ -1,6 +1,7 @@
 // The player's character: adult proportions, flat shading, light from the left.
 // Drawn large (650 units tall, feet at 0,0) and scaled down to 172 units by avatar().
-import { PAPER, puppet, HEAD, WEAR } from './cut.js';
+import { PAPER } from './cut.js';
+import { paperAvatar } from './cast.js';
 export const LOOK = {
   build: ['lean', 'broad', 'curvy'],
   skin: ['#e8c3a6', '#d9a47c', '#bd8257', '#94603b', '#6b4229', '#452a1c'],
@@ -9,7 +10,6 @@ export const LOOK = {
   extra: ['none', 'stubble', 'beard', 'moustache', 'glasses', 'earrings'],
   top: ['#23282c', '#5a1c1a', '#2b3f38', '#26354a', '#6a4a2f', '#55585a', '#8a7a5f'],
 };
-if (PAPER) Object.assign(LOOK, { head: HEAD, wear: WEAR }); // cut-paper people also choose a head and what they are known by
 export const NAMES = ['Remy', 'Jules', 'Sasha', 'Marlow', 'Vince', 'Dana', 'Ari', 'Noor', 'Dorian', 'Lena', 'Cole', 'Frankie', 'Ines', 'Roman'];
 export const randomLook = () => Object.fromEntries(Object.entries(LOOK).map(([k, v]) => [k, v[Math.floor(Math.random() * v.length)]]));
 
@@ -54,7 +54,7 @@ function head(w, m, hat) {
 }
 /** o: { job, mood 0-100, suit: owns one, box: kit colour, to stand gloves up in the ring }. Wears the work outfit when `job` is given. */
 export function avatar(w, o = {}) {
-  if (PAPER) return puppet(w, o);
+  if (PAPER) return paperAvatar(w, o);
   const m = o.mood ?? 60, j = o.job, B = { lean: [62, 45, 47], broad: [78, 58, 54], curvy: [60, 43, 58] }[w.build] || [66, 49, 50], [S, W, I] = B, sk = w.skin, hat = j?.hat && HATS[j.hat];
   const suit = j ? /10272d|304950|16191d/.test(j.top) && j.hat !== 'cap' : o.suit && !o.box, coat = j?.top === '#ffffff', scrubs = j?.top === '#3aa6a0';
   const c = o.box ? mix(o.box, 20, .45) : suit ? '#1f262c' : coat ? '#e3e0d8' : scrubs ? '#3b6f70' : j ? mix(j.top, 40, .35) : w.top, d = dark(c, .32), pants = suit ? '#1a2025' : scrubs ? '#356364' : coat ? '#2a3136' : '#20272d';
@@ -69,9 +69,9 @@ export function avatar(w, o = {}) {
    <path d="M-17-590H17V-548Q0-530-17-548Z" fill="${dark(sk, .28)}"/><path d="${torso}" fill="${c}"/>${front}<path d="M19-556Q${S * .55}-545 ${S - 6}-533 ${S + 3}-526 ${S + 1}-500L${W + 5}-430Q${W}-400 ${I}-340V-318H${I - 26}Q${W - 18}-420 ${S - 30}-500 ${S * .5}-530 19-556Z" fill="#000" opacity=".22"/>${suit || coat ? '' : `<path d="M-${I}-332H${I}v13H-${I}z" fill="#15100d"/><path d="M-8-334H8v16H-8z" fill="#b08d45"/>`}
    ${o.box ? '' : `<g class="arm l">${arm(-1)}</g>`}<g transform="translate(0 -562)${o.child ? ' scale(1.5)' : ''}">${head(w, m, hat ? hat(coat ? '#2a5560' : c) : '')}</g>${o.box ? ring(1) + ring(-1) : ''}</g>`;
 }
-export const portrait = (w, o) => `<svg class="face" viewBox="${PAPER ? '-33 -182 69 80' : '-15.500 -182 31 36'}" aria-hidden="true">${avatar(w, o)}</svg>`;
-export const figure = (w, o) => `<svg class="figure" viewBox="${PAPER ? '-52 -196 104 204' : '-36 -190 72 196'}" aria-hidden="true"><ellipse rx="25" ry="4" fill="#000" opacity=".4"/>${avatar(w, o)}</svg>`;
-export const bust = (w, o) => `<svg class="figure" viewBox="${PAPER ? '-50 -192 100 109' : '-34 -190 68 74'}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${avatar(w, o)}</svg>`;
+export const portrait = (w, o) => `<svg class="face" viewBox="${PAPER ? '-30 -188 66 74' : '-15.500 -182 31 36'}" aria-hidden="true">${avatar(w, o)}</svg>`;
+export const figure = (w, o) => `<svg class="figure" viewBox="${PAPER ? '-48 -194 96 200' : '-36 -190 72 196'}" aria-hidden="true"><ellipse rx="25" ry="4" fill="#000" opacity=".4"/>${avatar(w, o)}</svg>`;
+export const bust = (w, o) => `<svg class="figure" viewBox="${PAPER ? '-46 -194 92 100' : '-34 -190 68 74'}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${avatar(w, PAPER ? { ...o, near: 1 } : o)}</svg>`;
 export const pet = (k) => (k === 'cat'
   ? '<g><path d="M-13 0Q-16-15-7-23L3-24Q12-14 11 0Z" fill="#2b2724"/><path d="M9-3Q22-2 21-14 20-20 24-22" fill="none" stroke="#2b2724" stroke-width="3.400" stroke-linecap="round"/><path d="M-13-28L-13-39-7-34H0L5-39 6-28Q4-20-3.500-20-11-20-13-28Z" fill="#363029"/><path d="M-9.500-29l4 1.500-3.500 1.300zM2.500-29l-4 1.500 3.500 1.300z" fill="#d3b04c"/><path d="M-13 0v-3h7v3zM2 0v-3h7v3z" fill="#1c1917"/></g>'
   : '<g><path d="M13-17Q22-19 23-28" fill="none" stroke="#8a6238" stroke-width="3.600" stroke-linecap="round"/><path d="M-12 0V-13Q-14-24-4-23L9-22Q17-21 16-11L17 0H11L9-8-4-8-6 0Z" fill="#8a6238"/><path d="M9-22Q17-21 16-11L17 0H11L9-8Q14-14 9-22Z" fill="#6a4927"/><path d="M-12-6h6v6h-8q-1-3 2-3zM11-3h6v3h-7z" fill="#d9c3a0"/><path d="M-20-36Q-19-43-10-42-1-41-1-32-1-22-9-21-15-20-17-24-27-23-27-28-26-32-20-33Z" fill="#9a7043"/><path d="M-27-28Q-26-32-19-31-15-27-17-24-27-23-27-28Z" fill="#d9c3a0"/><path d="M-8-41Q2-42 2-30 2-22-3-23-8-25-9-33Z" fill="#4a301a"/><path d="M-28-31q4-2 5 1-2 3-5 1z" fill="#120c08"/><circle cx="-15" cy="-34" r="1.500" fill="#120c08"/><path d="M-14-22L-3-23V-19.500L-13-18.500Z" fill="#8c2a22"/></g>');
