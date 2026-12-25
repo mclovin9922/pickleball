@@ -196,10 +196,15 @@ The walk-up is a room, not a dashboard (`ui/room.js`), and every building on the
 `paper.html` is the chapters game in a cut-paper, stop-motion skin with its own save (`clean-money-paper-life`). `data-paper` on `#app` turns it on; without it nothing changes.
 
 - `ui/kit.js` cuts card: rough edges, grain, printed patterns, shadows. `ui/cast.js` turns a character's look into a paper puppet in profile, three frames for walking. `avatar()` returns these on the paper page.
-- `ui/town.js` lays out the town (three streets, two cross roads), finds routes and says what you are standing next to. `ui/facades.js` paints the buildings and street furniture once each. Drawings turn into plain images when finished; live canvases made walking slow.
+- `ui/plan.js` holds the six town layouts: bent roads, rivers, rail, plots. `ui/ground.js` paints what is underfoot. `ui/town.js` puts a life on a layout (vacant lots become what you own), zooms, finds routes and says what you are standing next to. `ui/facades.js` paints the buildings and street furniture once each. Drawings turn into plain images when finished; live canvases made walking slow.
 - `ui/decor.js` paints the wall and floor of each room as one sheet. `MORE` in `ui/cast.js` lists every choice in the character maker (`designPaper` in `ui/main.js`); saves without those fields still work.
 - `ui/cut.js` gives the drawn rooms a rough card edge. `paper.css` goes over `style.css`.
 - You walk by tapping, holding or using the arrow keys. Jail and the government road still use the old one-line street.
+
+- Every building opens. Main ones are labelled and one tap goes in; the rest have no label, you walk to the door. `engine/venues.js` says who is behind each counter, `ui/venues.js` draws them.
+- `engine/shops.js` and `engine/goods.js`: things you buy stand in your home. The pawn shop buys and sells at prices that move, with a rare underpriced find now and then. `engine/nights.js` and `ui/scenes.js` are the cut scenes.
+- Skipping the week needs three shifts first and pays 25% less from every source (`C.SKIP`).
+- `engine/clock.js` turns the day: 20 real seconds an hour (40 if slowed), paused in menus and shifts. Be at work by 10 AM; after that pay is docked, and after 2 PM the shift is gone. Shops keep hours, thieves come out after 11 PM in the first three towns, and at 3 AM you fall asleep where you are. `s.clock` is only set on the paper page, and lives without it play as before. `ui/dial.js` draws the dial.
 
 ## The map test
 

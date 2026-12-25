@@ -1,7 +1,7 @@
 // The life sim: a plain JSON state plus functions that change it. No DOM, no Math.random.
 import { rakebackMonday } from './casino.js';
 import { mod, add, drift, newSkill, learn } from './self.js';
-import { newPeople, peopleMonday } from './people.js';
+import { newPeople, peopleMonday, sway } from './people.js';
 import { newCareer, wageOf, clocked, firing, payBonus, shiftsAWeek } from './career.js';
 import { taleMorning } from './story.js';
 import { racketMonday } from './racket.js';
@@ -23,6 +23,7 @@ import { eraMonday } from './era.js';
 import { homeOf, sagaMonday, sagaMorning, upgradeSaga } from './saga.js';
 import { pawnNight } from './shops.js';
 import { stuffNight, filmBonus } from './goods.js';
+import { DAY, on as clockOn, lateBy, missedWork, workday, tally, pass, light } from './clock.js';
 import { firmValue, dealValue, empireMonday, upkeep, level, perks } from './empire.js';
 
 export const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
@@ -84,7 +85,7 @@ export const bustChance = (s, slot) => (C.OPS[s.ops[slot].tier].bust + s.heat[sl
 export function tasks(s) {
   if (s.quit || s.jail) return []; // free: no shifts, and a crew makes the runs
   const t = [];
-  if (job(s) && weekday(s) < 5 && !(s.career?.track === 'own' && weekday(s) === 2) && !s.done.job) t.push('job');
+  if (job(s) && weekday(s) < 5 && !(s.career?.track === 'own' && weekday(s) === 2) && !s.done.job && !missedWork(s)) t.push('job');
   for (const slot of ['drug', 'gun']) if (s.ops[slot] && opReady(s, s.ops[slot]) && !s.done[slot] && hands(s, slot) === null) t.push(slot);
   return t;
 }
@@ -132,8 +133,8 @@ export function work(s, score) {
   if (!tasks(s).includes('job')) fail('No shift to work.');
   const j = job(s), perfect = score >= C.PAY.perfect;
   const m = s.mood >= C.MOOD.high ? 1 + C.MOOD.bonus : s.mood < C.MOOD.low ? 1 - C.MOOD.penalty : 1;
-  const pay = r2(wageOf(s) / shiftsAWeek(s) * quality(score) * m * (perfect ? 1 + C.PAY.tip : 1));
-  s.earned = r2(s.earned + pay); s.done.job = true; s.stats.shifts++; clockIn(s);
+  const late = lateBy(s), pay = r2(wageOf(s) / shiftsAWeek(s) * quality(score) * m * (perfect ? 1 + C.PAY.tip : 1) * (1 - late)); if (late > .02) sway(s, 'boss', -2);
+  s.earned = r2(s.earned + pay); s.done.job = true; s.stats.shifts++; clockIn(s); workday(s);
   if (perfect) s.stats.perfect++;
   feel(s, perfect ? 4 : score < 0.4 ? -5 : 1);
   note(s, perfect ? 'A perfect shift, tip included. Paid on Friday.' : score < 0.4 ? 'A rough shift. Paid on Friday.' : 'Shift done. Paid on Friday.', pay, 'soon');
@@ -150,7 +151,7 @@ export function runOp(s, slot, score) {
   away(s);
   if (!tasks(s).includes(slot)) fail('Nothing to run.');
   const o = C.OPS[s.ops[slot].tier], pay = r2(topDay(s, slot) * quality(score) * (1 - cut(s)));
-  s.dirty[slot] = r2(s.dirty[slot] + pay); s.done[slot] = true; if (!job(s)) clockIn(s);
+  s.dirty[slot] = r2(s.dirty[slot] + pay); s.done[slot] = true; pass(s, 60); if (!job(s)) clockIn(s);
   const sloppy = score < C.SLOPPY.below; if (sloppy) s.heat[slot]++;
   if (sloppy) feel(s, -1); learn(s, 'nerve', .05);
   note(s, `${o.name} run ${sloppy ? 'went badly. People noticed.' : 'done.'}`, pay, 'dirty');
@@ -195,8 +196,8 @@ export const eveningCost = (s, e) => (e.cost === 'date' ? dateCost(s) : e.cost);
 /** A walk in your free time: a little mood once a day, and a chance of meeting someone. */
 export function stroll(s) { away(s); if (tasks(s).length || s.walked === s.day) return null; s.walked = s.day; feel(s, 3); return mingle(s, 'stroll'); }
 export const hoursMax = (s) => C.EVENING_HOURS + add(s, 'hours');
-export const hoursLeft = (s) => hoursMax(s) - s.hours;
-export const spend = (s, n) => { s.hours += n; s.evening = s.hours >= hoursMax(s); };
+export const hoursLeft = (s) => Math.min(hoursMax(s) - s.hours, clockOn(s) ? Math.max(0, Math.floor((DAY.end - s.clock) / 60)) : 99);
+export const spend = (s, n) => { s.hours += n; s.evening = s.hours >= hoursMax(s); pass(s, n * 60); };
 export function evening(s, id) {
   away(s);
   const e = C.EVENINGS[id];
@@ -293,7 +294,7 @@ export function sellStock(s, k, amount) {
 // ---- time
 export function sleep(s) {
   away(s);
-  if (tasks(s).length) fail('There is still work to do today.');
+  if (tasks(s).length && !clockOn(s)) fail('There is still work to do today.');
   if (s.event || s.tale) fail('Something is waiting for an answer.');
   if (s.sharkOffer) fail('Someone is waiting for your answer.');
   if (s.offer) fail('There is an offer to answer.');
@@ -302,6 +303,8 @@ export function sleep(s) {
   for (const slot of ['drug', 'gun']) if (s.ops[slot] && opReady(s, s.ops[slot]) && !s.done[slot] && (s.quit || hands(s, slot) !== null)) {
     const o = C.OPS[s.ops[slot].tier], pay = r2(topDay(s, slot) * quality(Math.max(s.quit ? C.FREEDOM.crew : 0, hands(s, slot) || 0)) * (1 - cut(s)) * kept(s)); s.dirty[slot] = r2(s.dirty[slot] + pay); note(s, `Your people handled the ${o.name.toLowerCase()}.`, pay, 'dirty');
   }
+  if (clockOn(s)) { const due = tasks(s), slack = missedWork(s) && job(s) && weekday(s) < 5 && !s.done.job && !(s.career?.track === 'own' && weekday(s) === 2); if (light(s) !== 'day' && s.clock < DAY.danger) feel(s, 2); tally(s, slack ? [...due, 'job'] : due); }
+  if (s.clock != null) s.clock = DAY.wake;
   trainerNight(s); cool(s); s.meet = null; s.day++; s.done = {}; s.evening = false; s.hours = 0; s.did = []; feel(s, C.HOMES[s.home].mood - drift(s));
   s.stats.best = Math.max(s.stats.best, netWorth(s)); checkPolitics(s);
   if (weekday(s) === 0) monday(s);

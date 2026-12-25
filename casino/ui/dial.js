@@ -1,0 +1,8 @@
+// The dial: one turn is one waking day, cut into day, dusk and night.
+import { DAY, falls, clockOf, light } from '../engine/clock.js';
+const at = (t) => (t - DAY.wake) / (DAY.end - DAY.wake) * 360, pt = (a, r) => { const q = (a - 90) * Math.PI / 180; return `${(20 + Math.cos(q) * r).toFixed(2)} ${(20 + Math.sin(q) * r).toFixed(2)}`; };
+const wedge = (a, b, f) => `<path d="M20 20L${pt(a, 17)}A17 17 0 ${b - a > 180 ? 1 : 0} 1 ${pt(b - .01, 17)}Z" fill="${f}"/>`;
+const face = (s) => { const [d, n] = falls(s).map(at); return `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.500" fill="#1b1410"/>${wedge(0, d, '#e6b64a')}${wedge(d, n, '#b5532c')}${wedge(n, 360, '#26304f')}${Array.from({ length: 20 }, (_, i) => `<path d="M${pt(i * 18, 17)}L${pt(i * 18, i % 5 ? 15 : 13)}" stroke="#1b141088" stroke-width="1"/>`).join('')}<g class="hand" style="transform:rotate(${at(s.clock).toFixed(1)}deg)"><path d="M18.200 22L20 3.500L21.800 22Z" fill="#fff6df" stroke="#1b1410" stroke-width=".8"/></g><circle cx="20" cy="20" r="3" fill="#fff6df" stroke="#1b1410"/></svg>`; };
+export const dial = (s, still) => (still ? `<div class="dial big-dial">${face(s)}</div>` : `<button class="dial" data-act="clock" data-v="" aria-label="${clockOf(s.clock)}, ${light(s)}. Pass the time">${face(s)}</button>`);
+/** Moves the hand and the time in place. */
+export function turn(s) { const h = document.querySelector('#app .dial .hand'), t = document.querySelector('#now'); if (h) h.style.transform = `rotate(${at(s.clock).toFixed(1)}deg)`; const x = clockOf(Math.floor(s.clock / 10) * 10); if (t && t.textContent !== x) t.textContent = x; }

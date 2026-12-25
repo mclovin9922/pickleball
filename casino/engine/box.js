@@ -1,4 +1,5 @@
 // Boxing: one drill a night, one contract every Saturday, and the climb from a back room to the world title. No DOM.
+import { until } from './clock.js';
 import * as C from './config.js';
 import { r2, rand, note, away, need, fail, feel, usd, weekday, hoursLeft, spend } from './life.js';
 import { level, rise } from './empire.js';
@@ -77,7 +78,7 @@ export function settleFight(s, score = null) {
   if (score === null) { const won = rand(s) < winOdds(s), stop = rand(s); score = won ? (stop < .4 ? .95 : .7) : stop < .3 ? .05 : .3; }
   const win = score >= .5, ko = win ? score >= .9 : score < .1, pay = Math.round(c.purse * (win ? (ko ? 1.2 : 1) : .5)), R = { win, ko, pay, name: c.name, title: false, lost: false, up: null };
   const crowd = b.belt ? X.champ.fans : t.fans; R.fans = Math.round(crowd * (win ? (ko ? 1.5 : 1) : .3) + s.page.followers * (win ? .01 : .002));
-  b.card = null; s.clean = r2(s.clean + pay); s.hours = C.EVENING_HOURS; s.evening = true;
+  b.card = null; s.clean = r2(s.clean + pay); s.hours = C.EVENING_HOURS; s.evening = true; until(s, 1350);
   if (win) {
     b.w++; b.ko += ko; feel(s, 12); s.stress = Math.max(0, s.stress - 5); s.social = s.day;
     if (b.belt) b.def++; else if (++b.up >= t.wins) { b.up = 0; if (X.tiers[b.tier + 1]) { b.tier++; R.up = tierOf(s).name; } else { b.belt = R.title = true; b.def = 0; } }
