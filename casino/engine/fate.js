@@ -32,7 +32,7 @@ export function stressNight(s) {
   else for (const n of X.warn) if (was < n && s.stress >= n) { tell(s, { kind: 'stress', at: n }); note(s, n > 60 ? 'Chest pains. Lift your mood soon, or this kills you.' : 'Your hands shake in the mornings. The stress is building.', 0, 'bad'); }
 }
 /** A night's result at the tables: losses hurt by how much of what you walked in with they were. */
-export function tableMood(s, diff, had) { if (diff < 0) feel(s, -Math.min(X.gamble, Math.round(60 * -diff / Math.max(1, had)))); else if (diff > 0) feel(s, 3); }
+export function tableMood(s, diff, had) { if (diff < 0) feel(s, -Math.min(X.gamble, Math.round(60 * -diff / Math.max(1, had)))); else if (diff > 0 && s.cheered !== s.day) { feel(s, 3); s.cheered = s.day; } }
 
 /** Sells what you own, cheapest first, until clean cash reaches `target`. */
 export function liquidate(s, target) {

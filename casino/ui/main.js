@@ -53,6 +53,8 @@ import { goodPic } from './goods.js';
 import * as In from './inside.js';
 import { phone, phoneIcon, unread } from './phone.js';
 import * as Ap from '../engine/apps.js';
+import * as Ev from '../engine/events.js';
+import * as Gm from './gaming.js';
 import { interior, enterable, nameOf, whereOf } from './places.js';
 import * as Sh from '../engine/shops.js';
 import * as O from '../engine/ops.js';
@@ -104,6 +106,7 @@ function thought() {
   if (s.shark) return `${usd(Math.ceil(s.shark.owe))} to the shark in ${s.shark.due - s.day} days. Think.`;
   if (s.spot && !t.length && (s.day % 2 || s.evening)) return 'Someone is waiting down the street.';
   if (s.heist) return `${He.HEISTS[s.heist.id].name}. I see it when I close my eyes.`;
+  if (inTown() && Ev.isEvent(s) && s.sport?.day !== s.day && !t.length) return `${Ev.fixture(s).name} is tonight. Every screen in the casino has it.`;
   if (s.box.hunt) return 'That car has gone past twice.';
   if (s.court) return 'That fine is due Sunday. Stay cool.';
   if (s.strikes === 2) return 'One more missed week and they sell everything I own.';
@@ -180,7 +183,7 @@ function paintRoom(box) {
   $('.room-map').style.setProperty('--z', rz1); reach1(); frameRoom();
 }
 function frameRoom() {
-  const box = $('.scene'), map = $('.room-map'), w = $('#walker2'); if (!w || !ins) return; const vw = box.clientWidth, vh = box.clientHeight, full = lay.W * rz1, x = full <= vw ? (vw - full) / 2 : Math.max(vw - full, Math.min(0, vw / 2 - ins.x * rz1)), y = Math.max(0, (vh - In.H * rz1) * .8);
+  const box = $('.scene'), map = $('.room-map'), w = $('#walker2'); if (!w || !ins) return; const vw = box.clientWidth, vh = box.clientHeight, full = lay.W * rz1, x = full <= vw ? (vw - full) / 2 : Math.max(vw - full, Math.min(0, vw / 2 - ins.x * rz1)), tall = lay.H * rz1, y = tall <= vh ? (vh - tall) * .8 : Math.max(vh - tall, Math.min(0, vh * .58 - ins.y * rz1));
   map.style.transform = `translate(${x}px,${y}px)`; w.style.transform = `translate(${(ins.x - 120 * In.SC) * rz1}px,${(ins.y - 220 * In.SC) * rz1}px)`; w.style.zIndex = Math.round(ins.y * 2);
   const b = $('.bubble'), half = b.offsetWidth / 2, px = ins.x * rz1 + x; b.style.left = Math.max(8, Math.min(vw - half * 2 - 8, px - half)) + 'px'; b.style.top = Math.max(8, y + (ins.y - 156) * rz1 - b.offsetHeight) + 'px'; b.style.setProperty('--tail', Math.max(14, Math.min(half * 2 - 14, px - parseFloat(b.style.left))) + 'px');
 }
@@ -209,6 +212,7 @@ async function reachFor(k) {
   const id = place2(); let p = In.thing(lay, k);
   if (!p) { const r1 = k === 'door' ? lay.first : In.roomOf(s, id, k); if (k === 'door') { if (lay.key !== lay.first) return outdoors(); } else if (r1) { for (const q of In.doors(lay, r1)) through(q); draw(); p = In.thing(lay, k); } if (!p) return k === 'door' ? outdoors() : undefined; }
   await walkRoom(In.foot(lay, p)); if (p.x !== ins.x) face1(p.x - ins.x);
+  if (k === 'host' || (p.door === 'high' && !K.isHigh(s))) { if (await host()) through('high'); return; }
   if (p.door) { through(p.door); return; } if (p.lines) { said = p.lines[(s.day + Math.round(p.x)) % p.lines.length]; return; } if (p.person !== undefined) { said = In.banter(s, p.person); return; }
   if (k.startsWith('ev-')) { const e = k.slice(3), q = C.EVENINGS[e]; if (s.did.includes(e)) return toast('You have done that tonight.'); if (!await sure(q.name + '?', `${hrs(q.hours)} of your evening${q.cost ? `, and ${usd(q.cost)}` : ''}. +${q.mood} mood, -${q.stress} stress.`, 'Yes')) return; return ACT.evening(e); }
   return id === 'home' ? object0(k) : thing2(k);
@@ -653,7 +657,7 @@ async function raid() {
   const x = U.settleRaid(s, score); save(); draw();
   await ask(`<div class="stand ${x.held ? 'gold' : ''}">${bust(s.who, look({ mood: x.held ? 85 : 8 }))}</div><h2>${x.held ? 'You held the compound' : 'They got in'}</h2><p>${x.held ? `${r.who} ran, and left ${usd(x.got)} behind in the street.` : `${x.lost ? `${usd(x.lost)} is gone. ` : ''}${x.gone ? `You lost ${x.turf ? x.gone : `the ${x.gone.toLowerCase()}`}.` : ''} Build the walls higher.`}</p>`, [['ok', 'Continue']], 'start');
 }
-/** Saturday's contract: fight it by hand, go on the odds, or pass. */
+/** The fight card's contract: fight it by hand, go on the odds, or pass. */
 async function contract() {
   const c = s.box.card, b = s.box, odds = X.winOdds(s), stake = b.belt ? 'Your belt is on the line.' : c.last ? (C.BOX.tiers[b.tier + 1] ? `Win and you move up to ${C.BOX.tiers[b.tier + 1].name.toLowerCase()}.` : 'This is for the championship of the world.') : `${b.up} of ${X.tierOf(s).wins} wins so far.`;
   if (c.fix) {
@@ -758,7 +762,7 @@ const OPENS = {
   hq: { bench: ['crime', 'side', 'jobs'], scores: ['crime', 'side', 'scores'], map: ['crime', 'side', 'turf'], fort: ['crime', 'side', 'fort'], heist: ['crime', 'side', 'heist'], gang: ['crime', 'side', 'men'], rackets: ['crime', 'side', 'rackets'], tools: ['crime', 'side', 'up'], work: ['hq', 'hq', 'work'], visitor: ['chapter'], rivals: ['hq', 'hq', 'others'], letters: ['hq', 'hq', 'past'], drawer: ['hq', 'hq', 'dirt'], men: ['hq', 'hq', 'team'], phones: ['hq', 'hq', 'powers'], chairs: ['hq', 'hq', 'seats'], world: ['hq', 'hq', 'map'], throne: ['hq', 'hq', 'chair'] },
 };
 /** Sits down at the casino: at one game, or at the board of all of them. */
-const sit = async (game) => { K.enter(s); draw(); if (game) await T.act(s, 'game', game, draw, save); };
+const sit = async (game) => { K.enter(s, inTown() && at === 'casino' && rmk === 'high'); draw(); if (game) await T.act(s, 'game', game, draw, save); };
 const chips = (g) => (!g ? '' : [g.cash && `${amt(g.cash)}`, g.mood && `Mood ${g.mood > 0 ? '+' : '−'}${Math.abs(g.mood)}`, g.stress && `Stress ${g.stress > 0 ? '+' : '−'}${Math.abs(g.stress)}`].filter(Boolean).map((x) => `<span>${x}</span>`).join(''));
 /** Plays a little scene, then shows what came of it. */
 const scene = async (id) => { save(); await playScene(id, modal, app, { you: s.who, look: look(), omen: id === 'fortune' ? Vn.omen(s) : '', chips, fin: (i) => { const r = Vn.endScene(s, id, i); save(); return r; } }); };
@@ -783,6 +787,27 @@ async function venue(k) {
   if (no) return toast(no); if (a.hours && !await sure(a.label + '?', `${Vn.price(s, a) ? usd(Vn.price(s, a)) + ', and ' : ''}${a.hours === 1 ? 'an hour' : a.hours + ' hours'} of your evening.`, 'Go on')) return;
   const r = Vn.visit(s, at, id); if (r.scene) await scene(r.scene); else if (r.got) await say2('', a.label, r.line, r.got); else toast(r.line);
 }
+/** The man at the rope: what it takes, or the way in. True when you go through. */
+async function host() {
+  const him = `<div class="stand night-in">${bust(Gm.HOST, { mood: 45, suit: true })}</div>`, H = C.HIGH, q = s.high, top = usd(K.floorMax(s) * H.bet);
+  if (K.canJoin(s)) { await ask(`${him}<h2>“We have been watching you.”</h2><p>“In a good way. Mostly.” He unhooks the rope. Tables in here take up to <b>${top}</b> a round, and nobody asks you to leave until you are up <b>${usd(K.floorMax(s) * C.WATCH * H.watch)}</b> in a night.</p><p>Your name is good at every casino from now on.</p>`, [['y', 'Walk in', 'gold']], 'start'); K.join(s); save(); return true; }
+  if (K.isHigh(s)) return await ask(`${him}<h2>“Good evening.”</h2><p>He does not look at the list. Up to <b>${top}</b> a round in here.</p>`, [['y', 'Go in', 'gold'], ['', 'Not now', 'pale']], 'start') === 'y';
+  const bar = (have, need, text) => `<div class="mood"><i style="width:${Math.min(100, have / need * 100)}%"></i></div><p>${text}</p>`;
+  await ask(`${him}<h2>“Members only.”</h2><p>He would like to know you are serious. High limits means up to <b>${top}</b> a round.</p>${bar(q.n, H.rounds, `<b>${Math.min(q.n, H.rounds)} of ${H.rounds}</b> bets placed, at any game`)}${bar(q.w, H.limits, `<b>${usd(Math.floor(Math.min(q.w, H.limits) * K.floorMax(s)))} of ${usd(H.limits * K.floorMax(s))}</b> put on the table, won or lost`)}`, [['ok', 'Back to the floor']], 'start'); return false;
+}
+/** The main event: back somebody, take a seat, or both. */
+async function mainEvent() {
+  const f = Ev.fixture(s), days = Ev.daysTo(s); if (days || s.sport?.day === s.day) return ask(`<h2>${days ? f.name : 'That was tonight'}</h2><p>${days ? `In ${days} day${days > 1 ? 's' : ''}: ${f.sides.map((x) => esc(x.name)).join(f.sides.length > 2 ? ', ' : ' against ')}.` : `${esc(s.sport.won)} won.`} There is a main event every ${C.EVERY} days.</p>`, [['ok', 'Close']]);
+  let side = null, amount = 0; const v = await choose(`Tonight: ${f.name.toLowerCase()}`, [...f.sides.map((x, i) => [String(i), `Back ${esc(x.name)}`, `Pays ${x.pays.toFixed(2)} for 1`]), ['seat', 'Just watch', `${usd(Ev.ticket(s))} and ${Ev.HOURS} hours`]]); if (!v) return;
+  if (v !== 'seat') {
+    side = +v; const most = Math.floor(Math.min(Ev.topBet(s), K.bankroll(s))); if (most < 1) return toast('You have nothing to bet with.');
+    const list = [...new Set([most, Math.floor(most / 2), Math.floor(most / 5), Math.floor(most / 20)])].filter((x) => x >= 1); amount = +await choose(`How much on ${esc(f.sides[side].name)}?`, list.map((x) => [String(x), usd(x), `Wins ${usd(r2(x * (f.sides[side].pays - 1)))}`])); if (!amount) return;
+  }
+  const free = !L.tasks(s).length && !s.evening && L.hoursLeft(s) >= Ev.HOURS && s.clean - (side === null ? 0 : amount) >= Ev.ticket(s), seat = v === 'seat' || (free && await choose('Watch it from where?', [['seat', 'A seat by the action', `${usd(Ev.ticket(s))} and ${Ev.HOURS} hours. Good for the nerves.`], ['bar', 'The screens at the bar', 'Free']]) === 'seat');
+  const r = Ev.attend(s, { side, amount, seat }); save();
+  for (const [i, b] of f.beats.entries()) if (await ask(`<h2>${f.name}</h2><p class="step2">${i + 1} of ${f.beats.length}</p><p class="tale">${b}</p>`, [['ok', i + 1 < f.beats.length ? 'Go on' : 'Look'], ['skip', 'Skip to the result', 'pale']]) === 'skip') break;
+  await ask(`<div class="stand ${r.net > 0 ? 'gold' : r.net < 0 ? 'night-in' : ''}">${bust(s.who, look({ mood: r.net < 0 ? 12 : 92 }))}</div><h2>${esc(f.sides[r.won].name)} won</h2><p>${side === null ? 'You shouted yourself hoarse for people who will never know it.' : r.net > 0 ? `You are up <b>${usd(r.net)}</b>.` : `That is <b>${usd(-r.net)}</b> gone.`}${seat ? ' +14 mood, -12 stress.' : ''}</p>`, [['ok', 'Continue']], 'start');
+}
 async function thing2(k) { // touching something in a building
   if (k === 'door') return outdoors(); if (!OPENS[at]) return venue(k);
   const o = OPENS[at][k]; if (o) { ready(o[0]); if (o[1]) sel[o[1]] = o[2]; if (k === 'work') sel.hq = Sg.openContracts(s) ? 'hits' : 'work'; panel = o[0]; return; }
@@ -792,11 +817,11 @@ async function thing2(k) { // touching something in a building
   if (k === 'clock') return L.tasks(s).includes('job') ? shift('job') : toast('You are clocked out for today.');
   if (k === 'speed' || k === 'power' || k === 'guard') { if (!X.canDrill(s)) { panel = 'box'; return; } return drill(k); }
   if (k === 'board') { await ask(`<h2>Milestones</h2><div class="marks">${C.MARKS.map(([m, n], i) => `<span class="${i < s.mark ? 'got' : ''}">${n}</span>`).join('')}</div><p>You are worth ${usd(Math.round(L.netWorth(s)))}.</p>`, [['ok', 'Close']]); return; }
-  if (k === 'slots') return sit('slots');
-  if (k === 'roulette') return sit('roulette');
+  if (at === 'casino' && k === 'sports' && inTown() && Ev.isEvent(s) && s.sport?.day !== s.day) { const v = await choose('The screens', [['big', Ev.fixture(s).name, 'Tonight only', true], ['book', 'The sports book', 'Any night']]); return v === 'big' ? mainEvent() : v ? sit('sports') : undefined; }
+  if (at === 'casino' && Gm.GAMES[k]) return sit(k);
   const pick = { house: ['House games', [['crash', 'Crash'], ['mines', 'Mines'], ['towers', 'Towers'], ['plinko', 'Plinko'], ['dice', 'Dice'], ['hilo', 'Hi-lo'], ['keno', 'Keno']]], cards: ['Card tables', [['blackjack', 'Blackjack'], ['baccarat', 'Baccarat'], ['war', 'War']]], book: ['The race book', [['horses', 'Horse races'], ['sports', 'Sports']]] }[k];
   if (pick) { const v = await choose(...pick); if (v) await sit(v); return; }
-  if (k === 'cage') { const d = Math.floor(L.dirtyTotal(s)), q = Sg.quarter(s); if (await ask(`<h2>The cashier</h2><div class="list"><div><span>Clean cash</span><b>${usd(Math.floor(s.clean))}</b></div><div><span>Dirty cash</span><b class="dirty-t">${usd(d)}</b></div><div><span>Most you can bet a round</span><b>${usd(K.maxBet(s))}</b></div></div><p>${d ? `Dirty money buys chips here, and whatever you walk out with is clean. ` : ''}Win more than ${usd(K.maxBet(s) * 40)} in a night and ${q.casino} asks you to leave.</p>`, [['y', 'See every game'], ['n', 'Back', 'pale']]) === 'y') await sit(); }
+  if (k === 'cage') { const d = Math.floor(L.dirtyTotal(s)), q = Sg.quarter(s); if (await ask(`<h2>The cashier</h2><div class="list"><div><span>Clean cash</span><b>${usd(Math.floor(s.clean))}</b></div><div><span>Dirty cash</span><b class="dirty-t">${usd(d)}</b></div><div><span>Most you can bet a round</span><b>${usd(K.maxBet(s))}</b></div></div><p>${d ? `Dirty money buys chips here, and whatever you walk out with is clean. ` : ''}Win more than ${usd(K.watchLine(s))} in a night and ${q.casino} asks you to leave.</p>`, [['y', inTown() ? 'Find a game' : 'See every game'], ['n', 'Back', 'pale']]) === 'y') { if (!inTown()) return sit(); const v = await choose('Which one?', Object.entries(Gm.GAMES).map(([g, [n]]) => [g, n]), 'start answer pairs'); if (v) await reachFor(v); } }
 }
 /** Touching something in the room. */
 async function object(k) { return roomy() ? reachFor(k) : object0(k); }
@@ -910,7 +935,7 @@ function download() { if (!inTown() || !at) return; const got = Ap.visit(s, at);
 async function press(el) {
   if (busy) return; busy = true; const { act, v } = el.dataset, look1 = !!el.closest('.scene');
   try {
-    if (T.isCasino(act)) { const r = await T.act(s, act, v, draw, save); if (r?.barred) await ask(`<div class="stand night-in">${bust({ build: 'broad', skin: '#8d5a3a', hair: 'bald', hairColor: '#15110f', extra: 'beard', top: '#15191b' }, { mood: 30, suit: true })}</div><h2>“That is enough for tonight.”</h2><p>You are up <b class="good-t">${usd(r.won)}</b> at ${Sg.quarter(s).casino}, and they have you down as an advantage player. Two men walk you to the door.</p><p>You keep every cent. ${usd(r.out)} is clean. They will deal to you again tomorrow.</p>`, [['ok', 'Take the money and go']], 'start'); else if (r) toast(`You leave ${r.diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(r.diff))}. ${usd(r.out)} is clean.${K.rakeback(s.table, s) ? ` ${usd(K.rakeback(s.table, s))} rakeback on Monday.` : ''}`); if (r) { await pending(); await honour(); draw(); } }
+    if (T.isCasino(act)) { const r = await T.act(s, act, v, draw, save); if (r?.barred) await ask(`<div class="stand night-in">${bust({ build: 'broad', skin: '#8d5a3a', hair: 'bald', hairColor: '#15110f', extra: 'beard', top: '#15191b' }, { mood: 30, suit: true })}</div><h2>“That is enough for tonight.”</h2><p>You are up <b class="good-t">${usd(r.won)}</b> at ${Sg.quarter(s).casino}, and they have you down as an advantage player. Two men walk you to the door.</p><p>You keep every cent. ${usd(r.out)} is clean. They will deal to you again tomorrow.</p>`, [['ok', 'Take the money and go']], 'start'); else if (r) (s.clock == null || r.diff || r.out) && toast(`You leave ${r.diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(r.diff))}. ${usd(r.out)} is clean.${K.rakeback(s.table, s) ? ` ${usd(K.rakeback(s.table, s))} rakeback on Monday.` : ''}`); if (r) { await pending(); await honour(); draw(); } }
     else if (ACT[act]) { await ACT[act](v, act === 'go' && look1); download(); if (s.saga) Sg.check(s); save(); await pending(); await honour(); draw(); if (said) { say1(said); said = null; } const same = [...app.querySelectorAll('[data-act]')].find((e) => e.dataset.act === act && e.dataset.v === v); (same || app.querySelector('.main'))?.focus({ preventScroll: true }); }
   } catch (e) { if (e instanceof TypeError || e instanceof ReferenceError) console.error(e); toast(e.message); } finally { busy = false; }
 }

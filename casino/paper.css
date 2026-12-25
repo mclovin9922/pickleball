@@ -100,3 +100,4 @@ input,select{background:#fffaf0;border-color:#bda988}
 .handset .big2{text-align:center}.handset .big2 b{display:block;font:400 44px/1 "Londrina Solid",sans-serif}.handset .log>div{display:grid;grid-template-columns:48px 1fr auto;gap:8px;border-bottom:1px solid var(--line);padding:5px 0}
 @media(max-height:640px){.handset .apps svg{width:46px;height:46px}.handset .apps{gap:7px 4px}.handset .pclock b{font-size:38px}}
 .handset .apps .absent svg{filter:grayscale(1);opacity:.38}.handset .apps .absent b{opacity:.6}.getapp{text-align:center;padding:18px 8px}.getapp svg{width:84px;height:84px}
+#modal .pairs .foot{display:grid;grid-template-columns:1fr 1fr;gap:8px}#modal .pairs .foot button{margin:0;min-height:44px;padding:8px}#modal .pairs .foot .none{grid-column:1/-1}

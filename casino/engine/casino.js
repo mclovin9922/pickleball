@@ -4,7 +4,7 @@ import { law } from './politics.js';
 import { perks } from './empire.js';
 import { mod } from './self.js';
 import { tableMood } from './fate.js';
-import { SLOT, ODDS, NUMBER, CHEAT, WAR, WATCH } from './config.js';
+import { SLOT, ODDS, NUMBER, CHEAT, WAR, WATCH, HIGH } from './config.js';
 import { r2, rand, dirtyTotal, note, usd } from './life.js';
 import { quarter, areaOf, night } from './saga.js';
 
@@ -14,18 +14,24 @@ export const bankroll = (s) => r2(dirtyTotal(s) + s.casino.chips + s.clean);
 /** What you are up at this casino tonight, counting earlier visits. */
 const here = (s) => (s.tonight?.day === s.day && s.tonight.home === areaOf(s) ? s.tonight : null);
 export const upTonight = (s) => r2((here(s)?.won || 0) + (s.casino.inside ? bankroll(s) - s.casino.start : 0));
-export const watchLine = (s) => maxBet(s) * WATCH;
+export const watchLine = (s) => floorMax(s) * WATCH * (isHigh(s) ? HIGH.watch : 1);
 /** Have they decided you are an advantage player? The tester's code is let off. */
 export const shownOut = (s) => !s.cheat && (!!here(s)?.out || upTonight(s) > watchLine(s));
 
-export function enter(s) { if (!s.cheat && here(s)?.out) fail(`${quarter(s).casino} will not deal to you again tonight.`); s.casino.inside = true; s.casino.chips = 0; s.casino.start = bankroll(s); note(s, 'Walked into the casino.', 0, 'casino'); }
+/** The card for the high-limit room: earned by betting often and betting enough, and good at every casino after that. */
+export const newCard = () => ({ n: 0, w: 0, card: false });
+export const isHigh = (s) => !!s.high.card;
+export const canJoin = (s) => !s.high.card && s.high.n >= HIGH.rounds && s.high.w >= HIGH.limits;
+export function join(s) { if (!canJoin(s)) fail('He looks at the list, and then at you.'); s.high.card = true; note(s, 'Your name is on the list for the high-limit room.', 0, 'casino'); }
+
+export function enter(s, high = false) { if (high && !isHigh(s)) fail('That room is for members.'); if (!s.cheat && here(s)?.out) fail(`${quarter(s).casino} will not deal to you again tonight.`); s.casino.inside = true; s.casino.high = high; s.casino.chips = 0; s.casino.start = bankroll(s); if (s.clock == null) note(s, 'Walked into the casino.', 0, 'casino'); }
 export function leave(s) {
   if (s.casino.bj && !s.casino.bj.over) fail('Finish your blackjack hand first.');
   if (s.casino.war) fail('Settle your war hand first.'); if (s.casino.run) fail('Finish the round you are in first.');
   const barred = shownOut(s), won = upTonight(s), out = s.casino.chips, diff = r2(bankroll(s) - s.casino.start);
   s.clean = r2(s.clean + out); s.table = r2(s.table + diff); tableMood(s, diff, s.casino.start);
   night(s, won, barred); s.casino = { inside: false, chips: 0, bj: null, war: null }; s.tonight = { day: s.day, home: areaOf(s), won, out: barred };
-  note(s, () => `${barred ? `${quarter(s).casino} called you an advantage player and asked you to leave,` : 'Left the casino'} ${diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(diff))}.`, out, 'casino');
+  if (diff || out || barred || s.clock == null) note(s, () => `${barred ? `${quarter(s).casino} called you an advantage player and asked you to leave,` : (s.clock == null ? 'Left the casino' : 'Stepped away from the table')} ${diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(diff))}.`, out, 'casino');
   return { out, diff, barred, won };
 }
 /** What Monday pays back if the week ends `net` down at the tables. */
@@ -35,7 +41,9 @@ export function rakebackMonday(s) {
   if (back) { s.clean = r2(s.clean + back); note(s, 'Rakeback from the casino on last week’s losses.', back, 'casino'); }
 }
 /** The house limit: the most you may put on one round. Doubling and splitting may go past it. */
-export const maxBet = (s) => Math.round(quarter(s).max * perks(s).limit * (law(s, 'gaming') ? 5 : 1));
+export const floorMax = (s) => Math.round(quarter(s).max * perks(s).limit * (law(s, 'gaming') ? 5 : 1));
+/** The limit where you are sitting. */
+export const maxBet = (s) => floorMax(s) * (s.casino.high ? HIGH.bet : 1);
 export const limit = (s, x) => { if (shownOut(s)) fail('They have stopped dealing to you. Cash out.'); if (x > maxBet(s)) fail(`The limit at ${quarter(s).casino} is ${usd(maxBet(s))} a round.`); };
 /** Dirty money goes first, then chips already won, then clean cash. */
 export function stake(s, amount) {
@@ -45,6 +53,7 @@ export function stake(s, amount) {
   if (amount > bankroll(s)) fail(`You only have ${usd(bankroll(s))} to play with.`);
   let left = amount;
   const from = (obj, key) => { const x = Math.min(left, obj[key]); obj[key] = r2(obj[key] - x); left = r2(left - x); };
+  s.high.n++; s.high.w = r2(s.high.w + amount / floorMax(s));
   from(s.dirty, 'gun'); from(s.dirty, 'drug'); from(s.dirty, 'loose'); from(s.casino, 'chips'); from(s, 'clean');
 }
 export const pay = (s, amount) => { s.casino.chips = r2(s.casino.chips + amount); };

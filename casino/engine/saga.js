@@ -65,7 +65,7 @@ const biggest = (s) => Math.max(0, ...Object.values(s.rackets).map((x) => x.leve
 const GOALS = {
   senior: g('Make Senior', 'Good shifts, a boss who trusts you.', (s) => (job(s) ? s.career.rank : s.quit ? 2 : 0), 2),
   racket: g('Grow a racket to size 2', 'Side jobs, then Rackets. Open one, then put money in.', biggest, 2),
-  fights: g('Win three fights', 'Join the gym. Fights are Saturdays.', (s) => s.box.w - base(s, 'w'), 3),
+  fights: g('Win three fights', 'Join the gym. There is a card every five days.', (s) => s.box.w - base(s, 'w'), 3),
   trust: g('Earn someone’s full trust', 'Ring them, say yes, turn up.', best, 100),
   heist: g('Pull off a heist', 'Side jobs, then Heist. Plan it, crew it, go.', (s) => (s.stats.heists || 0) - base(s, 'heists'), 1),
   seen: g('Become a Regular', 'Motion, from things worth looking at.', (s) => level(s), 2),
@@ -334,7 +334,7 @@ export function sagaMorning(s) {
   if (q.ch >= 2 && q.favor && s.day >= q.favor) { q.favor = 0; q.queue.push('favor'); }
   opMorning(s); tableMorning(s);
 }
-export const night = (s, won, barred) => { const q = s.saga; if (!q) return; q.night = Math.max(q.night, won); q.nightCh = Math.max(q.nightCh || 0, won); if (barred) q.out++; if (won >= quarter(s).max) q.ups++; };
+export const night = (s, won, barred) => { const q = s.saga; if (!q) return; q.night = Math.max(q.night, won); q.nightCh = Math.max(q.nightCh || 0, won); if (barred) q.out++; if (won >= quarter(s).max && q.upOn !== s.day) { q.ups++; q.upOn = s.day; } };
 
 /** Is anything waiting that a person has to answer? */
 export const waiting = (s) => !!(s.over || s.jail || s.charge || s.alert || s.tale || s.event || s.offer || s.matter || s.meet || s.raid || s.sharkOffer || s.jailed.length || s.box.card || hunted(s) || s.casino.inside || s.saga?.queue.length || s.saga?.jump || wantsAsking(s));

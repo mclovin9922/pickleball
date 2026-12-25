@@ -10,6 +10,7 @@ import * as Gd from '../engine/goods.js';
 import * as Ck from '../engine/clock.js';
 import * as Vn from '../engine/venues.js';
 import { dateCost } from '../engine/family.js';
+import { fixture, daysTo } from '../engine/events.js';
 import * as Ap from '../engine/apps.js';
 import { portrait, bust } from './avatar.js';
 import { goodPic } from './goods.js';
@@ -24,6 +25,7 @@ const ICONS = {
   work: ['#4a5a5e', '<path d="M24 11v8M12 36h24M15 36V24h18v12M20 24v-5h8v5"/>'], news: ['#6b5a44', '<path d="M12 13h24v22H12zM17 19h14M17 25h6M17 30h6M28 25v5h3v-5z"/>'], me: ['#3a5a6a', '<circle cx="24" cy="24" r="12"/><path d="M19 27q5 5 10 0M20 20v1M28 20v1"/>'], settings: ['#55504a', '<path d="M12 17h24M12 24h24M12 31h24M18 14v6M30 21v6M21 28v6"/>'],
 };
 /** How many things on the phone want looking at. */
+const eventLine = (s) => { const f = fixture(s), d = daysTo(s); return s.sport?.day === s.day ? `${esc(s.sport.won)} won tonight.` : `<b>${f.name}</b> ${d ? `in ${d} day${d > 1 ? 's' : ''}` : 'is tonight, on every screen in the casino'}: ${f.sides.map((x) => esc(x.name)).join(f.sides.length > 2 ? ', ' : ' against ')}.`; };
 export const badges = (s) => Object.fromEntries(Object.entries(counts(s)).map(([k, x]) => [k, Ap.has(s, k) ? x : 0]));
 const counts = (s) => ({ social: So.fresh(s), dating: Dt.shut(s) ? 0 : Dt.book(s).list.filter((m) => Dt.texts(s, m) && m.day !== s.day).length, pay: L.billsNight(s) ? 1 : 0, rentals: s.props.filter((p) => p.broken).length, firms: s.bizq ? 1 : 0, goals: s.saga?.knock ? 1 : 0, crime: L.tasks(s).filter((t) => t !== 'job').length });
 export const unread = (s) => { const b = badges(s); return b.pay + b.rentals + b.firms + b.goals + b.social; };
@@ -77,7 +79,7 @@ export async function phone(x, app = 'home') {
       const body = on === 'food' ? Object.entries(Gd.FOOD).map(([k, [t, c, m]]) => `<div class="prow"><span><b>${t}</b><small>+${m} mood</small></span>${btn('eat', k, Gd.ate(s) ? 'You ate' : usd(c), Gd.ate(s) || s.clean < c, 'main')}</div>`).join('') : key.filter((k) => Gd.GOODS[k].shop === on).map((k) => { const d = Gd.GOODS[k], have = Gd.own(s, k) && !d.days && !d.drink; return `<div class="prow">${goodPic(k)}<span><b>${d.name}</b><small>${esc(d.line)}</small></span>${btn('order', k, have ? 'Yours' : usd(Gd.dropCost(k)), have || s.clean < Gd.dropCost(k), 'main')}</div>`; }).join('');
       return ['Delivery', `<p class="soft">To your door for a fifth more, at any hour.</p>${tabs(shops, on)}<div class="plist">${body}</div>`];
     },
-    news: () => ['News', `<div class="plist log">${s.log.slice(-60).reverse().map((l) => `<div><small>${s.day - l.day ? `${s.day - l.day}d` : 'Today'}</small><span>${esc(l.text)}</span>${l.amount ? `<b class="${l.kind === 'dirty' ? 'dirty-t' : l.amount > 0 ? 'good-t' : 'red-t'}">${l.amount > 0 ? '+' : ''}${usd(l.amount)}</b>` : ''}</div>`).join('')}</div>`],
+    news: () => ['News', `<p class="soft">${eventLine(s)}</p><div class="plist log">${s.log.slice(-60).reverse().map((l) => `<div><small>${s.day - l.day ? `${s.day - l.day}d` : 'Today'}</small><span>${esc(l.text)}</span>${l.amount ? `<b class="${l.kind === 'dirty' ? 'dirty-t' : l.amount > 0 ? 'good-t' : 'red-t'}">${l.amount > 0 ? '+' : ''}${usd(l.amount)}</b>` : ''}</div>`).join('')}</div>`],
     settings: () => ['Settings', `<div class="plist"><div class="prow"><span><b>Speed of the day</b><small>An hour takes ${s.flags.slow ? 40 : 20} seconds</small></span>${btn('slow', '', s.flags.slow ? 'Normal' : 'Slower', false, 'pale')}</div><div class="prow"><span><b>Your look</b><small>Face, hair and clothes</small></span>${btn('do', 'restyle', 'Change', false, 'pale')}</div><div class="prow"><span><b>Move house</b><small>${C.HOMES[s.home].name}</small></span>${btn('open', 'move', 'Look', false, 'pale')}</div><div class="prow"><span><b>Past lives</b><small>Everyone you have been</small></span>${btn('do', 'graves', 'Open', false, 'pale')}</div><div class="prow"><span><b>Start again</b><small>Leave this life</small></span>${btn('do', 'asknew', 'New life', false, 'red')}</div></div>`],
   };
   const OPEN = { people: 'people', rentals: 'property', stocks: 'stocks', firms: 'firms', crime: 'crime', family: 'family', goals: 'chapter', work: 'work', me: 'me' };

@@ -92,8 +92,8 @@ Quitting needs $100,000 clean. It ends shifts for good, a crew makes crime runs 
 ## Boxing
 
 - One drill a night, one hour: mitts (speed), heavy bag (power) or slip line (guard). Each is eight pads in three seconds: the middle scores most, and a tap that hits nothing costs a quarter of a pad. Better work adds more; gains slow towards 100. Your rating is the average of the three.
-- After the first session a contract arrives every Saturday: fight it by hand, go on the odds, or turn it down. Half pay for a loss, 20% extra for a knockout. Being knocked out costs the next Saturday.
-- Six rungs of three wins, then the title. A loss sets you back a win. Purses run from $300 to $1M, and a following adds up to half again. As champion every Saturday is a defence: $500,000, 7% more each time, against better and better opponents. Losing the belt means winning it back.
+- After the first session a contract arrives every fifth day (`EVERY`): fight it by hand, go on the odds, or turn it down. Half pay for a loss, 20% extra for a knockout. Being knocked out costs the next card.
+- Six rungs of three wins, then the title. A loss sets you back a win. Purses run from $300 to $1M, and a following adds up to half again. As champion every card is a defence: $500,000, 7% more each time, against better and better opponents. Losing the belt means winning it back.
 - From Club pro up, one contract in five comes with a fixer: three times the purse, in dirty cash, to lose. It counts as a loss (a champion loses the belt), and 12% of the time the commission notices: a fine of half the bribe, four weeks out, and a bust on your record.
 - Or take the bribe and win. You keep both, and within two to four days his people arrive: give it back, or hold the door in a short game (your rating and any compound guards help). If they get in they take one and a half times the bribe, dirty money first, and you miss three weeks. No fixer calls for 12 weeks after.
 - A professional trainer costs $15,000 once and works your weakest side every night, at a solid 75%, with no game and no hour spent. A session of your own that night replaces it.
@@ -206,6 +206,8 @@ The walk-up is a room, not a dashboard (`ui/room.js`), and every building on the
 - No day can be skipped. Bed opens at 6 PM or once your free hours are used up (`canBed`); before that you can sit for an hour at a time.
 - Wages come on Friday. Runs, scores, heists, contracts, purses, tips and sponsor bonuses go into `s.pot` (`owe`) and are paid on Monday (`settlePot`), after the bust check. A bust takes that trade's share of the pot too (`seize`).
 - Progress does not wait on the calendar: no set-up days, cooling-off periods or offer deadlines. Steps cost hours of the evening instead.
+- The casino is one floor (`ui/gaming.js`): all 14 games have their own table or machine, and `H` in a room in `ui/inside.js` makes it deeper than the screen. The high-limit room opens after 100 bets and 40 table limits' worth of betting (`HIGH`): limits are 5 times higher inside, and card holders may win 2.5 times more in a night before being asked to leave.
+- `engine/events.js`: every fifth day brings a main event (title fight, cup final, derby, big game) to watch or bet on, up to 5 table limits, on the same day as the fight card.
 - `engine/apps.js`: each phone app comes from a building, and goes on the phone the first time you walk in. Map, Contacts, Bank, Family, Goals, News, You and Settings are there from the start.
 - `engine/clock.js` turns the day: 20 real seconds an hour (40 if slowed), paused in menus and shifts. Be at work by 10 AM; after that pay is docked, and after 2 PM the shift is gone. Shops keep hours, thieves come out after 11 PM in the first three towns, and at 3 AM you fall asleep where you are. `s.clock` is only set on the paper page, and lives without it play as before. `ui/dial.js` draws the dial.
 

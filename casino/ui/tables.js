@@ -89,12 +89,13 @@ const lobby = () => `<div class="lobby">${Object.values(GROUPS).map(([n, l]) => 
 const purse = (s) => ({ d: dirtyTotal(s), chips: s.casino.chips, clean: s.clean });
 
 export function floor(s) {
+  const town = s.clock != null; if (T.game === 'lobby' && s.casino.game) T.game = s.casino.game;
   if (s.casino.bj && !s.casino.bj.over) T.game = 'blackjack'; if (s.casino.war) T.game = 'war'; if (s.casino.run) T.game = s.casino.run.kind; for (const [k, [, l]] of Object.entries(GROUPS)) if (l.includes(T.game)) T.group = k;
   const h = quarter(s), p = T.hold || purse(s), up = r2(K.upTonight(s) + (T.hold ? p.d + p.chips + p.clean - K.bankroll(s) : 0)); if (!T.hold && !locked(s)) T.rake = K.rakeback(r2(s.table + p.d + p.chips + p.clean - s.casino.start)); const side = T.game === 'blackjack' ? `, side bets ${usd(K.sideMax(s))}` : '';
   return `<div class="floor d${areaOf(s)}"><header class="top"><div class="sign"><b>${h.casino}</b><span>Limit ${usd(cap(s))}${side}${T.game === 'roulette' ? ' inside, same again outside' : ''}</span>${!s.cheat && up > 0 ? `<span class="${up > K.watchLine(s) * .7 ? 'hot' : ''}">Up ${usd(up)} tonight. They step in at ${usd(K.watchLine(s))}</span>` : T.rake ? `<span>Rakeback Monday ${usd(T.rake)}</span>` : ''}</div>
     <div class="cash"><div class="dirt ${p.d ? '' : 'none'}"><span>Dirty</span><b class="num">${usd(p.d)}</b></div><div><span>Chips</span><b class="num">${usd(p.chips)}</b></div><div><span>Clean</span><b class="num">${usd(p.clean)}</b></div></div>
-    <button class="out" data-act="leave" ${locked(s) ? 'disabled' : ''}>Cash out</button></header>
-   <nav aria-label="Games">${T.game === 'lobby' ? '<b class="pickone">Pick a game</b>' : ['lobby', ...GROUPS[T.group][1]].map((k) => `<button data-act="game" data-v="${k}" ${T.game === k ? 'aria-current="page"' : ''} ${locked(s) && T.game !== k ? 'disabled' : ''}>${k === 'lobby' ? 'All games' : GAMES[k]}</button>`).join('')}</nav>
+    <button class="out" data-act="leave" ${locked(s) ? 'disabled' : ''}>${town ? 'Step away' : 'Cash out'}</button></header>
+   <nav aria-label="Games">${town && T.game !== 'lobby' ? `<b class="pickone">${GAMES[T.game]}${s.casino.high ? ', high limits' : ''}</b>` : T.game === 'lobby' ? '<b class="pickone">Pick a game</b>' : ['lobby', ...GROUPS[T.group][1]].map((k) => `<button data-act="game" data-v="${k}" ${T.game === k ? 'aria-current="page"' : ''} ${locked(s) && T.game !== k ? 'disabled' : ''}>${k === 'lobby' ? 'All games' : GAMES[k]}</button>`).join('')}</nav>
    <div class="felt t-${T.game}">${T.game === 'lobby' ? lobby() : VIEW[T.game](s)}</div></div>`;
 }
 
@@ -114,7 +115,7 @@ export async function act(s, name, v, draw, save) {
   if (T.busy) return;
   const before = purse(s); T.drop = null;
   switch (name) {
-    case 'game': T.game = v; T.res = null; T.past = []; T.seen = {}; T.show = null; break;
+    case 'game': T.game = v; s.casino.game = v; T.res = null; T.past = []; T.seen = {}; T.show = null; break;
     case 'chip': if (solo()) place(s, 'main', v); else T.chip = v === 'max' ? v : +v; break;
     case 'place': place(s, v, T.chip); break;
     case 'undo': T.bets[T.game] = T.past.pop() || {}; break;

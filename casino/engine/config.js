@@ -265,6 +265,10 @@ export const ODDS = { zero: 2, natural: 3.25, player: 2.09, banker: 2.03, tie: 1
 export const WAR = { win: .6, pays: 1 };
 /** Win more than this many table limits in one night and the casino stops dealing to you until tomorrow. */
 export const WATCH = 40;
+/** The high-limit room. A card takes this many bets and this many table limits' worth of betting. Inside, limits are `bet` times higher, and card holders may win `watch` times more in a night. */
+export const HIGH = { rounds: 100, limits: 40, bet: 5, watch: 2.5 };
+/** Fight cards and other main events come round every this many days. */
+export const EVERY = 5;
 export const CHEAT = { code: 'HIGHCARD', win: .75, pays: 100 };
 export const SLOT = { // weights per 20-stop reel; `pay` (three alike) and `pair` (exactly two, anywhere) are the total returned per $1. Returns 102.6%, and 51% of spins win.
   symbols: [

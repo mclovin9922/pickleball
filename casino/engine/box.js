@@ -1,7 +1,7 @@
-// Boxing: one drill a night, one contract every Saturday, and the climb from a back room to the world title. No DOM.
+// Boxing: one drill a night, one contract every fifth day, and the climb from a back room to the world title. No DOM.
 import { until } from './clock.js';
 import * as C from './config.js';
-import { owe, r2, rand, note, away, need, fail, feel, usd, weekday, hoursLeft, spend } from './life.js';
+import { owe, r2, rand, note, away, need, fail, feel, usd, hoursLeft, spend } from './life.js';
 import { level, rise } from './empire.js';
 import { follow } from './page.js';
 import { caught } from './fate.js';
@@ -30,7 +30,7 @@ export function drill(s, k, score, rate = 1) {
   away(s); const d = X.drills[k] || fail('No such drill.');
   if (s.office) fail('Presidents do not spar.'); if (trained(s)) fail('One session a night. Let it heal.'); if (s.evening || hoursLeft(s) < X.hours) fail('Too late to train tonight.');
   const first = !s.box.joined, before = level(s); spend(s, X.hours); const g = learn(s, k, score, rate); s.stress = Math.max(0, s.stress - 3); feel(s, 3);
-  note(s, first ? 'Wrapped your hands for the first time. There is a fight card every Saturday.' : `${d.name}: ${rate < 1 ? 'went through the motions' : score >= .8 ? 'sharp' : score >= .5 ? 'solid work' : 'heavy legs'}. +${g} ${k}.`, 0, 'home'); rise(s, before); return g;
+  note(s, first ? 'Wrapped your hands for the first time. There is a fight card every five days.' : `${d.name}: ${rate < 1 ? 'went through the motions' : score >= .8 ? 'sharp' : score >= .5 ? 'solid work' : 'heavy legs'}. +${g} ${k}.`, 0, 'home'); rise(s, before); return g;
 }
 export function hireTrainer(s) { away(s); if (s.box.trainer) fail('You already have one.'); if (s.office) fail('Not in this job.'); need(s, X.trainer.cost); s.clean = r2(s.clean - X.trainer.cost); s.box.trainer = s.box.joined = true; note(s, 'Hired a professional trainer. You train every night now, like it or not.', -X.trainer.cost, 'home'); }
 /** Every night: the trainer works your weakest side, unless you already did a session yourself. */
@@ -42,13 +42,13 @@ export const nextPurse = (s) => { const b = s.box; return Math.round((b.belt ? X
 export const draw = (s) => 1 + Math.min(.5, Math.log10(1 + s.page.followers) / 12);
 export const winOdds = (s, str = s.box.card?.str) => Math.max(.03, Math.min(.97, 1 / (1 + 10 ** ((str - rating(s)) / 18))));
 export function fightDay(s) {
-  const b = s.box; b.card = null; if (weekday(s) !== 5 || !b.joined || s.office || s.over || s.day < Math.max(b.hurt, b.ban || 0)) return;
+  const b = s.box; b.card = null; if (s.day % C.EVERY || !b.joined || s.office || s.over || s.day < Math.max(b.hurt, b.ban || 0)) return;
   const t = tierOf(s), last = b.belt || b.up >= t.wins - 1, [lo, hi] = b.belt ? [X.champ.str, X.champ.str + 4] : t.str;
   const str = Math.min(98, Math.round(b.belt ? lo + b.def * X.champ.rise + rand(s) * 4 : last ? hi : lo + rand(s) * (hi - lo))), n = Math.floor(rand(s) * X.names.length);
   b.card = { name: X.names[n], face: Math.floor(rand(s) * 997), str, purse: nextPurse(s), last };
   if ((b.belt || b.tier >= X.fix.tier) && !b.hunt && s.day >= (b.burnt || 0) && rand(s) < X.fix.chance) b.card.fix = Math.round(b.card.purse * X.fix.pay);
 }
-export function decline(s) { const c = s.box.card || fail('No contract.'); if (c.cross) fail('You took the money. You have to fight.'); s.box.card = null; note(s, `Turned down ${c.name}. There is another card next Saturday.`); }
+export function decline(s) { const c = s.box.card || fail('No contract.'); if (c.cross) fail('You took the money. You have to fight.'); s.box.card = null; note(s, `Turned down ${c.name}. There is another card in five days.`); }
 /** Takes the bribe and means to win. The cash is yours now; if you do win, they come for it. */
 export function doubleCross(s) { away(s); const c = s.box.card, fix = c?.fix || fail('Nobody is offering.'); delete c.fix; c.cross = fix; s.dirty.loose = r2(s.dirty.loose + fix); note(s, 'Took the bag, and shook on it.', fix, 'dirty'); }
 export const hunted = (s) => !!s.box.hunt && !s.office && s.day >= s.box.hunt.day;
@@ -83,7 +83,7 @@ export function settleFight(s, score = null) {
     b.w++; b.ko += ko; feel(s, 12); s.stress = Math.max(0, s.stress - 5); s.social = s.day;
     if (b.belt) b.def++; else if (++b.up >= t.wins) { b.up = 0; if (X.tiers[b.tier + 1]) { b.tier++; R.up = tierOf(s).name; } else { b.belt = R.title = true; b.def = 0; } }
   } else {
-    b.l++; feel(s, ko ? -15 : -8); if (ko) { b.hurt = s.day + 8; s.stress = Math.min(90, Math.max(s.stress, s.stress + 8)); }
+    b.l++; feel(s, ko ? -15 : -8); if (ko) { b.hurt = s.day + C.EVERY + 1; s.stress = Math.min(90, Math.max(s.stress, s.stress + 8)); }
     if (b.belt) { b.belt = false; b.def = 0; b.up = 0; R.lost = true; } else b.up = Math.max(0, b.up - 1);
   }
   note(s, `${win ? 'Beat' : 'Lost to'} ${c.name} ${ko ? 'by knockout' : 'on points'}.${R.title ? ' Champion of the world.' : R.lost ? ' The belt is gone.' : R.up ? ` Next: ${R.up.toLowerCase()}.` : ''} ${R.fans.toLocaleString('en-US')} new followers.`, pay, win ? 'good' : 'bad');
