@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Clean Money: City map</title>
-<meta name="claude:search" content="Clean Money: City map is a playable test of a new look for a crime and casino life simulator. Pick a country, get a province, and walk or drive around a small city seen from above. Build and upgrade businesses, take cities one at a time, then run the country and rearrange it. A city builder with an isometric map, like Clash of Clans for adults.">
+<meta name="claude:search" content="Clean Money: City map is a playable 3D test of a new look for a crime and casino life simulator. Pick a country, get a province, and walk or drive around a miniature art-deco city at night, with neon signs and wet streets. Build and upgrade businesses, take cities one at a time, then run the country and rearrange it. A city builder like Clash of Clans for adults.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600;700&family=Limelight&display=swap">
@@ -15,11 +15,14 @@
   <canvas id="view" aria-label="The map. Drag to look around, pinch or scroll to zoom, tap a building to go there."></canvas>
   <div id="tags"></div>
   <div id="hud"></div>
-  <div id="bar"></div>
+  <div id="side"></div>
+  <nav id="dock" aria-label="Main"></nav>
 </main>
 <div id="room2" hidden></div>
+<div id="shade" hidden></div>
 <div id="sheet" role="dialog" aria-modal="true" hidden></div>
 <div id="say" role="status" aria-live="polite"></div>
+<div id="load"><b>Clean Money</b><span>Turning the lights on…</span></div>
 <script type="module" src="map/main.js"></script>
 </body>
 </html>

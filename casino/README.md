@@ -193,4 +193,4 @@ The walk-up is a room, not a dashboard (`ui/room.js`), and every building on the
 
 ## The map test
 
-`map.html` is a separate test of a new look: a city seen from above, drawn on canvas by `map/city.js` and run by `map/main.js`. It has its own save slot (`clean-money-map`) and its own small economy. It borrows the rooms, characters and engine, and changes none of them. Cities keep a fixed layout until you hold all six, which unlocks design mode.
+`map.html` is a separate test of a new look: a city seen from above, planned in `map/city.js` and run by `map/main.js`. It has its own save slot (`clean-money-map`) and its own small economy. `map/build.js` makes every building, car and person out of simple solids, `map/scene.js` lights and films them in 3D, and `map/three.js` is a trimmed bundle of the same three.js the pickleball game uses. It borrows the rooms, characters and engine, and changes none of them. Cities keep a fixed layout until you hold all six, which unlocks design mode.
