@@ -95,12 +95,12 @@ export const DEAL = { chance: .4, share: .1, min: 5000, names: [
 export const MARKS = [[1e5, 'Six figures'], [1e6, 'Millionaire'], [1e7, 'Eight figures'], [1e8, 'Nine figures'], [1e9, 'Billionaire'], [1e10, 'Ten billion'], [1e11, 'A hundred billion'], [1e12, 'Trillionaire']];
 
 export const OPS = { // delay: days until the first run. fine: added to Sunday's bills on a bust.
-  weed:    { name: 'Weed',    slot: 'drug', cost: 1200,  daily: 120,  bust: 0.03, delay: 0, fine: 150,  play: [['weigh', 'weed'], ['route', 'drop']] },
-  acid:    { name: 'Acid',    slot: 'drug', cost: 2500,  daily: 220, bust: 0.04, delay: 1, fine: 250,  play: [['timing', 'drip'], ['route', 'drop']] },
-  ecstasy: { name: 'Ecstasy', slot: 'drug', cost: 5000,  daily: 400, bust: 0.05, delay: 2, fine: 400,  play: [['sort', 'candy'], ['route', 'drop']] },
-  cocaine: { name: 'Cocaine', slot: 'drug', cost: 10000, daily: 680, bust: 0.07, delay: 3, fine: 700,  play: [['route', 'drop']] },
-  meth:    { name: 'Meth',    slot: 'drug', cost: 20000, daily: 1040, bust: 0.09, delay: 5, fine: 1200, play: [['hold', 'heat'], ['route', 'drop']] },
-  guns:    { name: 'Guns',    slot: 'gun',  cost: 35000, daily: 800, bust: 0.12, delay: 7, fine: 1750, play: [['order', 'crate'], ['route', 'drop']] },
+  weed:    { name: 'Weed',    slot: 'drug', cost: 1200,  daily: 120,  bust: 0.03, delay: 0, fine: 150,  play: [['weigh', 'weed'], ['route', 'drop'], ['belt', 'product'], ['drive', 'getaway']] },
+  acid:    { name: 'Acid',    slot: 'drug', cost: 2500,  daily: 220, bust: 0.04, delay: 1, fine: 250,  play: [['timing', 'drip'], ['route', 'drop'], ['belt', 'product'], ['drive', 'getaway']] },
+  ecstasy: { name: 'Ecstasy', slot: 'drug', cost: 5000,  daily: 400, bust: 0.05, delay: 2, fine: 400,  play: [['sort', 'candy'], ['route', 'drop'], ['pump', 'gas'], ['drive', 'getaway']] },
+  cocaine: { name: 'Cocaine', slot: 'drug', cost: 10000, daily: 680, bust: 0.07, delay: 3, fine: 700,  play: [['belt', 'product'], ['route', 'drop'], ['drive', 'getaway']] },
+  meth:    { name: 'Meth',    slot: 'drug', cost: 20000, daily: 1040, bust: 0.09, delay: 5, fine: 1200, play: [['hold', 'heat'], ['route', 'drop'], ['pump', 'gas'], ['drive', 'getaway']] },
+  guns:    { name: 'Guns',    slot: 'gun',  cost: 35000, daily: 800, bust: 0.12, delay: 7, fine: 1750, play: [['order', 'crate'], ['route', 'drop'], ['code', 'locks'], ['drive', 'getaway']] },
 };
 /** Upgrades to the drug business. `x` multiplies the take, `does` is how well hired hands work, `cut` is the runners' share, `risk` multiplies the bust chance. */
 export const TRADE = {
@@ -244,8 +244,9 @@ export const PAGE = {
 // Boxing. `str` is an opponent's rating, against the average of your three (0 to 100). `fans` and `purse` are for a points win.
 const rung = (name, wins, str, purse, fans, motion) => ({ name, wins, str, purse, fans, motion });
 export const BOX = {
-  start: 8, gain: 1.15, hours: 1,
-  drills: { speed: { name: 'Mitts', stat: 'Speed', play: ['spar', 'mitts'] }, power: { name: 'Heavy bag', stat: 'Power', play: ['spar', 'bag'] }, guard: { name: 'Slip line', stat: 'Guard', play: ['spar', 'slip'] } },
+  start: 8, gain: 1.15, hours: 1, auto: .5, // auto: what a session counts for when you skip its game
+  styles: [{ name: 'Brawler', line: 'Swings all night. Slip and make them pay.', punch: .46, feint: .05 }, { name: 'Boxer', line: 'By the book: a bit of everything.', punch: .32, feint: .1 }, { name: 'Trickster', line: 'Half of it is bluff. Watch the colour of the glove.', punch: .26, feint: .26 }, { name: 'Speedster', line: 'Openings close fast.', punch: .3, feint: .08, open: .8 }],
+  drills: { speed: { name: 'Mitts', stat: 'Speed', play: [['spar', 'mitts'], ['lamps', 'board'], ['rope', 'skip']] }, power: { name: 'Heavy bag', stat: 'Power', play: [['spar', 'bag'], ['combo', 'call'], ['pump', 'blitz']] }, guard: { name: 'Slip line', stat: 'Guard', play: [['spar', 'slip'], ['flick', 'weave'], ['lamps', 'board']] } },
   tiers: [rung('Back rooms', 3, [6, 13], 300, 15, 1), rung('Amateur card', 3, [13, 23], 600, 50, 3), rung('Club pro', 3, [24, 34], 1800, 150, 6), rung('Regional', 3, [35, 45], 6000, 500, 12), rung('National', 3, [46, 56], 25000, 1500, 24), rung('World top ten', 3, [57, 67], 100000, 5000, 42), rung('Title shot', 1, [74, 74], 1e6, 25000, 60)],
   champ: { str: 74, rise: .5, purse: 5e5, grow: 1.07, fans: 10000, motion: 85, per: 3, max: 75 }, // each defence: a better opponent, a bigger purse
   fix: { tier: 2, chance: .2, pay: 3, caught: .12, fine: .5, ban: 4 }, // a fixer's offer to lose: `pay` times the purse in dirty cash; caught costs a share of it, a mark on the record and weeks out

@@ -24,7 +24,7 @@ export const cover = (s) => stepOf(s, 'run').risk * stepOf(s, 'eyes').bust;
 export const fineFor = (s, slot) => Math.round(C.OPS[s.ops[slot].tier].fine * (slot === 'drug' ? 1 + s.trade.size : 1));
 /** Who does today's part: runners deliver, machines make. Returns how well, 0 to 1, or null if it is on you. */
 export function hands(s, slot) {
-  const key = gameFor(s, slot)[0] === 'route' ? 'run' : slot === 'drug' ? 'auto' : null;
+  const key = ['route', 'drive'].includes(gameFor(s, slot)[0]) ? 'run' : slot === 'drug' ? 'auto' : null;
   return key && s.trade[key] ? stepOf(s, key).does : null;
 }
 export const handsFree = (s) => s.trade.auto > 0 && s.trade.run > 0;

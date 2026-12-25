@@ -411,9 +411,9 @@ async function contract() {
     }
     else { X.refuseFix(s); save(); }
   }
-  const v = await ask(`<div class="stand wide">${poster(s, c, 45)}</div><h2>${esc(s.who.name)} against ${c.name}</h2><p>${usd(c.purse)} to win, half to lose, a fifth more for a knockout. ${stake}</p><p>You rate <b>${Math.round(X.rating(s))}</b>, they rate <b>${c.str}</b>. Left to your training, you win about ${Math.round(odds * 100)}% of the time.${c.cross ? ' <b>Lose, and nobody comes for the bag.</b>' : ''}</p>`, [['y', 'Fight it yourself', 'red'], ['odds', 'Trust your training'], ...(c.cross ? [] : [['n', 'Turn it down', 'pale']])], 'start three');
+  const v = await ask(`<div class="stand wide">${poster(s, c, 45)}</div><h2>${esc(s.who.name)} against ${c.name}</h2><p>${usd(c.purse)} to win, half to lose, a fifth more for a knockout. ${stake}</p><p>You rate <b>${Math.round(X.rating(s))}</b>, they rate <b>${c.str}</b>. <b>${X.styleOf(c).name}.</b> ${X.styleOf(c).line} Left to your training, you win about ${Math.round(odds * 100)}% of the time.${c.cross ? ' <b>Lose, and nobody comes for the bag.</b>' : ''}</p>`, [['y', 'Fight it yourself', 'red'], ['odds', 'Trust your training'], ...(c.cross ? [] : [['n', 'Turn it down', 'pale']])], 'start three');
   if (v === 'n') return X.decline(s);
-  let score = null; if (v === 'y') { const d = X.rating(s) - c.str, f = (x, n) => Math.exp(Math.max(-40, Math.min(40, x)) / n); panel = null; score = await play(app, ['fight', 'ring'], (m) => portrait(s.who, look({ mood: m, box: '#8c2a22' })), { hit: 5 * f(b.power - c.str, 45), hurt: 11 / f(b.guard - c.str, 40), open: 1.05 * f(b.speed - c.str, 70), warn: 1 * f(d, 80), art: foeArt(c), name: c.name }); }
+  let score = null; if (v === 'y') { const d = X.rating(s) - c.str, f = (x, n) => Math.exp(Math.max(-40, Math.min(40, x)) / n); panel = null; score = await play(app, ['fight', 'ring'], (m) => portrait(s.who, look({ mood: m, box: '#8c2a22' })), { ...X.styleOf(c), hit: 3.3 * f(b.power - c.str, 45), hurt: 11 / f(b.guard - c.str, 40), open: .92 * (X.styleOf(c).open || 1) * f(b.speed - c.str, 70), warn: .74 * f(d, 80), art: foeArt(c), name: c.name }); }
   const x = X.settleFight(s, score); save(); draw(); me = PLACE.box; paint();
   await ask(`<div class="stand wide ${x.win ? 'gold' : ''}">${poster(s, c, x.win ? 92 : 5)}</div><h2>${x.title ? 'Champion of the world' : x.lost ? 'You lost the belt' : x.win ? (x.ko ? 'Knockout' : 'You won on points') : x.ko ? 'You were knocked out' : 'You lost on points'}</h2><p>${usd(x.pay)} and ${x.fans.toLocaleString('en-US')} new followers.${x.motion ? ` ${x.motion > 0 ? '+' : ''}${x.motion} Motion.` : ''}</p><p>${x.title ? 'From here every Saturday is a defence, and every defence pays more.' : x.up ? `You move up: ${x.up.toLowerCase()}.` : x.lost ? 'You can win it back.' : x.win ? recordOf(b) + '.' : x.ko ? 'You miss next Saturday. The doctor insists.' : 'Back to the gym.'}${c.cross ? x.win ? ` <b>You kept the ${usd(c.cross)} too. His people will be round within days: pay it back, or hold the door.</b>` : ` The fixer thinks you kept your word, so the ${usd(c.cross)} is yours.` : ''}</p>`, [['ok', 'Continue']], 'start');
 }
@@ -425,10 +425,12 @@ async function hunt() {
   panel = null; const x = X.settleHunt(s, await play(app, ['defend', 'door'], (m) => portrait(s.who, look({ mood: m })), { secs: 2.4 + 3 * k, auto: s.trade.guard ? 6.5 - s.trade.guard : 0, art: door })); save(); draw();
   await ask(`<div class="stand ${x.held ? 'gold' : ''}">${bust(s.who, look({ mood: x.held ? 88 : 5 }))}</div><h2>${x.held ? 'You kept it all' : 'They got in'}</h2><p>${x.held ? 'They drove off with the lights out. The bag is yours, but no fixer will call for a while.' : `${usd(x.lost)} is gone, and so are a few ribs. -${Q.mood} mood, +${Q.stress} stress, and three weeks out of the ring.`}</p>`, [['ok', 'Continue']], 'start');
 }
+/** Has this game been explained before? The first time gets a page; after that it just starts. */
+const met = (g) => { const k = g.join(), was = s.known[k]; s.known[k] = 1; return was; };
 async function drill(k) {
   if (!X.canDrill(s)) return; panel = null; if (!$('#world')) draw(); await walk(PLACE.box);
-  const d = C.BOX.drills[k], a = about(d.play); if (await ask(`<div class="stand">${bust(s.who, look({ box: '#8c2a22' }))}</div><h2>${a.title}</h2><p>${a.how}</p>`, [['y', 'Start'], ['n', 'Not yet', 'pale']], 'start') !== 'y') { panel = 'box'; return; }
-  const score = await play(app, d.play, (m) => portrait(s.who, look({ mood: m, box: '#8c2a22' })), { art: foeArt({ face: 41, str: 60 }) }), g = X.drill(s, k, score); save(); panel = 'box'; draw(); toast(`${score >= .8 ? 'Sharp' : score >= .5 ? 'Solid' : 'Rough'}. +${g} ${d.stat}.`);
+  const d = C.BOX.drills[k], p1 = X.drillGame(s, k), a = about(p1); if (!met(p1) && await ask(`<div class="stand">${bust(s.who, look({ box: '#8c2a22' }))}</div><h2>${a.title}</h2><p>${a.how}</p>`, [['y', 'Start'], ['n', 'Not yet', 'pale']], 'start') !== 'y') { panel = 'box'; return; }
+  const score = await play(app, p1, (m) => portrait(s.who, look({ mood: m, box: '#8c2a22' })), { brief: true, me: avatar(s.who, look({ box: '#8c2a22' })), art: foeArt({ face: 41, str: 60 }) }), g = X.drill(s, k, score); save(); panel = 'box'; draw(); toast(`${score >= .8 ? 'Sharp' : score >= .5 ? 'Solid' : 'Rough'}. +${g} ${d.stat}.`);
 }
 /** One battle a week while a war runs. */
 async function fight() {
@@ -457,10 +459,11 @@ async function shift(task) {
   if (!L.tasks(s).includes(task)) return;
   panel = null; draw(); await walk(PLACE[task === 'job' ? 'work' : 'crime']);
   const j = task === 'job' ? L.job(s) : null, game = L.gameFor(s, task), a = about(game), face = (m) => portrait(s.who, { mood: m, job: j });
-  if (await ask(`<div class="stand">${bust(s.who, look({ job: j }))}</div><h2>${a.title}</h2><p>${a.how}</p>`, [['y', 'Start'], ['n', 'Not yet', 'pale']], 'start') !== 'y') return;
-  const score = await play(app, game, face), pay = task === 'job' ? L.work(s, score) : L.runOp(s, task, score); save();
+  if (!met(game) && await ask(`<div class="stand">${bust(s.who, look({ job: j }))}</div><h2>${a.title}</h2><p>${a.how}</p>`, [['y', 'Start'], ['n', 'Not yet', 'pale']], 'start') !== 'y') return;
+  const score = await play(app, game, face, { brief: true }), pay = task === 'job' ? L.work(s, score) : L.runOp(s, task, score); save();
   const stars = score >= .95 ? 3 : score >= .7 ? 2 : score >= .4 ? 1 : 0;
   draw();
+  if (stars && !(j && L.weekday(s) === 4)) return toast(`${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}  ${usd(pay)} ${j ? 'earned' : 'in dirty cash'}${stars === 3 && j ? ', tip included' : ''}`);
   await ask(`<div class="stand">${bust(s.who, look({ mood: 15 + score * 80, job: j }))}</div><div class="stars" role="img" aria-label="${stars} of 3 stars">${[1, 2, 3].map((n) => `<svg viewBox="0 0 24 24"><path d="M12 1.500l3.200 6.800 7.400.9-5.500 5.100 1.500 7.300L12 18l-6.600 3.600 1.500-7.300L1.400 9.200l7.400-.9z" fill="${n <= stars ? '#dba04f' : '#33454a'}"/></svg>`).join('')}</div><h2>${['Rough one', 'Got through it', 'Good work', 'Perfect'][stars]}</h2><p>${j ? `${usd(pay)} earned${stars === 3 ? ', tip included' : ''}.${L.weekday(s) === 4 ? ' It’s payday: the week’s money is in the bank.' : ''}` : `${usd(pay)} in dirty cash.${score < C.SLOPPY.below ? ' It was sloppy, so Monday’s bust risk went up.' : ''}`}</p>`, [['ok', 'Continue']], 'start');
 }
 async function offer() {
@@ -498,7 +501,7 @@ const ACT = {
   outing: (v) => { const [i, q] = two(v); Kn.outing(s, +i, q); toast(Kn.OUTINGS[q][2]); }, school: (v) => { const [i, n] = two(v); Kn.setSchool(s, +i, +n); }, role: (v) => { const [i, q] = two(v); Kn.setRole(s, +i, q); }, heir: (v) => { Kn.setHeir(s, +v); sel.child = 0; },
   another: async () => { const list = C.FAMILY.kids.filter((n) => !Kn.kids(s).some((k) => k.name === n)); let name = list[s.day % list.length]; const guess = name, p = ask(`<div class="stand gold">${bust(s.who, look({ mood: 85 }))}${bust(s.partner.look, { mood: 90 })}</div><h2>Another child</h2><label class="nm"><span>Name</span><input id="kid" maxlength="14" autocomplete="off" value="${esc(name)}"></label>`, [['y', 'Welcome home'], ['n', 'Not yet', 'pale']], 'start'); modal.oninput = (e) => { name = e.target.value; }; const ok = await p; modal.oninput = null; if (ok === 'y') Kn.another(s, name.trim() || guess); },
   drill, trainer: async () => { if (await sure('Hire a trainer?', `${usd(C.BOX.trainer.cost)}, once. From tonight you train every night without the game or the hour. You can still do a session yourself.`, 'Hire')) { X.hireTrainer(s); toast('You train every night now.'); } },
-  battle: () => fight(), taketurf: async (v) => { const d = C.TURF.districts[v]; if (await sure(`Take ${d.name}?`, `Your ${U.muscle(s)} against their ${d.str}: a ${Math.round(U.takeOdds(s, v) * 100)}% chance. It costs ${usd(U.takeCost(v))}, and they will probably hit back.`, 'Send them')) toast(U.takeTurf(s, v) ? `${d.name} is yours.` : `${d.crew} held on.`); },
+  autotrain: () => { const [k, g] = X.autoTrain(s); toast(`+${g} ${C.BOX.drills[k].stat}, without breaking a sweat.`); }, battle: () => fight(), taketurf: async (v) => { const d = C.TURF.districts[v]; if (await sure(`Take ${d.name}?`, `Your ${U.muscle(s)} against their ${d.str}: a ${Math.round(U.takeOdds(s, v) * 100)}% chance. It costs ${usd(U.takeCost(v))}, and they will probably hit back.`, 'Send them')) toast(U.takeTurf(s, v) ? `${d.name} is yours.` : `${d.crew} held on.`); },
   decide: async () => { await decide(); await pending(); },
   improve: (v) => { B.improve(s, v); toast(`${(C.TRADE[v] || C.COMPOUND[v]).name}: ${B.stepOf(s, v).name.toLowerCase()}.`); },
   ...Object.fromEntries(Object.entries(V.ACTS).map(([k, f]) => [k, async (v) => { const c = V.CHECK[k]?.(s, v); if (c && !await sure(...c)) return; toast(f(s, v)); }])),

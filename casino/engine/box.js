@@ -13,17 +13,22 @@ export const rating = (s) => (s.box.speed + s.box.power + s.box.guard) / 3;
 export const tierOf = (s) => X.tiers[s.box.tier];
 /** What the career adds to Motion. It falls with the belt, so it has to be kept. */
 export const boxMotion = (s) => { const b = s.box; return !b?.joined ? 0 : b.belt ? X.champ.motion + Math.min(X.champ.max, b.def * X.champ.per) : X.tiers[b.tier].motion; };
+export const styleOf = (c) => X.styles[c.face % X.styles.length];
+/** Tonight's version of a drill. */
+export const drillGame = (s, k) => X.drills[k].play[s.day % X.drills[k].play.length];
 export const trained = (s) => s.box.last === s.day;
 export const weakest = (s) => Object.keys(X.drills).sort((a, b) => s.box[a] - s.box[b])[0];
 /** What a session of this quality (0 to 1) adds. It slows as you near the top. */
 export const gain = (s, k, score) => r2(Math.min(100 - s.box[k], X.gain * mod(s, 'box') * (.3 + .7 * score) * (1 - s.box[k] / 110)));
-function learn(s, k, score) { const g = gain(s, k, score); s.box[k] = r2(s.box[k] + g); s.box.last = s.day; s.box.joined = true; return g; }
+function learn(s, k, score, rate = 1) { const g = r2(gain(s, k, score) * rate); s.box[k] = r2(s.box[k] + g); s.box.last = s.day; s.box.joined = true; return g; }
 export function canDrill(s) { return !s.office && !trained(s) && !s.evening && hoursLeft(s) >= X.hours; }
-export function drill(s, k, score) {
+/** Goes through the motions: no game, half of what a perfect session gives. */
+export const autoTrain = (s) => { const k = weakest(s); return [k, drill(s, k, 1, X.auto)]; };
+export function drill(s, k, score, rate = 1) {
   away(s); const d = X.drills[k] || fail('No such drill.');
   if (s.office) fail('Presidents do not spar.'); if (trained(s)) fail('One session a night. Let it heal.'); if (s.evening || hoursLeft(s) < X.hours) fail('Too late to train tonight.');
-  const first = !s.box.joined, before = level(s); spend(s, X.hours); const g = learn(s, k, score); s.stress = Math.max(0, s.stress - 3); feel(s, 3);
-  note(s, first ? 'Wrapped your hands for the first time. There is a fight card every Saturday.' : `${d.name}: ${score >= .8 ? 'sharp' : score >= .5 ? 'solid work' : 'heavy legs'}. +${g} ${k}.`, 0, 'home'); rise(s, before); return g;
+  const first = !s.box.joined, before = level(s); spend(s, X.hours); const g = learn(s, k, score, rate); s.stress = Math.max(0, s.stress - 3); feel(s, 3);
+  note(s, first ? 'Wrapped your hands for the first time. There is a fight card every Saturday.' : `${d.name}: ${rate < 1 ? 'went through the motions' : score >= .8 ? 'sharp' : score >= .5 ? 'solid work' : 'heavy legs'}. +${g} ${k}.`, 0, 'home'); rise(s, before); return g;
 }
 export function hireTrainer(s) { away(s); if (s.box.trainer) fail('You already have one.'); if (s.office) fail('Not in this job.'); need(s, X.trainer.cost); s.clean = r2(s.clean - X.trainer.cost); s.box.trainer = s.box.joined = true; note(s, 'Hired a professional trainer. You train every night now, like it or not.', -X.trainer.cost, 'home'); }
 /** Every night: the trainer works your weakest side, unless you already did a session yourself. */

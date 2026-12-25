@@ -21,9 +21,9 @@ export function stepTowards(t, from, to) { const d = dist(t.n, t.walls, to); ret
 // Pipe tiles are 4-bit masks: up 1, right 2, down 4, left 8.
 export const turn = (m) => ((m << 1) | (m >> 3)) & 15;
 /** n by n pipes, water enters at the left of row `inRow` and must leave at the right of row `outRow`. */
-export function pipes(R, n = 4) {
+export function pipes(R, n = 4, most = 11) {
   const inRow = Math.floor(R() * n), outRow = Math.floor(R() * n);
-  let path; do { path = [inRow * n]; while (path.at(-1) !== outRow * n + n - 1) { const o = near(n, path.at(-1)).filter((x) => !path.includes(x)); if (!o.length) break; path.push(pick(R, o)); } } while (path.at(-1) !== outRow * n + n - 1 || path.length > 11);
+  let path; do { path = [inRow * n]; while (path.at(-1) !== outRow * n + n - 1) { const o = near(n, path.at(-1)).filter((x) => !path.includes(x)); if (!o.length) break; path.push(pick(R, o)); } } while (path.at(-1) !== outRow * n + n - 1 || path.length > most);
   const solved = Array.from({ length: n * n }, () => pick(R, [5, 3, 3]));
   const dir = (a, b) => (b === a - n ? 1 : b === a + 1 ? 2 : b === a + n ? 4 : 8);
   path.forEach((c, i) => { solved[c] = (i ? dir(c, path[i - 1]) : 8) | (i < path.length - 1 ? dir(c, path[i + 1]) : 2); });
@@ -39,8 +39,8 @@ export function flow({ n, inRow, outRow, tiles }) {
   return { wet, done: wet.has(end) && !!(tiles[end] & 2) };
 }
 /** Pieces of which some subset hits the target exactly. */
-export function weights(R, count = 7, lo = 2, hi = 13) {
-  const w = Array.from({ length: count }, () => lo + Math.floor(R() * (hi - lo + 1))), use = shuffle(R, w.map((_, i) => i)).slice(0, 3 + Math.floor(R() * 2));
+export function weights(R, count = 7, lo = 2, hi = 13, least = 3) {
+  const w = Array.from({ length: count }, () => lo + Math.floor(R() * (hi - lo + 1))), use = shuffle(R, w.map((_, i) => i)).slice(0, least + Math.floor(R() * 2));
   return { w, use, target: use.reduce((t, i) => t + w[i], 0) };
 }
 
@@ -66,9 +66,9 @@ export function cleanRoute(t, cop, most) {
   return null;
 }
 /** A town with a patrol that can always be avoided. par and best describe the clean route. */
-export function heist(R) {
+export function heist(R, stops = 4) {
   for (;;) {
-    const t = town(R, 5, 4, 5), spots = shuffle(R, [...Array(25).keys()]).filter((c) => !t.walls.includes(c) && c !== t.start && !adjacent(5, c, t.start));
+    const t = town(R, 5, stops, 5), spots = shuffle(R, [...Array(25).keys()]).filter((c) => !t.walls.includes(c) && c !== t.start && !adjacent(5, c, t.start));
     for (const at of spots.slice(0, 4)) { const cop = { at, dir: 1 }; if (patrolNext(t, cop).at === at) continue; const path = cleanRoute(t, cop, t.par + 4); if (path) return { ...t, cop, path, par: path.length }; }
   }
 }
