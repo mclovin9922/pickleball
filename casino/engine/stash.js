@@ -14,8 +14,8 @@ const d = (name, line, days, x, risk, share, plays) => ({ name, line, days, x, r
 export const DEALS = {
   corner: d('The corner', 'A few bags, a few faces, nobody writes anything down.', 1, 1, .01, .2, [[['drive', 'getaway']], [['route', 'drop']]]),
   regular: d('A regular', 'Somebody who sells to somebodies. Brings their own bag.', 3, 1.15, .03, .4, [[['drive', 'getaway']], [['sneak', 'yard']]]),
-  bulk: d('A bulk buyer', 'One van, one car park, one very quiet man counting.', 7, 1.35, .06, .8, [[['code', 'locks'], ['drive', 'getaway']], [['sneak', 'yard'], ['drive', 'getaway']]]),
-  ship: d('The whole shipment', 'Everything on the shelves, in one night. They are sending a boat.', 14, 1.6, .1, 1.3, [[['code', 'locks'], ['sneak', 'yard'], ['drive', 'getaway']]]),
+  bulk: d('A bulk buyer', 'One van, one car park, one very quiet man counting.', 7, 1.5, .06, .8, [[['code', 'locks'], ['drive', 'getaway']], [['sneak', 'yard'], ['drive', 'getaway']]]),
+  ship: d('The whole shipment', 'Everything on the shelves, in one night. They are sending a boat.', 14, 1.8, .1, 1.3, [[['code', 'locks'], ['sneak', 'yard'], ['drive', 'getaway']]]),
 };
 export const SELL = { fail: .35, spoil: .5, full: 7, idle: .25, dump: .5, hour: 60, warm: 40 };
 export const pile = (s, slot) => s.stash?.[slot] || 0;
