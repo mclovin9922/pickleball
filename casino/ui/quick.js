@@ -166,7 +166,7 @@ export const quick = ({ $, flash, race, clamp, peek, press }) => {
     },
     /** One button: hold to run. Stop in the dark, and cross when the light swings away. */
     sneak(g) {
-      const [, , n, w] = SNEAK[g.theme], st = g.stage, L = Array.from({ length: n }, (_, i) => ({ x: (i + .75) / (n + .5), t: R() * 6.283, w: w * (.88 + R() * .24) })), HW = .26 / (n + .5), V = .245, two = g.theme === 'out'; let x = 0, down = false, hits = 0, froze = 0, back = 0;
+      const [, , n0, w0] = SNEAK[g.theme], hard = g.o.hard || 0, n = n0 + (hard > 2), w = w0 * (1 + .07 * hard), st = g.stage, L = Array.from({ length: n }, (_, i) => ({ x: (i + .75) / (n + .5), t: R() * 6.283, w: w * (.88 + R() * .24) })), HW = .26 / (n + .5), V = .245, two = g.theme === 'out'; let x = 0, down = false, hits = 0, froze = 0, back = 0;
       const man = '<g fill="#e9e0cd"><circle cx="24" cy="10" r="6"/><path d="M17 18h14l2 14h-5l-1 13h-6l-1-13h-5z"/></g>';
       st.innerHTML = `<div class="count"></div><div class="yard3">${L.map((q) => `<i class="lit3" style="left:${q.x * 100}%;width:${HW * 200}%"></i>`).join('')}${Array.from({ length: n + 1 }, (_, i) => `<i class="crate3" style="left:${(i ? (L[i - 1].x + (L[i]?.x ?? 1)) / 2 : .02) * 100}%"></i>`).join('')}<i class="gate3"></i><i class="run3">${svg(man)}${two ? svg(man) : ''}</i></div><button class="big-btn">Hold to run</button>`;
       const box = $(st, '.yard3'), me = $(st, '.run3'), els = [...st.querySelectorAll('.lit3')], btn = $(st, '.big-btn'), set = (d) => { down = d; btn.classList.toggle('held', d); }, say = () => { $(st, '.count').textContent = hits ? `Seen ${hits === 1 ? 'once' : hits === 2 ? 'twice' : hits + ' times'}` : 'Nobody has seen you'; }, at = (q, t) => Math.sin(q.t + t * q.w), hot = (q, t) => Math.abs(at(q, t)) < .4; let now = 0; say(); holder(st, box, btn, set);
@@ -177,16 +177,16 @@ export const quick = ({ $, flash, race, clamp, peek, press }) => {
         if (x >= .985) { g.react(true); done(clamp(1 - hits * .2)); } }).then(() => done(clamp(x * .55 - hits * .1))); });
     },
     drive(g) {
-      const [, , mine, what] = DRIVE[g.theme], N = 11, st = g.stage, rows = []; let lane = 1, sent = 0, hits = 0, past = 0, next = .2, free = 1;
+      const [, , mine, what] = DRIVE[g.theme], hard = g.o.hard, N = [7, 10, 14, 18][hard] ?? 11, quick = hard > 1 ? .06 * hard : 0, st = g.stage, rows = []; let lane = 1, sent = 0, hits = 0, past = 0, next = .2, free = 1;
       st.innerHTML = `<div class="count"></div><div class="road3"><i class="me">${car(mine)}</i></div><div class="bins" style="--n:2"><button data-d="-1" aria-label="Left">${arrow(0)}</button><button data-d="1" aria-label="Right">${arrow(3)}</button></div>`;
       const box = $(st, '.road3'), me = $(st, '.me'), say = () => { $(st, '.count').textContent = hits ? `${hits} hit` : 'Clean so far'; }, go = (d) => { lane = Math.max(0, Math.min(2, lane + d)); me.style.left = (lane * 2 + 1) / 6 * 100 + '%'; }; go(0); say();
       const thing = () => (what === 'cop' ? car('#e9e0cd', true) : what === 'car' ? car(['#a8302a', '#33608f', '#5c7f42', '#8a6db0'][int(4)]) : what === 'cone' ? svg('<path d="M20 5h8l9 34H11z" fill="#e8772c"/><path d="M17 18h14l2 8H15z" fill="#fff"/><path d="M5 38h38v6H5z" fill="#a3541f"/>') : svg(ITEM.box));
       press($(st, '.bins'), (e) => { const b = e.target.closest('[data-d]'); if (b) go(+b.dataset.d); }); box.onpointerdown = (e) => { const r = box.getBoundingClientRect(), to = Math.floor((e.clientX - r.left) / r.width * 3); go(Math.sign(to - lane)); };
       const keys = (e) => { if (!st.isConnected) return removeEventListener('keydown', keys); const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); go(d); } }; addEventListener('keydown', keys);
       peek.step = () => { const r = rows.find((x) => !x.met); if (!r || !r.in.includes(lane)) return null; const to = [0, 1, 2].filter((l) => !r.in.includes(l)).sort((a, b) => Math.abs(a - lane) - Math.abs(b - lane))[0]; return st.querySelector(`[data-d="${Math.sign(to - lane)}"]`); };
-      return new Promise((done) => { const end = () => done(clamp(1 - hits * .16));
-        g.clock(11, (dt, t) => {
-          if (sent < N && t >= next) { const open = Math.max(0, Math.min(2, free + int(3) - 1)), taken = [0, 1, 2].filter((l) => l !== open), use = sent > 2 && R() < .6 ? taken : [taken.includes(free) ? free : taken[int(2)]]; free = open; const els = use.map((l) => { const el = document.createElement('i'); el.className = 'jam'; el.innerHTML = thing(); el.style.left = (l * 2 + 1) / 6 * 100 + '%'; box.append(el); return el; }); rows.push({ in: use, els, y: 0, v: 1 / (1.7 - sent * .04) }); sent++; next += .74 - sent * .01; }
+      return new Promise((done) => { const end = () => done(clamp(1 - hits * (hard == null ? .16 : Math.max(.14, 1.8 / N))));
+        g.clock(N + 1, (dt, t) => {
+          if (sent < N && t >= next) { const open = Math.max(0, Math.min(2, free + int(3) - 1)), taken = [0, 1, 2].filter((l) => l !== open), use = sent > 2 && R() < .6 ? taken : [taken.includes(free) ? free : taken[int(2)]]; free = open; const els = use.map((l) => { const el = document.createElement('i'); el.className = 'jam'; el.innerHTML = thing(); el.style.left = (l * 2 + 1) / 6 * 100 + '%'; box.append(el); return el; }); rows.push({ in: use, els, y: 0, v: 1 / Math.max(1.02, 1.7 - quick - sent * .04) }); sent++; next += Math.max(.56, .74 - quick / 2 - sent * .01); }
           for (const r of [...rows]) { r.y += dt * r.v; for (const el of r.els) el.style.top = r.y * 120 - 22 + '%';
             if (!r.met && r.y > .78) { if (r.y < .93 && r.in.includes(lane)) { r.met = true; hits++; flash(box, false); g.react(false); say(); } else if (r.y >= .93) { r.met = true; past++; } }
             if (r.y >= 1) { r.els.forEach((e) => e.remove()); rows.splice(rows.indexOf(r), 1); } }
@@ -195,8 +195,8 @@ export const quick = ({ $, flash, race, clamp, peek, press }) => {
     },
     /** A keypad and three numbers. */
     code(g) {
-      const N = 3, st = g.stage, label = CODE[g.theme][2]; let n = 0, k = 0, slips = 0, want;
-      return race(g, 11, (done) => {
+      const N = 3 + ((g.o.hard || 0) > 2), st = g.stage, label = CODE[g.theme][2]; let n = 0, k = 0, slips = 0, want;
+      return race(g, 11 + (N - 3) * 3, (done) => {
         st.innerHTML = `<div class="count"></div><div class="readout"><small></small><b></b></div><div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d) => `<button data-d="${d}">${d}</button>`).join('')}</div>`;
         const draw = () => { $(st, '.count').textContent = `${n + 1} of ${N}`; $(st, 'small').textContent = `${label} ${10 + n * 7}`; $(st, '.readout b').innerHTML = [...want].map((c, i) => `<i class="${i < k ? 'got' : i === k ? 'now' : ''}">${c}</i>`).join(''); };
         const next = () => { if (n >= N) return done(clamp(1 - slips * .08)); want = Array.from({ length: 4 + (n > 0) }, () => int(10)).join(''); k = 0; draw(); };

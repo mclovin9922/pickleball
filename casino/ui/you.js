@@ -1,5 +1,7 @@
 // Who you are and who you know: the character sheet, the people, and the work ladder.
-import { QUILL } from '../engine/fence.js';
+import { QUILL, trust as marlow } from '../engine/fence.js';
+import { TROUBLES, troubled, fee } from '../engine/abroad.js';
+import { LANDS } from '../engine/config.js';
 import { lives } from './store.js';
 import * as L from '../engine/life.js';
 import * as M from '../engine/self.js';
@@ -23,8 +25,8 @@ export function you(s, look) {
 const feelsLike = (t) => (t >= 80 ? 'Would take a bullet' : t >= 60 ? 'Trusts you' : t >= 40 ? 'Knows you' : t >= 20 ? 'Wary of you' : 'Done with you');
 export function people(s, sel) {
   const list = Object.keys(P.PEOPLE), k = list.includes(sel.person) ? sel.person : 'sam', x = P.PEOPLE[k], q = s.people[k], ok = P.known(s, k), no = P.noFavour(s, k), busy = L.tasks(s).length > 0, called = q.rungOn === s.day;
-  const f = s.fence, quill = f?.met ? `<div class="own quill"><div><b>${QUILL.name}</b><span>${f.called ? 'Prison runs are at your headquarters, once a week.' : 'The man at the prison fence. He said to call.'}</span></div>${f.called ? '' : act('quill', '', 'Call him', false, 'gold')}</div>` : '';
-  return ['People', `${quill}<div class="peeps">${list.map((id) => { const w = P.PEOPLE[id], t = s.people[id]; return `<button data-act="pick" data-v="person:${id}" aria-pressed="${id === k}" class="${P.known(s, id) ? '' : 'away'}"><span class="face-sm">${portrait(w.look, { mood: 20 + t.trust * .7 })}</span><span><b>${w.name.replace(/^Det\. Harlan /, 'Det. ').replace(/ (Delacroix|Marsh|Linden|Bellamy|Crane)$/, '')}</b>${meter(t.trust, t.trust < 25)}</span></button>`; }).join('')}</div>
+  const f = s.fence, quill = f?.met ? `<div class="own quill"><div><b>${QUILL.name}</b><span>${f.called ? `Trusts you ${marlow(s)} of 100. Runs are at your headquarters, once a week.` : 'The man at the prison fence. He said to call.'}</span></div>${f.called ? '' : act('quill', '', 'Call him', false, 'gold')}</div>` : '';
+  return ['People', `${quill}${troubled(s).map((id) => `<div class="own quill"><div><b>Trouble in ${LANDS[id].name}</b><span>${TROUBLES[id].who}. Fly out, or send money.</span></div>${act('wire', id, `Send ${usd(fee(s, id, true))}`, s.clean < fee(s, id, true), 'pale')}</div>`).join('')}<div class="peeps">${list.map((id) => { const w = P.PEOPLE[id], t = s.people[id]; return `<button data-act="pick" data-v="person:${id}" aria-pressed="${id === k}" class="${P.known(s, id) ? '' : 'away'}"><span class="face-sm">${portrait(w.look, { mood: 20 + t.trust * .7 })}</span><span><b>${w.name.replace(/^Det\. Harlan /, 'Det. ').replace(/ (Delacroix|Marsh|Linden|Bellamy|Crane)$/, '')}</b>${meter(t.trust, t.trust < 25)}</span></button>`; }).join('')}</div>
     <div class="detail"><h3>${x.name}</h3><p>${x.role}. ${x.about}</p><p>${ok ? `<b>${feelsLike(q.trust)}</b>, ${Math.round(q.trust)} of 100.` : q.gone ? (s.saga?.behind.includes(k) ? '<b>You left them in the Flats.</b> Your chapter page has their address.' : '<b>Gone, and not coming back.</b>') : '<b>You have not got a job, so you never see them.</b>'}${k === 'crane' ? ` Worth ${usd(P.craneWorth(s))}. You are worth ${usd(Math.round(L.netWorth(s)))}.` : ''}</p>
     ${ok ? `<p><b>${x.favour}:</b> ${x.gives.charAt(0).toLowerCase() + x.gives.slice(1)} Costs ${P.FAVOUR.cost} trust. ${no ? `<span class="soft">${no}</span>` : ''}</p>` : ''}</div>`,
   ok ? `${act('ring', k, called ? 'Caught up today' : busy ? 'After work' : 'Catch up, 1 hour', called || busy || s.evening || L.hoursLeft(s) < 1, 'main')}${act('favour', k, 'Ask the favour', !!no, 'gold')}` : ''];

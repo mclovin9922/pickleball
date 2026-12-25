@@ -27,7 +27,7 @@ const ICONS = {
 /** How many things on the phone want looking at. */
 const eventLine = (s) => { const f = fixture(s), d = daysTo(s); return s.sport?.day === s.day ? `${esc(s.sport.won)} won tonight.` : `<b>${f.name}</b> ${d ? `in ${d} day${d > 1 ? 's' : ''}` : 'is tonight, on every screen in the casino'}: ${f.sides.map((x) => esc(x.name)).join(f.sides.length > 2 ? ', ' : ' against ')}.`; };
 export const badges = (s) => Object.fromEntries(Object.entries(counts(s)).map(([k, x]) => [k, Ap.has(s, k) ? x : 0]));
-const counts = (s) => ({ people: s.fence.met && !s.fence.called ? 1 : 0, social: So.fresh(s), dating: Dt.shut(s) ? 0 : Dt.book(s).list.filter((m) => Dt.texts(s, m) && m.day !== s.day).length, pay: L.billsNight(s) ? 1 : 0, rentals: s.props.filter((p) => p.broken).length, firms: s.bizq ? 1 : 0, goals: s.saga?.knock ? 1 : 0, crime: L.tasks(s).filter((t) => t !== 'job').length });
+const counts = (s) => ({ people: (s.fence.met && !s.fence.called ? 1 : 0) + Object.keys(s.abroad.trouble || {}).length, social: So.fresh(s), dating: Dt.shut(s) ? 0 : Dt.book(s).list.filter((m) => Dt.texts(s, m) && m.day !== s.day).length, pay: L.billsNight(s) ? 1 : 0, rentals: s.props.filter((p) => p.broken).length, firms: s.bizq ? 1 : 0, goals: s.saga?.knock ? 1 : 0, crime: L.tasks(s).filter((t) => t !== 'job').length });
 export const unread = (s) => { const b = badges(s); return b.people + b.pay + b.rentals + b.firms + b.goals + b.social; };
 
 export async function phone(x, app = 'home') {

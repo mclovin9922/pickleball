@@ -53,7 +53,7 @@ export function newLife(seed, who = {}) {
     done: {}, dirty: { drug: 0, gun: 0, loose: 0 }, ops: { drug: null, gun: null }, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, pot: newPot(), era: null, crown: false, heat: { drug: 0, gun: 0 }, court: 0,
     home: 0, stuff: [], paidWeek: 0, owed: 0, strikes: 0, over: false,
     things: [], buzz: 0, firms: {}, biz: {}, bizq: null, credit: 0, offer: null, deals: [], mark: 0, props: [], nextId: 1, market: null, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: 1, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), box: newBox(), fines: null, record: 0, past: false, pol: null, matter: null, office: false, world: null, table: 0, casino: { inside: false, chips: 0, bj: null, war: null },
-    stats: { shifts: 0, perfect: 0, best: 0 }, log: [], quiet: false, where: null, abroad: newAbroad(), fence: newFence(), ...newBits(),
+    stats: { shifts: 0, perfect: 0, best: 0 }, log: [], quiet: false, where: null, abroad: newAbroad(), fence: newFence(), stash: { drug: 0, gun: 0 }, ...newBits(),
   };
   s.roll = Math.floor(rand(s) * 37);
   s.clean = s.roll ? C.START.employed : C.START.unemployed;
@@ -81,7 +81,10 @@ const thingValue = (s) => s.things.reduce((t, id) => t + C.THINGS[id].cost * C.R
 export const loanRate = (s) => perks(s).loan;
 export const maxLoan = (p) => Math.floor(worth(p) * C.LOAN.ltv);
 export const taxRate = (gross) => C.TAX.find(([top]) => gross <= top)[1];
-export const bustChance = (s, slot) => (C.OPS[s.ops[slot].tier].bust + s.heat[slot] * C.SLOPPY.heat + extraRisk(s, slot)) * cover(s) * heatX(s) * mod(s, 'bust') * (s.shade ? .5 : 1);
+/** What the police already think of you, on anything illegal. */
+export const bustOf = (s) => heatX(s) * mod(s, 'bust') * (s.shade ? .5 : 1);
+/** Monday's raid. Where stock is kept, near-empty shelves are hardly worth the trip and a week's worth is worth all of it. */
+export const bustChance = (s, slot) => (C.OPS[s.ops[slot].tier].bust + s.heat[slot] * C.SLOPPY.heat + extraRisk(s, slot)) * cover(s) * bustOf(s) * (clockOn(s) ? .25 + .75 * Math.min(1, (s.stash?.[slot] || 0) / (7 * topDay(s, slot))) : 1);
 
 /** What still has to be done before bed: any of 'job', 'drug', 'gun'. */
 export function tasks(s) {
@@ -91,8 +94,10 @@ export function tasks(s) {
   for (const slot of ['drug', 'gun']) if (s.ops[slot] && !s.done[slot] && hands(s, slot) === null) t.push(slot);
   return t;
 }
+/** Where stock is kept, a day's work is making it. Moving it is a sale. */
+const MAKE = Object.fromEntries(Object.entries(C.OPS).map(([k, o]) => { const l = o.play.filter((g) => !['route', 'drive'].includes(g[0])); return [k, l.length > 1 ? l : [...l, ['weigh', 'weed']]]; }));
 /** Today's game for a task, as [game, theme]. */
-export const gameFor = (s, task) => { const list = task === 'job' ? job(s).play : C.OPS[s.ops[task].tier].play; return list[(s.day - 1) % list.length]; };
+export const gameFor = (s, task) => { const list = task === 'job' ? job(s).play : clockOn(s) ? MAKE[s.ops[task].tier] : C.OPS[s.ops[task].tier].play; return list[(s.day - 1) % list.length]; };
 
 /** This week's bills, itemised. Tax is taken from wages on payday, not here. */
 export function bills(s) {
@@ -123,8 +128,10 @@ export const newPot = () => ({ drug: 0, gun: 0, loose: 0, clean: 0 });
 export const owe = (s, k, x) => { s.pot[k] = r2(s.pot[k] + x); };
 export const owedDirty = (s) => r2(s.pot.drug + s.pot.gun + s.pot.loose);
 /** What a bust or a raid can still reach of one trade: this week's takings and any of it you are holding. Takes the lot. */
-export const atRisk = (s, slot) => r2(s.dirty[slot] + s.pot[slot]);
-export function seize(s, slot) { const x = atRisk(s, slot); s.dirty[slot] = s.pot[slot] = 0; return x; }
+export const atRisk = (s, slot) => r2(s.dirty[slot] + s.pot[slot] + (s.stash?.[slot] || 0));
+export function seize(s, slot) { const x = atRisk(s, slot); s.dirty[slot] = s.pot[slot] = 0; if (s.stash) s.stash[slot] = 0; return x; }
+/** A day of an operation, done this well: onto the shelf, or owed for Monday in a life without one. Returns what it is worth. */
+function produce(s, slot, score) { const x = r2(topDay(s, slot) * quality(score) * (clockOn(s) ? 1 : 1 - cut(s))); if (clockOn(s)) s.stash[slot] = r2(s.stash[slot] + x); else owe(s, slot, x); return x; }
 /** Monday: whatever the police did not get is in your hands. */
 export function settlePot(s) {
   const d = owedDirty(s), c = s.pot.clean; for (const k of ['drug', 'gun', 'loose']) s.dirty[k] = r2(s.dirty[k] + s.pot[k]); s.clean = r2(s.clean + c); s.pot = newPot();
@@ -132,7 +139,7 @@ export function settlePot(s) {
 }
 
 // ---- work
-const quality = (score) => C.PAY.floor + (1 - C.PAY.floor) * Math.max(0, Math.min(1, score));
+export const quality = (score) => C.PAY.floor + (1 - C.PAY.floor) * Math.max(0, Math.min(1, score));
 export function work(s, score) {
   away(s);
   if (!tasks(s).includes('job')) fail('No shift to work.');
@@ -155,11 +162,10 @@ export function payday(s) {
 export function runOp(s, slot, score) {
   away(s);
   if (!tasks(s).includes(slot)) fail('Nothing to run.');
-  const o = C.OPS[s.ops[slot].tier], pay = r2(topDay(s, slot) * quality(score) * (1 - cut(s)));
-  owe(s, slot, pay); s.done[slot] = true; pass(s, 60);
+  const o = C.OPS[s.ops[slot].tier], pay = produce(s, slot, score); s.done[slot] = true; pass(s, 60);
   const sloppy = score < C.SLOPPY.below; if (sloppy) s.heat[slot]++;
   if (sloppy) feel(s, -1); learn(s, 'nerve', .05);
-  note(s, `${o.name} run ${sloppy ? 'went badly. People noticed.' : 'done.'} Paid on Monday.`, pay, 'dirty');
+  note(s, `${o.name} run ${sloppy ? 'went badly. People noticed.' : 'done.'} ${clockOn(s) ? `${usd(pay)} more on the shelf.` : 'Paid on Monday.'}`, clockOn(s) ? 0 : pay, 'dirty');
   return pay;
 }
 export const canQuit = (s) => !s.quit && s.clean >= C.FREEDOM.cash;
@@ -185,14 +191,14 @@ export function startOp(s, tier) {
   const o = C.OPS[tier]; if (s.office) fail('Not in this job.');
   if (s.ops[o.slot]?.tier === tier) fail('You already run that one.');
   need(s, o.cost);
-  if (s.ops[o.slot]) abandonOp(s, o.slot);
+  const kept = s.stash[o.slot]; s.stash[o.slot] = 0; if (s.ops[o.slot]) abandonOp(s, o.slot); s.stash[o.slot] = kept; // the shelf stays when the product changes
   s.clean = r2(s.clean - o.cost); s.ops[o.slot] = { tier, start: s.day }; s.heat[o.slot] = 0; s.done[o.slot] = false;
   note(s, `Set up ${o.name}.`, -o.cost, 'crime');
 }
 export function abandonOp(s, slot) {
   away(s);
   const op = s.ops[slot] || fail('Nothing to abandon.');
-  s.dirty.loose = r2(s.dirty.loose + s.dirty[slot]); owe(s, 'loose', s.pot[slot]); s.dirty[slot] = s.pot[slot] = 0; s.ops[slot] = null; s.heat[slot] = 0;
+  s.dirty.loose = r2(s.dirty.loose + s.dirty[slot] + s.stash[slot] * .5); s.stash[slot] = 0; owe(s, 'loose', s.pot[slot]); s.dirty[slot] = s.pot[slot] = 0; s.ops[slot] = null; s.heat[slot] = 0;
   note(s, `Walked away from ${C.OPS[op.tier].name}.`, 0, 'crime');
 }
 
@@ -307,7 +313,7 @@ export function sleep(s) {
   if (s.matter) fail('Something is on your desk.'); if (s.jailed.length) fail('One of your runners is in a cell.'); if (s.raid) fail('There are people at the gate.'); if (s.box.card) fail('There is a contract to answer.'); if (hunted(s)) fail('Someone is at the door.');
   if (billsNight(s)) fail('The bills are due tonight.'); if (s.saga?.queue.length || s.saga?.jump) fail('Somebody is waiting for you.');
   for (const slot of ['drug', 'gun']) if (s.ops[slot] && !s.done[slot] && (s.quit || hands(s, slot) !== null)) {
-    const o = C.OPS[s.ops[slot].tier], pay = r2(topDay(s, slot) * quality(Math.max(s.quit ? C.FREEDOM.crew : 0, hands(s, slot) || 0)) * (1 - cut(s))); owe(s, slot, pay); note(s, `Your people handled the ${o.name.toLowerCase()}.`, pay, 'dirty');
+    const o = C.OPS[s.ops[slot].tier], pay = produce(s, slot, Math.max(s.quit ? C.FREEDOM.crew : 0, hands(s, slot) || 0)); note(s, `Your people ${clockOn(s) ? `made ${usd(pay)} of` : 'handled the'} ${o.name.toLowerCase()}.`, clockOn(s) ? 0 : pay, 'dirty');
   }
   if (clockOn(s)) { const due = tasks(s), slack = missedWork(s) && job(s) && weekday(s) < 5 && !s.done.job && !(s.career?.track === 'own' && weekday(s) === 2); if (light(s) !== 'day' && s.clock < DAY.danger) feel(s, 2); tally(s, slack ? [...due, 'job'] : due); }
   if (s.clock != null) s.clock = DAY.wake;
@@ -329,7 +335,7 @@ export function milestone(s) { let hit = null; const n = netWorth(s); while (C.M
 export function upgrade(s) {
   upgradeSaga(s);
   s.record ??= s.log.filter((l) => /^Busted\.|the police saw it/.test(l.text)).length; // older saves kept no count, so read it from the feed
-  for (const [k, v] of Object.entries({ where: null, abroad: newAbroad(), fence: newFence(), home: 0, stuff: [], things: [], buzz: 0, firms: {}, biz: {}, bizq: null, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), box: newBox(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {}, past: false, pol: null, matter: null, office: false, world: null, table: 0, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, pot: newPot(), era: null, crown: !!s.world?.won, ...newBits() })) s[k] ??= v; s.id ||= `${s.day}-${s.rng}`; s.trade = { ...newTrade(), ...s.trade }; s.apps ??= already(s); s.high ??= { n: 0, w: 0, card: false }; if (s.box.camp) s.box.trainer = true; delete s.box.camp; for (const [k, v] of Object.entries(newBox())) s.box[k] ??= v; if (s.office && (s.ops.drug || s.ops.gun)) shutDown(s); mend(s); flesh(s); return s; }
+  for (const [k, v] of Object.entries({ where: null, abroad: newAbroad(), fence: newFence(), stash: { drug: 0, gun: 0 }, home: 0, stuff: [], things: [], buzz: 0, firms: {}, biz: {}, bizq: null, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), box: newBox(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {}, past: false, pol: null, matter: null, office: false, world: null, table: 0, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, pot: newPot(), era: null, crown: !!s.world?.won, ...newBits() })) s[k] ??= v; s.id ||= `${s.day}-${s.rng}`; s.trade = { ...newTrade(), ...s.trade }; s.apps ??= already(s); s.high ??= { n: 0, w: 0, card: false }; if (s.box.camp) s.box.trainer = true; delete s.box.camp; for (const [k, v] of Object.entries(newBox())) s.box[k] ??= v; if (s.office && (s.ops.drug || s.ops.gun)) shutDown(s); mend(s); flesh(s); return s; }
 function monday(s) {
   rakebackMonday(s); sagaMonday(s);
   eraMonday(s); if (s.over) return; worldMonday(s); politicsMonday(s); pageMonday(s); empireMonday(s); sharkMonday(s); if (s.over) return;
@@ -337,11 +343,11 @@ function monday(s) {
     const op = s.ops[slot]; if (!op) continue;
     const o = C.OPS[op.tier], chance = bustChance(s, slot), hit = rand(s) < chance;
     if (hit && shielded(s)) {
-      note(s, () => `The police took one of your runners and this week's ${o.name.toLowerCase()} money.`, -atRisk(s, slot), 'bad');
+      note(s, () => `The police took one of your runners, and ${clockOn(s) ? `all the ${o.name.toLowerCase()} on the shelf` : `this week's ${o.name.toLowerCase()} money`}.`, -atRisk(s, slot), 'bad');
       arrest(s, slot); feel(s, -4);
     } else if (hit) {
       const fine = fineFor(s, slot);
-      note(s, () => `Busted. The ${o.name.toLowerCase()} money is gone and a ${usd(fine)} fine lands on Sunday's bills.`, -atRisk(s, slot), 'bad');
+      note(s, () => `Busted. The ${o.name.toLowerCase()} ${clockOn(s) ? 'stock and money are' : 'money is'} gone and a ${usd(fine)} fine lands on Sunday's bills.`, -atRisk(s, slot), 'bad');
       const years = opYears(s, slot); tell(s, { kind: 'caught', op: o.name, lost: seize(s, slot), fine, gone: strip(s) }); s.court += fine; caught(s, `Running ${o.name.toLowerCase()}`, years);
     } else note(s, () => `The police passed over your ${o.name.toLowerCase()} this week. The odds were ${pct(chance)}.`);
     s.heat[slot] = 0;

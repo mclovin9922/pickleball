@@ -7,11 +7,13 @@ import { LINE } from './racket.js';
 import { helped } from './kin.js';
 import { mod } from './self.js';
 import { opYears } from './law.js';
+export { opYears };
+import { on } from './clock.js';
 
 const T = { ...C.TRADE, ...C.COMPOUND };
 export const newTrade = () => ({ size: 0, grade: 0, auto: 0, run: 0, wall: 0, guard: 0, eyes: 0 });
 /** Closes everything illegal for good: jobs, upgrades and districts. Cash already made stays dirty. */
-export function shutDown(s) { Object.assign(s, { ops: { drug: null, gun: null }, heat: { drug: 0, gun: 0 }, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, rackets: {}, lines: [], heist: null, men: [], cop: false, where: null }); s.abroad.routes = {}; }
+export function shutDown(s) { Object.assign(s, { ops: { drug: null, gun: null }, heat: { drug: 0, gun: 0 }, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, rackets: {}, lines: [], heist: null, men: [], cop: false, where: null }); s.abroad.routes = {}; s.stash = { drug: 0, gun: 0 }; }
 /** A bust that reaches you: everything the operation was built from is seized. The compound is only walls, so it stays. */
 export function strip(s) { const t = s.trade, had = t.size + t.grade + t.auto + t.run + s.lines.length > 0; Object.assign(s.trade, { size: 0, grade: 0, auto: 0, run: 0 }); s.lines = []; return had; }
 export const stepOf = (s, k) => T[k].steps[s.trade[k]];
@@ -25,7 +27,7 @@ export const cover = (s) => stepOf(s, 'run').risk * stepOf(s, 'eyes').bust;
 export const fineFor = (s, slot) => Math.round(C.OPS[s.ops[slot].tier].fine * (slot === 'drug' ? 1 + s.trade.size : 1));
 /** Who does today's part: runners deliver, machines make. Returns how well, 0 to 1, or null if it is on you. */
 export function hands(s, slot) {
-  const key = ['route', 'drive'].includes(gameFor(s, slot)[0]) ? 'run' : slot === 'drug' ? 'auto' : null;
+  const key = on(s) ? 'auto' : ['route', 'drive'].includes(gameFor(s, slot)[0]) ? 'run' : slot === 'drug' ? 'auto' : null; // with stock on a shelf, machines make and runners only sell
   return key && s.trade[key] ? stepOf(s, key).does : null;
 }
 export const handsFree = (s) => s.trade.auto > 0 && s.trade.run > 0;

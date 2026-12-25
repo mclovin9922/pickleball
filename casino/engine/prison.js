@@ -44,7 +44,7 @@ export const LINES = { hole: 2, bribe: 1500, appeal: 6000, gate: 1500 };
 export function jail(s, charge, years, rat) {
   const life = !Number.isFinite(years), left = life ? null : Math.max(1, Math.ceil(years * SEASONS));
   if (s.roll && !s.quit) lose(s);
-  Object.assign(s, { where: null, ops: { drug: null, gun: null }, heat: { drug: 0, gun: 0 }, heist: null, jailed: [], raid: null, event: null, tale: null, spot: null, offer: null, matter: null, meet: null, evening: false, hours: 0, did: [], done: {}, cop: false });
+  Object.assign(s, { where: null, ops: { drug: null, gun: null }, stash: { drug: 0, gun: 0 }, heat: { drug: 0, gun: 0 }, heist: null, jailed: [], raid: null, event: null, tale: null, spot: null, offer: null, matter: null, meet: null, evening: false, hours: 0, did: [], done: {}, cop: false });
   s.box.card = null; if (s.pol?.run) s.pol.run = null; s.career.offer = 0;
   for (const id of Object.keys(s.rackets)) if (!manOf(s, id)) delete s.rackets[id];
   s.times++; s.jail = { crime: charge.name, life, total: left, left, turn: 1, acts: ACTS, good: 50, infamy: rat ? 0 : Math.min(25, Math.round(life ? 18 : years)), watch: 0, allies: 0, shivs: 0, foe: 0, hole: 0, keys: false, leader: false, rat: !!rat, earned: 0, appealed: -9 };
