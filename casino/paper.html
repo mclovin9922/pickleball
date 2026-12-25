@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clean Money: The Street</title>
+<meta name="claude:search" content="Clean Money: The Street is a playable first chapter of a dark comedy crime role-playing game made of cut paper. Make a character, bury your father, walk a side-scrolling street, talk to people who want things, gamble at Lucky's, win timed turn-based fights and decide what happens to the landlord. Paper puppets, puppet theatre, satire, RPG.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;700&family=Londrina+Solid&display=swap">
+<link rel="stylesheet" href="paper/paper.css">
+</head>
+<body>
+<canvas id="view" aria-label="The street. Tap to walk, tap a door or a person to go to them."></canvas>
+<div id="shade"></div>
+<div id="hud"></div>
+<nav id="dock" aria-label="Main"></nav>
+<div id="fight" hidden></div>
+<div id="talk" role="dialog" aria-live="polite" hidden></div>
+<div id="cards" role="status" hidden></div>
+<div id="menu" role="dialog" aria-modal="true" hidden></div>
+<div id="card" hidden></div>
+<div id="fade"></div>
+<div id="load">Loading</div>
+<script type="module" src="paper/main.js"></script>
+</body>
+</html>

@@ -191,6 +191,14 @@ The walk-up is a room, not a dashboard (`ui/room.js`), and every building on the
 - **Prison:** one day inside is a season outside.
 - **Roulette:** 48 to 1, but 12 numbers a spin at most. Riverside limits are $2,500 to $7,500 by house.
 
+## The paper street
+
+`paper.html` is the current direction for the look: a side-on street of cut-paper puppets with a deadpan script, turn-based fights settled by timing, and one playable chapter. It has its own save slot (`clean-money-paper`) and does not touch the other versions.
+
+- `paper/kit.js` cuts shapes from paper: rough edges, grain, printed patterns and shadows. Drawings are cached at screen size.
+- `paper/cast.js` holds the puppets, `paper/places.js` the street and the rooms, `paper/script.js` every spoken line and ending.
+- `paper/fight.js` runs a fight. `paper/main.js` runs walking, talking, menus, the story steps and the character maker.
+
 ## The map test
 
 `map.html` is a separate test of a new look: one city at a time, seen from above in 3D. It has its own save slot (`clean-money-map-2`) and its own small economy, and borrows the rooms, characters and engine without changing them.
