@@ -2,14 +2,13 @@
 import { DAYS } from '../engine/config.js';
 import { tasks, dirtyTotal, billsTotal, billsNight, weekday, usd } from '../engine/life.js';
 import { quarter } from '../engine/saga.js';
+import { rect, path } from './cut.js';
 import { avatar, pet } from './avatar.js';
 
 /** Is this life at home in a place that has a room to stand in? */
 export const hasRoom = (s) => s.home === 0 && !s.jail && !s.fugitive && !s.office && !s.era;
 
 const many = (n, f) => Array.from({ length: Math.max(0, n) }, (_, i) => f(i)).join('');
-const rect = (x, y, w, h, f, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${extra}/>`;
-const path = (d, f, extra = '') => `<path d="${d}" fill="${f}" ${extra}/>`;
 const line = (d, c, w = 2) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
 
 /** Sizes the scene to its box: a tall room on a phone, a wide one on a desk. x and y are the bottom left corner of each thing. */

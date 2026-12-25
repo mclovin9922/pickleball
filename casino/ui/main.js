@@ -42,6 +42,8 @@ import { JP, JPLACE, JNAME, UNIFORM, jailThought, jailHud, jailGoal, jailPrimary
 import * as Sg from '../engine/saga.js';
 import * as Sv from './saga.js';
 import { room, hasRoom } from './room.js';
+import { PAPER } from './cut.js';
+import * as Tn from './town.js';
 import { interior, enterable, nameOf, WHERE } from './places.js';
 import * as O from '../engine/ops.js';
 import * as Tb from '../engine/table.js';
@@ -56,6 +58,9 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, wait 
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), cap = (x) => x[0].toUpperCase() + x.slice(1);
 let s = null, panel = null, busy = false, me = PLACE.home, out = false, at = null, wide = false, sel = { op: 'weed', prop: 'studio', nth: 0, stock: 'GRID', home: 1, firm: 'truck', thing: 'suit', page: 0, pol: 'favour', law: 'contracts', land: 'home', side: 'jobs', up: 'size', fort: 'wall', turf: 'flats', biz: 'run', biztrack: 'cap', person: 'sam', heist: 'pawn', racket: 'chop', fam: 'us', child: 0 };
 
+// ---- the paper town: the same life, on a map you can walk any way you like. `me` is a point there, and a number on a street.
+const inTown = () => PAPER && !!s && !s.jail && !s.office, P0 = (k) => (inTown() ? Tn.spotFor(s, k) : k === 'home' || PLACE[k] ? PLACE[k] : placeOf(s, k)), Pat = (k) => (inTown() ? Tn.spotFor(s, k) : placeOf(s, k));
+let far = false, zoom = 1, said = null;
 const save = () => { if (!Store.save(s)) elsewhere(); };
 /** Another open copy of the game holds the newer life: stop this one before it can do any harm. */
 function elsewhere() {
@@ -73,9 +78,9 @@ const mood = () => (s.mood >= 70 ? 'Great' : s.mood >= 40 ? 'Alright' : s.mood >
 const look = (o = {}) => ({ mood: s.mood, suit: s.things.includes('suit') && !s.jail, ...(s.jail ? { job: UNIFORM } : {}), ...o });
 
 /** Indoors, in the one-room walk-up. `out` means you went through the front door, `at` is the building you are standing in, and `wide` means the feed is open. */
-const inside2 = () => (at && enterable(s) ? at : null), indoors = () => hasRoom(s) && !out && !inside2(), homeAgain = () => { out = false; at = null; me = PLACE.home; };
+const inside2 = () => (at && enterable(s) ? at : null), indoors = () => hasRoom(s) && !out && !inside2(), homeAgain = () => { out = false; at = null; me = P0('home'); };
 /** Steps out onto the street, from wherever you are. */
-function outdoors(x) { if (x !== undefined) me = x; else if (inside2()) me = placeOf(s, at); else if (indoors()) me = PLACE.home; const had = !panel && !at && $('#world'); at = null; out = true; panel = null; if (!had) draw(); else frame(me); }
+function outdoors(x) { if (x !== undefined) me = x; else if (inside2()) me = Pat(at); else if (indoors()) me = P0('home'); const had = !panel && !at && $('#world'); at = null; out = true; panel = null; if (!had) draw(); else frame(me); }
 
 // ---- the street
 function thought() {
@@ -105,12 +110,14 @@ function thought() {
 }
 const sky = () => (s.jail ? (s.jail.hole || !s.jail.acts ? 'night' : s.jail.acts < Pr.ACTS ? 'dusk' : 'day') : L.tasks(s).length ? 'day' : s.evening ? 'night' : 'dusk');
 function frame(x) { // point the camera at x
+  if (inTown()) return frameTown();
   const svg = $('#world'), box = $('.scene'); if (!svg) return;
   const vw = box.clientWidth / box.clientHeight * H, W = Math.max(worldWidth(s), vw), cx = Math.max(0, Math.min(W - vw, x - vw / 2));
   svg.setAttribute('viewBox', `${cx} 0 ${vw} ${H}`); $('#me').setAttribute('transform', `translate(${x} ${FEET}) scale(.69)`);
   const b = $('.bubble'), px = (x - cx) / vw * box.clientWidth, half = b.offsetWidth / 2; b.style.left = Math.max(8, Math.min(box.clientWidth - half * 2 - 8, px - half)) + 'px'; b.style.setProperty('--tail', Math.max(14, Math.min(half * 2 - 14, px - parseFloat(b.style.left))) + 'px');
 }
 async function walk(to) {
+  if (inTown()) return walkTown(to);
   if (Math.abs(to - me) > 4 && !calm() && $('#world')) {
     const from = me, t0 = performance.now(), ms = Math.min(1100, 250 + Math.abs(to - from) * 1.5), g = $('#me'); g.classList.add('walk'); $('#flip').setAttribute('transform', to < from ? 'scale(-1 1)' : '');
     await new Promise((ok) => { const f = () => { const k = Math.min(1, (performance.now() - t0) / ms); frame(from + (to - from) * k); k < 1 ? requestAnimationFrame(f) : ok(); }; f(); setTimeout(ok, ms + 400); });
@@ -122,11 +129,52 @@ function paint() {
   const box = $('.scene'); if (!box) return;
   const shown = L.tasks(s).includes('job') ? L.job(s) : null;
   if (inside2()) { box.innerHTML = `${interior(s, box, at, { look: look({ job: at === 'work' ? shown : null, box: at === 'box' ? '#8c2a22' : null }), sky: sky() })}<p class="bubble"><b>${esc(nameOf(s, at))}</b></p>`; return; }
-  if (box.classList.contains('apt')) { box.innerHTML = `${room(s, box, { look: look({ job: shown }), sky: sky() })}<p class="bubble">${thought()}</p>`; return; }
+  if (box.classList.contains('apt') && !box.classList.contains('map')) { box.innerHTML = `${room(s, box, { look: look({ job: shown }), sky: sky() })}<p class="bubble">${thought()}</p>`; return; }
+  if (inTown()) return paintTown(box);
   const W = Math.max(worldWidth(s), box.clientWidth / box.clientHeight * H);
   const off = !s.jail && !L.tasks(s).length, kin = (w, x, k, o) => `<g transform="translate(${x} 0) scale(${k})">${avatar(w, o)}</g>`;
   box.innerHTML = `<svg id="world" preserveAspectRatio="xMidYMid slice" role="group" aria-label="${s.jail ? 'The prison' : 'Your street'}">${street(s, W, sky(), L.tasks(s))}${passers(W)}${spotArt()}<g id="me">${off && s.partner ? kin(s.partner.look, -50, .96, { mood: 40 + s.partner.bond / 2 }) : ''}${off && s.kid ? kin(s.kid.look, -88, .5, { mood: 70, child: true }) : ''}<ellipse rx="26" ry="5" opacity=".22"/>${s.pet && !s.jail ? `<g transform="translate(50 0)">${pet(s.pet)}</g>` : ''}<g id="flip">${avatar(s.who, look(s.jail ? {} : { job: L.tasks(s).includes('job') ? L.job(s) : null }))}</g></g></svg><p class="bubble">${thought()}</p>`;
   frame(me);
+}
+
+function paintTown(box) {
+  if (typeof me === 'number') me = P0('home');
+  zoom = far ? box.clientWidth / Tn.W * (box.clientWidth < 700 ? 2.1 : 1) : Math.max(.6, Math.min(1.25, box.clientHeight / (box.clientWidth < 700 ? 640 : 610)));
+  const kin = (w, x, k, o) => `<g transform="translate(${x} 0) scale(${k})">${avatar(w, o)}</g>`, off = !L.tasks(s).length, w = Tn.strangerAt(s);
+  box.innerHTML = `<div class="town-map ${far ? 'far' : ''}" style="width:${Tn.W * zoom}px;height:${Tn.H * zoom}px">${Tn.town(s, sky(), L.tasks(s))}
+    ${w ? `<svg class="walker-at" viewBox="-60 -240 120 250" style="left:${(w.x - 41) * zoom}px;top:${(w.y - 166) * zoom}px;width:${83 * zoom}px;height:${172 * zoom}px"><a data-act="spot" data-v="" role="button" tabindex="0" aria-label="${St.spotName(s)}">${/dog/.test(s.spot.id) ? `<g transform="scale(1.3)">${pet('dog')}</g>` : avatar(who(s.day + 4), { mood: 60 })}<g class="pin" transform="translate(0 ${/dog/.test(s.spot.id) ? -80 : -208})"><circle r="21" fill="#e0b03c" stroke="#fff3d8" stroke-width="2.500"/><path d="M-3.500-13h7l-1.500 15h-4zM-3 6h6v6h-6z" fill="#241813"/></g></a></svg>` : ''}
+    <svg id="walker" viewBox="-120 -200 240 210" style="width:${166 * zoom}px;height:${145 * zoom}px"><g id="me">${off && s.partner ? kin(s.partner.look, -56, .96, { mood: 40 + s.partner.bond / 2 }) : ''}${off && s.kid ? kin(s.kid.look, -94, .5, { mood: 70, child: true }) : ''}<ellipse rx="30" ry="6" opacity=".25"/>${s.pet ? `<g transform="translate(58 0)">${pet(s.pet)}</g>` : ''}<g id="flip">${avatar(s.who, look({ job: L.tasks(s).includes('job') ? L.job(s) : null }))}</g></g></svg>${far ? Tn.labels(s, zoom) : ''}</div>
+    <p class="bubble">${thought()}</p><div class="quick">${btn('home1', '', 'Home')}${btn('mapview', '', far ? 'Back to street' : 'Map')}</div>`;
+  frameTown();
+}
+/** Puts you on the map and points the camera at you. */
+function frameTown() {
+  const box = $('.scene'), map = $('.town-map'), w = $('#walker'); if (!map || !w) return; if (typeof me === 'number') me = P0('home');
+  const vw = box.clientWidth, vh = box.clientHeight, cam = (p, v, full) => (full <= v ? (v - full) / 2 : Math.max(v - full, Math.min(0, v / 2 - p * zoom)));
+  const x = cam(me.x, vw, Tn.W * zoom), y = cam(me.y - 60, vh, Tn.H * zoom); map.style.transform = `translate(${x}px,${y}px)`; w.style.transform = `translate(${me.x * zoom - 83 * zoom}px,${me.y * zoom - 138 * zoom}px)`;
+  const b = $('.bubble'); if (!b) return; const px = me.x * zoom + x, half = b.offsetWidth / 2, top = me.y * zoom + y - 140 * zoom - b.offsetHeight; b.style.left = Math.max(8, Math.min(vw - half * 2 - 8, px - half)) + 'px'; b.style.top = Math.max(8, top) + 'px'; b.style.setProperty('--tail', Math.max(14, Math.min(half * 2 - 14, px - parseFloat(b.style.left))) + 'px');
+}
+const face1 = (dx) => { if (Math.abs(dx) > 1) $('#flip')?.setAttribute('transform', dx < 0 ? 'scale(-1 1)' : ''); };
+async function walkTown(to) {
+  to = Tn.settle(to); if (typeof me === 'number') me = P0('home'); if (calm() || !$('#walker')) { me = to; return frameTown(); }
+  const g = $('#me'), all = Tn.route(me, to), len = all.reduce(([t, a], b) => [t + Math.hypot(b.x - a.x, b.y - a.y), b], [0, me])[0], speed = Math.max(420, len / 1.7); g.classList.add('walk');
+  for (const p of all) { const a = me, d = Math.hypot(p.x - a.x, p.y - a.y), t0 = performance.now(), ms = d / speed * 1000; face1(p.x - a.x); if (ms > 4) await new Promise((ok) => { let done = false; const end = () => { if (!done) { done = true; ok(); } }, f = () => { if (done) return; const k = Math.min(1, (performance.now() - t0) / ms); me = { x: a.x + (p.x - a.x) * k, y: a.y + (p.y - a.y) * k }; frameTown(); k < 1 ? requestAnimationFrame(f) : end(); }; f(); setTimeout(end, ms + 400); }); me = p; }
+  g.classList.remove('walk'); me = to; frameTown();
+}
+/** What the bubble says where you are standing: a way in, a person, or whatever is on your mind. */
+function doorway() {
+  const b = $('.bubble'), d = Tn.near(s, me), key = d ? d.act + d.v : ''; if (!b || b.dataset.key === key) return; b.dataset.key = key; b.innerHTML = d ? `<button data-act="${d.act}" data-v="${d.v}">${esc(d.name)}</button>` : thought();
+}
+function say1(text) { const b = $('.bubble'); if (b) { b.dataset.key = 'said'; b.textContent = text; frameTown(); } else toast(text); }
+async function strollTown() {
+  if (busy || !hold || !$('#walker') || modal.innerHTML) return; busy = swallow = true; const g = $('#me'), box = $('.scene'); let last = performance.now(), gone = 0, walked = false; if (far) { far = false; paint(); }
+  await new Promise((ok) => { const f = (now) => { if (!hold || !g.isConnected && !$('#me')) return ok(); const el = $('#me'), dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
+    let dx = hold.dx || 0, dy = hold.dy || 0; if (hold.x !== undefined) { const r = box.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle($('.town-map')).transform); dx = hold.x - r.left - m.e - me.x * zoom; dy = hold.y - r.top - m.f - (me.y - 50) * zoom; if (Math.hypot(dx, dy) < 26) dx = dy = 0; else { if (Math.abs(dx) < Math.abs(dy) * .35) dx = 0; if (Math.abs(dy) < Math.abs(dx) * .35) dy = 0; } }
+    const n = Math.hypot(dx, dy) || 1, st = 330 * dt, a = { x: me.x + dx / n * st, y: me.y + dy / n * st }, to = Tn.canStand(a.x, a.y) ? a : Tn.canStand(a.x, me.y) && dx ? { x: a.x, y: me.y } : Tn.canStand(me.x, a.y) && dy ? { x: me.x, y: a.y } : me;
+    el.classList.toggle('walk', to !== me); face1(dx); gone += Math.hypot(to.x - me.x, to.y - me.y); me = to; doorway(); frameTown();
+    if (gone > 700 && !walked && s.walked !== s.day && !L.tasks(s).length) { walked = true; L.stroll(s); if (s.meet) hold = null; }
+    requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  $('#me')?.classList.remove('walk'); if (walked) save(); try { if (s.meet) { await pending(); draw(); } } finally { busy = false; }
 }
 
 /** Whoever is waiting on the pavement today. */
@@ -139,6 +187,7 @@ let hold = null, swallow = false;
 const doorAt = (x) => { if (s.jail) { const [k, d] = Object.entries(JPLACE).map(([p, q]) => [p, Math.abs(q - x)]).sort((a, b) => a[1] - b[1])[0]; return d > 85 ? null : [k, JNAME[k]]; } if (s.spot && Math.abs(s.spot.x - x) < 45) return ['spot', St.spotName(s)]; const [k, d] = [...Object.keys(PLACE), ...(s.saga?.ch > 1 ? ['hq'] : [])].filter((p) => !(s.office && p === 'box')).map((p) => [p, Math.abs(placeOf(s, p) - x)]).sort((a, b) => a[1] - b[1])[0]; if (d > 85) return null; const v = { bank: 'stocks', work: s.quit ? 'firms' : 'work', crime: s.office ? 'politics' : 'crime' }[k] || k; return [v, s.office && { politics: 'War Office', home: 'The Residence', firms: 'The Treasury', property: 'Land Registry' }[v] || { crime: 'Side jobs', home: 'Home', casino: Sg.quarter(s).casino, stocks: 'Exchange', firms: 'Your office', work: 'Work', box: 'Boxing gym', property: 'Property office', hq: s.saga && Sg.hqName(s) }[v]]; };
 /** Walks while a finger, the mouse or an arrow key is held, towards that side of the character. */
 async function strollOn() {
+  if (inTown()) return strollTown();
   if (busy || !hold || !$('#world') || modal.innerHTML) return;
   busy = swallow = true; const g = $('#me'), box = $('.scene'), bubble = $('.bubble'); g.classList.add('walk'); let last = performance.now(), gone = 0, shown = null, walked = false;
   await new Promise((ok) => { const f = (now) => {
@@ -290,9 +339,11 @@ const P = {
   },
 };
 function draw() {
+  if (panel || s.casino.inside || inside2()) far = false;
   if (s.casino.inside) app.innerHTML = T.floor(s);
   else if (panel) { const [title, body, foot = ''] = P[panel](); app.innerHTML = `${hud()}<main class="panel"><header>${btn('back', '', 'Back', false, 'pale')}<h2>${title}</h2></header><div class="body">${body}</div>${foot ? `<div class="foot">${foot}</div>` : ''}</main>`; }
   else if (indoors() || inside2()) { app.innerHTML = `${slim()}<div class="scene apt"></div><div class="low apt-low">${strip()}<div class="go">${primary()}<button class="pale menu" data-act="menu" data-v="">Menu</button></div></div>`; paint(); }
+  else if (inTown()) { app.innerHTML = `${slim()}<div class="scene apt map"></div><div class="low apt-low">${strip()}<div class="go">${primary()}<button class="pale menu" data-act="menu" data-v="">Menu</button></div></div>`; paint(); doorway(); frameTown(); }
   else { app.innerHTML = `${hud()}<div class="scene"></div><div class="low">${dock()}<div class="news">${goal()}${feed()}</div><div class="go">${primary()}</div></div>`; paint(); }
   save();
 }
@@ -312,7 +363,7 @@ function design(who, title, done, hint = '') { // the character creator
   const step = (k, label) => `<div class="step"><span>${label}</span><button class="pale" data-k="${k}" data-d="-1" aria-label="Previous ${label}">‹</button><b>${cap(who[k])}</b><button class="pale" data-k="${k}" data-d="1" aria-label="Next ${label}">›</button></div>`;
   const row = (k, label) => `<div class="sw"><span>${label}</span>${LOOK[k].map((c, i) => `<button data-k="${k}" data-i="${i}" style="background:${c}" aria-label="${label} ${i + 1}" aria-pressed="${who[k] === c}"></button>`).join('')}</div>`;
   return new Promise((ok) => {
-    const show = () => { modal.innerHTML = `<div class="sheet maker" role="dialog" aria-modal="true"><h2>${title}</h2>${hint ? `<p class="soft">${hint}</p>` : ''}<div class="stand">${figure(who, { mood: 60 })}${bust(who, { mood: 60 })}</div><label class="nm"><span>Name</span><input id="nm" maxlength="14" autocomplete="off" value="${esc(who.name)}"></label>${step('build', 'Build')}${row('skin', 'Skin')}${step('hair', 'Hair')}${row('hairColor', 'Color')}${step('extra', 'Details')}${row('top', 'Jacket')}<div class="foot"><button class="pale" data-r>Surprise me</button><button data-ok>${done}</button></div></div>`; };
+    const show = () => { modal.innerHTML = `<div class="sheet maker" role="dialog" aria-modal="true"><h2>${title}</h2>${hint ? `<p class="soft">${hint}</p>` : ''}<div class="stand">${figure(who, { mood: 60 })}${bust(who, { mood: 60 })}</div><label class="nm"><span>Name</span><input id="nm" maxlength="14" autocomplete="off" value="${esc(who.name)}"></label>${step('build', 'Build')}${row('skin', 'Skin')}${step('hair', 'Hair')}${row('hairColor', 'Color')}${step('extra', 'Details')}${LOOK.head ? step('head', 'Head') + step('wear', 'Known by') : ''}${row('top', 'Jacket')}<div class="foot"><button class="pale" data-r>Surprise me</button><button data-ok>${done}</button></div></div>`; };
     app.inert = true; show();
     modal.oninput = (e) => { who.name = e.target.value; };
     modal.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const { k, i, d } = b.dataset;
@@ -338,10 +389,14 @@ async function origin(just) {
   });
   if (!just) M.become(s, arch, traits); M.setAim(s, aim); save();
 }
+const X9 = (build, skin, hair, hairColor, extra, top, head, wear) => ({ build, skin, hair, hairColor, extra, top, head, wear });
+const PARADE = [[X9('lean', '#e8c3a6', 'crop', '#94693a', 'none', '#55585a', 'egg', 'hoodie'), 30], [X9('curvy', '#bd8257', 'waves', '#15110f', 'earrings', '#5a1c1a', 'heart', 'fur'), 80], [X9('broad', '#6b4229', 'bald', '#15110f', 'beard', '#26354a', 'block', 'turtleneck'), 45], [X9('lean', '#d9a47c', 'slick', '#33211a', 'moustache', '#23282c', 'long', 'overcoat'), 60], [X9('curvy', '#452a1c', 'afro', '#15110f', 'glasses', '#2b3f38', 'round', 'shawl'), 75], [X9('broad', '#e8c3a6', 'buzz', '#7c2f1d', 'stubble', '#6a4a2f', 'pear', 'braces'), 20], [X9('lean', '#94603b', 'locs', '#15110f', 'none', '#8a7a5f', 'long', 'scarf'), 65]];
 async function begin(first) {
   app.innerHTML = '<div class="blank"><h1>Clean Money</h1></div>'; panel = null; homeAgain();
+  if (PAPER) await ask(`<div class="line-up">${PARADE.map(([w, x]) => figure(w, { mood: x })).join('')}</div><h1>Clean Money</h1>
+    <p><b>You are 21, with one bag and a bad address.</b> There are nine kinds of people who get out of the Flats. The kingpin, the tycoon, the champion, the thief, the one everybody votes for.</p><p>Work for it, gamble for it, steal it or marry it. Sooner or later somebody knocks on your door and asks which one you are. Then the years go by, and you find out if you were right.</p>`, [['ok', 'Start a life', 'red']], 'start overture');
   const who = await design({}, 'Who are you?', 'That’s me', !Store.works() ? 'This browser is blocking saves, so this life will be lost when you close the game.' : first === true ? 'Lives are saved in this browser only. Already have one? Open the game where you last played it.' : '');
-  const cheat = !!s?.cheat; s = L.newLife(seed(), who); s.id = seed().toString(36); s.cheat = cheat; if (SAGA) Sg.begin(s); await origin(); await spinJob(); draw(); if (SAGA) { await pending(); draw(); } toast('Hold either side of your character to walk.');
+  const cheat = !!s?.cheat; s = L.newLife(seed(), who); s.id = seed().toString(36); s.cheat = cheat; if (SAGA) Sg.begin(s); await origin(); await spinJob(); draw(); if (SAGA) { await pending(); draw(); } toast(PAPER ? 'Tap the street to walk, or hold to keep going.' : 'Hold either side of your character to walk.');
 }
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 async function spinJob() {
@@ -376,7 +431,7 @@ async function funeral() {
     ${k ? `<p><b>Years pass. ${esc(k.name)} is grown now, and everything left is theirs${s.saga ? ', held in trust and opened a chapter at a time' : ''}${s.office ? ', the presidency included' : ''}${s.era ? ', in good standing and free of estate tax.' : Q.law(s, 'estate') ? '.' : ', less 40% of the cash in estate tax.'}</b></p>` : exile ? `<p><b>${esc(exile.name)} was put on a boat that night and never allowed back. Your line ends here.</b></p>` : ''}`, [...(k ? [['heir', `Carry on as ${esc(k.name)}`]] : []), ['new', k ? 'Someone new' : 'Start a new life', k ? 'pale' : '']], 'start dead');
   const taps = [...modal.querySelectorAll('.foot button')]; taps.forEach((b) => { b.disabled = true; }); setTimeout(() => { taps.forEach((b) => { b.disabled = false; }); taps[0]?.focus({ preventScroll: true }); }, 1500);
   if (await done !== 'heir') return begin();
-  const who = await design({ ...k.look, name: k.name }, `${esc(k.name)}, all grown up`, 'Carry on'); s = D.inherit(s, seed(), who); if (SAGA) Sg.begin(s); s.id = seed().toString(36); me = PLACE.home; save(); await origin(); if (!s.quit) await spinJob(); draw(); if (SAGA) { await pending(); draw(); }
+  const who = await design({ ...k.look, name: k.name }, `${esc(k.name)}, all grown up`, 'Carry on'); s = D.inherit(s, seed(), who); if (SAGA) Sg.begin(s); s.id = seed().toString(36); me = P0('home'); save(); await origin(); if (!s.quit) await spinJob(); draw(); if (SAGA) { await pending(); draw(); }
 }
 const graves = () => ask(`<h2>Past lives</h2><div class="list graves">${Store.lives().slice(0, 8).map((x) => `<div><span><b>${esc(x.name)}</b> ${(ENDS[x.end] || ENDS.evicted)[0]}, week ${+x.weeks}</span><b>${usd(+x.best || 0)}</b></div>`).join('')}</div><p class="soft">What each was worth at best.</p>`, [['ok', 'Close']]);
 async function shark() {
@@ -494,7 +549,7 @@ async function contract() {
     const v = await ask(`<div class="stand night-in">${bust(who(c.face + 3), { mood: 45, suit: true })}</div><h2>A man by the lockers</h2><p>${usd(c.fix)} in a bag if ${c.name} wins tonight. The honest purse is ${usd(c.purse)}.</p><p>${back} The cash is dirty, and there is a ${pc(F.caught)} chance the commission notices: a ${usd(Math.round(c.fix * F.fine))} fine, ${F.ban} weeks out, a lot of stress and a mark on your record.</p><p>Or take the bag and win anyway. Then his people come for it.</p>`, [['fix', 'Lose on purpose', 'red'], ['cross', 'Take it and win', 'gold'], ['n', 'Tell him no', 'pale']], 'start three');
     if (v === 'cross') { X.doubleCross(s); save(); }
     else if (v === 'fix') {
-      const x = X.throwFight(s); save(); outdoors(PLACE.box);
+      const x = X.throwFight(s); save(); outdoors(P0('box'));
       await ask(`<div class="stand wide">${poster(s, c, x.caught ? 5 : 40)}</div><h2>${x.caught ? 'They watched the tape' : 'You made it look good'}</h2><p>${usd(x.fix)} in dirty cash, and ${usd(x.pay)} clean for losing.${x.lost ? ' The belt is gone.' : ''}</p><p>${x.caught ? `The commission saw it. A ${usd(x.fine)} fine lands on Sunday’s bills, you are out for ${F.ban} weeks, and it is on your record.` : 'Nobody said a word. The money still needs washing.'}</p>`, [['ok', 'Continue']], 'start'); return;
     }
     else { X.refuseFix(s); save(); }
@@ -502,7 +557,7 @@ async function contract() {
   const v = await ask(`<div class="stand wide">${poster(s, c, 45)}</div><h2>${esc(s.who.name)} against ${c.name}</h2><p>${usd(c.purse)} to win, half to lose, a fifth more for a knockout. ${stake}</p><p>You rate <b>${Math.round(X.rating(s))}</b>, they rate <b>${c.str}</b>. <b>${X.styleOf(c).name}.</b> ${X.styleOf(c).line} Left to your training, you win about ${Math.round(odds * 100)}% of the time.${c.cross ? ' <b>Lose, and nobody comes for the bag.</b>' : ''}</p>`, [['y', 'Fight it yourself', 'red'], ['odds', 'Trust your training'], ...(c.cross ? [] : [['n', 'Turn it down', 'pale']])], 'start three');
   if (v === 'n') return X.decline(s);
   let score = null; if (v === 'y') { const d = X.rating(s) - c.str, f = (x, n) => Math.exp(Math.max(-40, Math.min(40, x)) / n); panel = null; score = await play(app, ['fight', 'ring'], (m) => portrait(s.who, look({ mood: m, box: '#8c2a22' })), { ...X.styleOf(c), hit: 3.3 * f(b.power - c.str, 45), hurt: 11 / f(b.guard - c.str, 40), open: .92 * (X.styleOf(c).open || 1) * f(b.speed - c.str, 70), warn: .74 * f(d, 80), art: foeArt(c), name: c.name }); }
-  const x = X.settleFight(s, score); save(); outdoors(PLACE.box);
+  const x = X.settleFight(s, score); save(); outdoors(P0('box'));
   await ask(`<div class="stand wide ${x.win ? 'gold' : ''}">${poster(s, c, x.win ? 92 : 5)}</div><h2>${x.title ? 'Champion of the world' : x.lost ? 'You lost the belt' : x.win ? (x.ko ? 'Knockout' : 'You won on points') : x.ko ? 'You were knocked out' : 'You lost on points'}</h2><p>${usd(x.pay)} and ${x.fans.toLocaleString('en-US')} new followers.${x.motion ? ` ${x.motion > 0 ? '+' : ''}${x.motion} Motion.` : ''}</p><p>${x.title ? 'From here every Saturday is a defence, and every defence pays more.' : x.up ? `You move up: ${x.up.toLowerCase()}.` : x.lost ? 'You can win it back.' : x.win ? recordOf(b) + '.' : x.ko ? 'You miss next Saturday. The doctor insists.' : 'Back to the gym.'}${c.cross ? x.win ? ` <b>You kept the ${usd(c.cross)} too. His people will be round within days: pay it back, or hold the door.</b>` : ` The fixer thinks you kept your word, so the ${usd(c.cross)} is yours.` : ''}</p>`, [['ok', 'Continue']], 'start');
 }
 /** The fixer's people, after a double-cross. */
@@ -516,7 +571,7 @@ async function hunt() {
 /** Has this game been explained before? The first time gets a page; after that it just starts. */
 const met = (g) => { const k = g.join(), was = s.known[k]; s.known[k] = 1; return was; };
 async function drill(k) {
-  if (!X.canDrill(s)) return; if (inside2() !== 'box') { outdoors(); await walk(PLACE.box); at = 'box'; } panel = null;
+  if (!X.canDrill(s)) return; if (inside2() !== 'box') { outdoors(); await walk(P0('box')); at = 'box'; } panel = null;
   const d = C.BOX.drills[k], p1 = X.drillGame(s, k), a = about(p1); if (!met(p1) && await ask(`<div class="stand">${bust(s.who, look({ box: '#8c2a22' }))}</div><h2>${a.title}</h2><p>${a.how}</p>`, [['y', 'Start'], ['n', 'Not yet', 'pale']], 'start') !== 'y') { panel = 'box'; return; }
   const score = await play(app, p1, (m) => portrait(s.who, look({ mood: m, box: '#8c2a22' })), { brief: true, me: avatar(s.who, look({ box: '#8c2a22' })), art: foeArt({ face: 41, str: 60 }) }), g = X.drill(s, k, score); save(); panel = 'box'; draw(); toast(`${score >= .8 ? 'Sharp' : score >= .5 ? 'Solid' : 'Rough'}. +${g} ${d.stat}.`);
 }
@@ -545,7 +600,7 @@ async function event() {
 // ---- actions
 async function shift(task) {
   if (!L.tasks(s).includes(task)) return;
-  outdoors(); await walk(PLACE[task === 'job' ? 'work' : 'crime']);
+  outdoors(); await walk(P0(task === 'job' ? 'work' : 'crime'));
   const j = task === 'job' ? L.job(s) : null, game = L.gameFor(s, task), a = about(game), face = (m) => portrait(s.who, { mood: m, job: j });
   if (!met(game) && await ask(`<div class="stand">${bust(s.who, look({ job: j }))}</div><h2>${a.title}</h2><p>${a.how}</p>`, [['y', 'Start'], ['n', 'Not yet', 'pale']], 'start') !== 'y') return;
   const score = await play(app, game, face, { brief: true }); const pay = task === 'job' ? L.work(s, score) : L.runOp(s, task, score); save();
@@ -643,7 +698,7 @@ const ACT = {
   jlift: () => { Pr.lift(s); toast('+1.2 to speed, power and guard.'); }, jally: () => toast(Pr.befriend(s) ? 'One of yours now.' : 'They moved tables.'), jbehave: () => { Pr.behave(s); toast('Nothing happened. Perfect.'); }, jbribe: () => { Pr.bribe(s); toast('He looked at the ceiling.'); }, jvisit: () => { Pr.visit(s); toast('An hour is not long.'); }, jappeal: () => toast(Pr.appeal(s) ? 'Almost a third off.' : 'Denied.'), jkeys: () => { Pr.buyKeys(s); toast('The keys are yours.'); }, jriot: breakout,
   jbrawl: async () => { const f = Pr.foeOf(s); if (!f || s.jail.hole || s.jail.acts < 1) return; toast(Pr.settleBrawl(s, await brawl(f, s.jail.foe * 5 + 3)) ? `${f[0]} is finished.` : `${f[0]} won. Infirmary.`); }, jboss: async () => { if (s.jail.hole || s.jail.acts < 1) return; toast(Pr.settleBoss(s, await brawl(Pr.BOSS, 48)) ? 'The block is yours.' : `${Pr.BOSS[0]} is still standing.`); },
   growold: async () => { if (await sure('Grow old in here?', `${esc(s.who.name)}’s story ends behind these walls${s.kid ? `, and ${esc(s.kid.name)} carries on outside` : ''}.`, 'Let the years go')) Pr.growOld(s); },
-  spot: async () => { if (!s.spot) return; outdoors(); await walk(s.spot.x - 46 * Math.sign(s.spot.x - me || 1)); await tale(s.spot.id, true); },
+  spot: async () => { if (!s.spot) return; outdoors(); if (inTown()) { const q = Tn.strangerAt(s); await walk({ x: q.x - 46 * Math.sign(q.x - me.x || 1), y: q.y + 4 }); } else await walk(s.spot.x - 46 * Math.sign(s.spot.x - me || 1)); await tale(s.spot.id, true); },
   code: async () => { let v = ''; const p = ask('<h2>Enter a code</h2><label class="nm"><span>Code</span><input id="cc" maxlength="20" autocomplete="off" autocapitalize="characters"></label>', [['y', 'Enter'], ['n', 'Never mind', 'pale']], 'start'); modal.oninput = (e) => { v = e.target.value; }; const ok = await p; modal.oninput = null; if (ok !== 'y') return; if (v.trim().toUpperCase() !== C.CHEAT.code) return toast('Nothing happens.'); s.cheat = !s.cheat; toast(s.cheat ? 'War pays 100 to 1 for you now.' : 'War is back to normal.'); },
   aimstep: () => { M.aimStep(s); toast('One step closer.'); }, newaim: () => origin(true), ring: (v) => { Pe.ring(s, v); toast(`+${Pe.FAVOUR.call} trust or so. It was good to talk.`); }, favour: (v) => toast(Pe.askFavour(s, v)),
   track: async (v) => { if (await sure(`${J.TRACKS[v].name}?`, `${J.TRACKS[v].line} You keep it for as long as you hold this job.`, 'Choose it')) J.chooseTrack(s, v); }, raise: () => toast(J.askRaise(s) ? `A raise. ${Math.round(J.RAISE.step * 100)}% more.` : 'Not this month.'), team: () => toast(`${usd(J.sendTeam(s))} earned, and you never left the house.`),
@@ -674,12 +729,12 @@ const ACT = {
   go: async (v, look1) => {
     const b = enterable(s) && WHERE[v], hand = ['me', 'people', 'page', 'bills', 'chapter'].includes(v), apt1 = indoors();
     if (b) { // a building: walk there, and go in
-      if (at !== b) { outdoors(); await walk(placeOf(s, b)); at = b; }
+      if (at !== b) { outdoors(); await walk(Pat(b)); at = b; }
       panel = null; if (look1 || v === 'casino') return; ready(v); if (v === 'hq') sel.hq = ''; panel = v; return;
     }
     if (enterable(s) && (inside2() || apt1) && (hand || apt1)) { ready(v); panel = v === 'home' && apt1 && !panel ? null : v; return; } // what is in your pocket, or already in the room
-    if (enterable(s)) { outdoors(); await walk(PLACE.home); const r1 = hasRoom(s); homeAgain(); if (r1 && look1) return; if (!r1) out = true; ready(v); panel = r1 && v === 'home' ? null : v; return; }
-    panel = null; ready(v); if (!$('#world')) draw(); await walk(placeOf(s, s.jail ? v : { stocks: 'bank', bills: 'home', me: 'home', people: 'home', move: 'home', family: 'home', page: 'home', evening: 'home', chapter: 'home', motion: 'home', firms: 'work', politics: s.office ? 'crime' : 'bank' }[v] || v)); if (v === 'casino') K.enter(s); else panel = v;
+    if (enterable(s)) { outdoors(); await walk(P0('home')); const r1 = hasRoom(s); homeAgain(); if (r1 && look1) return; if (!r1) out = true; ready(v); panel = r1 && v === 'home' ? null : v; return; }
+    panel = null; ready(v); if (!$('#world')) draw(); await walk(Pat(s.jail ? v : { stocks: 'bank', bills: 'home', me: 'home', people: 'home', move: 'home', family: 'home', page: 'home', evening: 'home', chapter: 'home', motion: 'home', firms: 'work', politics: s.office ? 'crime' : 'bank' }[v] || v)); if (v === 'casino') K.enter(s); else panel = v;
   },
   object, menu: async () => { const v = await choose('Where to?', menuList(), 'menu'); if (v) await ACT.go(v); }, feedopen: () => { wide = !wide; },
   start: shift, sleep: night, post: (v) => { const x = G.post(s, v === 'risky'); if (!s.alert) toast(`${x.gain.toLocaleString('en-US')} new followers.`); },
@@ -691,24 +746,31 @@ const ACT = {
   evening: (v) => { L.evening(s, v); toast(C.EVENINGS[v].line); }, pay: () => { L.payBills(s); panel = null; toast('Paid up for another week.'); },
   part: async () => { if (await sure(s.strikes >= 2 ? 'Let them sell it all?' : 'Take a notice?', s.strikes >= 2 ? 'This is the third notice in a row. Whatever you own is sold until the bills are covered. If that is not enough, there is one place left to borrow.' : `All your clean cash goes, and the rest rolls into next week with a 10% late fee. You can still gamble or sell something tonight instead.`, s.strikes >= 2 ? 'Let them' : 'Take it')) { L.payPart(s); panel = null; } },
   askquit: async () => { if (await sure('Quit for good?', `${L.job(s) ? `No more ${usd(L.job(s).gross)} a week. ` : ''}No more shifts, your people make the runs, and the stock market and companies open. You cannot go back.`, 'Quit')) { L.quitJob(s); panel = null; toast('You are free.'); } },
+  home1: async () => { far = false; if (indoors()) return; if (!$('#walker')) { outdoors(); } else paint(); await walk(P0('home')); if (hasRoom(s)) homeAgain(); else panel = 'home'; }, mapview: () => { far = !far; },
+  local: async (k) => { const q = Tn.locals(s).find((x) => x.k === k); if (q) await walk({ x: q.x - 44 * Math.sign(q.x - me.x || 1), y: q.y + 14 }); sel.person = k; panel = 'people'; },
+  sign: async (k) => { far = false; await walk(P0(k)); const l = Tn.SIGNS[k]; said = l[(s.day + Math.round(me.x)) % l.length]; }, bark: (i) => { said = Tn.BARKS[(s.day * 5 + +i * 3) % Tn.BARKS.length]; },
   restyle: async () => { s.who = await design(s.who, 'A new look', 'Done'); }, asknew: async () => { if (await sure('Leave this life?', `${esc(s.who.name)}'s story ends here and you make someone new.`, 'Leave')) { Store.bury(record('left')); await begin(); } }, graves,
 };
 async function press(el) {
   if (busy) return; busy = true; const { act, v } = el.dataset, look1 = !!el.closest('.scene');
   try {
     if (T.isCasino(act)) { const r = await T.act(s, act, v, draw, save); if (r?.barred) await ask(`<div class="stand night-in">${bust({ build: 'broad', skin: '#8d5a3a', hair: 'bald', hairColor: '#15110f', extra: 'beard', top: '#15191b' }, { mood: 30, suit: true })}</div><h2>“That is enough for tonight.”</h2><p>You are up <b class="good-t">${usd(r.won)}</b> at ${Sg.quarter(s).casino}, and they have you down as an advantage player. Two men walk you to the door.</p><p>You keep every cent. ${usd(r.out)} is clean. They will deal to you again tomorrow.</p>`, [['ok', 'Take the money and go']], 'start'); else if (r) toast(`You leave ${r.diff >= 0 ? 'up' : 'down'} ${usd(Math.abs(r.diff))}. ${usd(r.out)} is clean.${K.rakeback(s.table, s) ? ` ${usd(K.rakeback(s.table, s))} rakeback on Monday.` : ''}`); if (r) { await pending(); await honour(); draw(); } }
-    else if (ACT[act]) { await ACT[act](v, act === 'go' && look1); if (s.saga) Sg.check(s); save(); await pending(); await honour(); draw(); const same = [...app.querySelectorAll('[data-act]')].find((e) => e.dataset.act === act && e.dataset.v === v); (same || app.querySelector('.main'))?.focus({ preventScroll: true }); }
+    else if (ACT[act]) { await ACT[act](v, act === 'go' && look1); if (s.saga) Sg.check(s); save(); await pending(); await honour(); draw(); if (said) { say1(said); said = null; } const same = [...app.querySelectorAll('[data-act]')].find((e) => e.dataset.act === act && e.dataset.v === v); (same || app.querySelector('.main'))?.focus({ preventScroll: true }); }
   } catch (e) { toast(e.message); } finally { busy = false; }
 }
 // By position, not target: just after a walk, Chromium can report a touch on the street as landing on <html>.
 const onStreet = (e) => { const r = $('.scene')?.getBoundingClientRect(); return !!r && !modal.innerHTML && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom && !e.target.closest?.('button'); };
-addEventListener('pointerdown', (e) => { swallow = false; if (busy || e.button || !onStreet(e)) return; letGo(); hold = { x: e.clientX, t: setTimeout(strollOn, 170) }; });
-addEventListener('pointermove', (e) => { if (hold && !hold.dir) hold.x = e.clientX; });
+addEventListener('pointerdown', (e) => { swallow = false; if (busy || e.button || !onStreet(e)) return; letGo(); hold = { x: e.clientX, y: e.clientY, t: setTimeout(strollOn, 170) }; });
+addEventListener('pointermove', (e) => { if (hold && hold.x !== undefined) { hold.x = e.clientX; hold.y = e.clientY; } });
 for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, letGo);
 app.addEventListener('contextmenu', (e) => { if (e.target.closest('.scene')) e.preventDefault(); });
-addEventListener('keydown', (e) => { const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (dir && $('#world') && !modal.innerHTML && !hold && !e.target.closest('input')) { e.preventDefault(); hold = { dir }; strollOn(); } });
-addEventListener('keyup', (e) => { if (/^Arrow(Left|Right)$/.test(e.key)) letGo(); });
-app.addEventListener('click', (e) => { if (swallow) { swallow = false; if (e.target.closest('.scene')) return; }  const el = e.target.closest('[data-act]'); if (el) press(el); });
+addEventListener('keydown', (e) => { const go4 = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] }[e.key]; if (go4 && $('#walker') && !modal.innerHTML && !e.target.closest('input')) { e.preventDefault(); keys.add(e.key); steer(); return; } const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (dir && $('#world') && !modal.innerHTML && !hold && !e.target.closest('input')) { e.preventDefault(); hold = { dir }; strollOn(); } });
+const keys = new Set(), KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] };
+function steer() { let dx = 0, dy = 0; for (const k of keys) { dx += KEYS[k][0]; dy += KEYS[k][1]; } if (!dx && !dy) return letGo(); if (hold) { hold.dx = dx; hold.dy = dy; } else { hold = { dx, dy }; strollOn(); } }
+addEventListener('blur', () => keys.clear());
+addEventListener('keyup', (e) => { if (keys.delete(e.key)) return steer(); if (/^Arrow(Left|Right)$/.test(e.key)) letGo(); });
+app.addEventListener('click', (e) => { if (swallow) { swallow = false; if (e.target.closest('.scene')) return; }  const el = e.target.closest('[data-act]'); if (el?.dataset.firm) sel.firm = el.dataset.firm; if (el) press(el); else if (inTown() && $('#walker') && e.target.closest('.scene') && !busy) stepTo(e); });
+async function stepTo(e) { busy = true; try { const r = $('.scene').getBoundingClientRect(), m = new DOMMatrix(getComputedStyle($('.town-map')).transform), p = { x: (e.clientX - r.left - m.e) / zoom, y: (e.clientY - r.top - m.f) / zoom }; if (far) { far = false; paint(); } await walkTown(p); doorway(); frameTown(); } finally { busy = false; } }
 app.addEventListener('input', (e) => { if (e.target.dataset.slide && panel === 'biz') drag(s, sel.firm, e.target); });
 app.addEventListener('pointermove', (e) => { const b = e.target.closest?.('[data-chart]'); if (b) readChart(b, e.clientX); });
 app.addEventListener('change', (e) => { if (e.target.dataset.slide) save(); });

@@ -3,11 +3,12 @@ import * as C from '../engine/config.js';
 import * as L from '../engine/life.js';
 import * as Z from '../engine/biz.js';
 import { avatar } from './avatar.js';
+import { path } from './cut.js';
 import { many, rect, who } from './trade.js';
 import { WASH, WASH_FEE, washCap } from '../engine/racket.js';
 
 const { usd } = L, pct = (x) => Math.round(x * 100) + '%';
-const path = (d, f, x = '') => `<path d="${d}" fill="${f}" ${x}/>`, disc = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`, W = '#e9b56c', G = '#22323a';
+const disc = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`, W = '#e9b56c', G = '#22323a';
 const panes = (x, y, c, r, dx, dy, w, h) => many(c * r, (i) => rect(x + (i % c) * dx, y + Math.floor(i / c) * dy, w, h, (i * 7 + c) % 4 ? W : G));
 /** One location of each kind, standing on y = 0 and about 110 wide. `c` is the company's colour. */
 const SITE = {

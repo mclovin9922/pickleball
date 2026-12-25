@@ -1,0 +1,48 @@
+/* The cut-paper skin, over style.css. Sheets are cream card with ink on them; the casino floor and the shift games stay dark. */
+:root{color-scheme:light;--teal:#4d6a4c;--deep:#2b221d;--wash:#e8dcc3;--card:#f6eedb;--cream:#f6eedb;--ink:#231a16;--text:#2a201b;--soft:#6f5d4c;--red:#9a3027;--peach:#e0b03c;--line:#cdbd9d;--good:#33683f;
+ --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .13 0 0 0 0 .08 0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E")}
+body{font-family:"Alegreya Sans",system-ui,sans-serif;font-size:17px;background:var(--wash)}
+h1,h2,h3,.big,.dock b,.tiles b,.acts b,.goal b,.day b,.name b,.cash b,.floor b,.eve b,.sign b,.tabs2 button,.foot button,.go button,button,.night h2,.msg b,.card b,.reels b{font-family:"Londrina Solid","Alegreya Sans",sans-serif!important;font-weight:400}
+h1{font-family:"Londrina Solid",sans-serif!important}h2{font-size:32px}h3{font-size:24px}button{letter-spacing:.3px;font-size:18px}
+button span,button small,.dock span,.tiles span,.apt-spot small{font-family:"Alegreya Sans",sans-serif;letter-spacing:0;font-weight:500}
+/* every button is a strip of card */
+button{border-radius:3px 6px 4px 7px/6px 4px 7px 3px;box-shadow:0 2px 0 #0004,inset 0 0 0 1px #fff3}button:active:not(:disabled){transform:translateY(1px);box-shadow:0 0 0 #0000}
+button.pale{background:#dccdaa;color:var(--text)}button.gold{background:var(--peach)}
+input,select{background:#fffaf0;border-color:#bda988}
+.red-t{color:#a3281e}.good-t,.up{color:var(--good)}.dirty-t{color:#96621a}
+/* top strip and bottom strip */
+.hud{background:#2b221d;color:#f6eedb;box-shadow:0 3px 0 #0003;position:relative;z-index:3}.hud .who{background:#c98f5a;border-radius:4px;box-shadow:none}.hud .dirt .big{color:#e8bd57}.mood{background:#0003}.hud .mood{background:#4b3d34}.day button{background:#4b3d34;color:#f6eedb}
+.low,.latest{background:var(--wash)}.go{background:#2b221d}.go .pale{background:#4b3d34;color:#f6eedb}.go .main{font-size:21px}.goal{background:#dccdaa;color:var(--text);border-radius:0;box-shadow:none;width:100%;font-size:15px;font-family:"Alegreya Sans",sans-serif}.goal b,.goal span{font-size:15px}.goal i{background:#0002}.goal u{background:#9a3027}
+.latest{font-family:"Alegreya Sans",sans-serif;font-size:16px;box-shadow:none}
+/* panels and dialogs */
+.panel>header{background:var(--red)}.panel{background:var(--wash) var(--grain)}.panel .foot{background:#dccdaa}
+.sheet{background:#f1e6cc var(--grain);border-radius:4px;box-shadow:0 0 0 1px #fff8,8px 10px 0 #0005;clip-path:none}#modal:not(:empty){background:rgb(24 14 9/.72)}
+.own,.stats div,.fork div,.outlook,.kin{box-shadow:0 2px 0 #0002}.own{background:#fbf4e2}.quote,.askbox{background:#fbf0d0}
+.tiles button,.eve button,.posts button,.kin,.picks button,.chips button,.peeps button,.list button{background:#fbf4e2;color:var(--text)}.eve small{color:var(--soft)}.eve .up{color:#96621a}.eve .dn{color:var(--good)}
+.tiles [aria-pressed=true],.chips [aria-pressed=true],.peeps [aria-pressed=true],.picks [aria-pressed=true]{background:#3f5f52;color:#fff}[aria-pressed=true] span,[aria-pressed=true] small{color:#fff!important}
+.tiles .got{background:#cfdcbc}.tiles .got[aria-pressed=true]{background:#3f5f52}.pips u{background:#0003}
+.tabs2{background:#cdbd9d}.tabs2 button{color:var(--text);box-shadow:none}.tabs2 [aria-pressed=true]{background:#2b221d;color:#f6eedb}.tabs2 [aria-pressed=true] small{color:#f6eedb!important}
+.stats .bad b,.sums .bad{color:#a3281e}.sums .good{color:var(--good)}.sums span,.slides em,.tip{color:var(--soft)}.flow i,.fill{background:#0002}
+.slides input::-webkit-slider-runnable-track{background:#b9a886}.slides input::-moz-range-track{background:#b9a886}.hours .gone{background:#bda988}
+.front{color:#fff}.marks span{border-color:#bda988}.face-lg,.face-sm,.gface{background:#c98f5a!important}
+.stand{background:linear-gradient(#b9a47d,#8f7a58)}.stand.gold{background:linear-gradient(#e6bd55,#b07d25)}.stand.night-in{background:linear-gradient(#4a4252,#2a2028)}.pic{background:linear-gradient(#b9a47d,#8f7a58)}
+.blank{background:#2b221d!important}.night{color:#f6eedb}#modal:has(.night){background:#1d1613}
+.sw button{border-radius:50%!important;aspect-ratio:1;flex:0 0 34px;min-height:34px;padding:0;box-shadow:0 2px 0 #0004}.maker .step button{min-height:36px}
+/* these stay dark, so their own words stay light */
+.floor,.spinview,.game,.cover{--text:#f3ead6;--soft:#cbbd9f;--card:#3a2e27;--good:#8fcf9f;--wash:#2b221d;--line:#5a4a3e;color:#f3ead6}.floor{background:var(--floor) var(--grain)}.game{background:#54433a var(--grain)}.game>header{background:#2b221d}
+.floor button.pale,.game button.pale{background:#4b3d34;color:#f3ead6}.floor .red-t{color:#f0a08c}.floor .dirty-t{color:#e8bd57}.sign b{font-family:Limelight,serif!important}.cover .sheet{--text:#2a201b;--soft:#6f5d4c;--card:#f6eedb;--line:#cdbd9d;--good:#33683f;color:#2a201b}
+.floor .chip,.board button,.spot,.wheel button,.link,.apt-spot,.floor nav button,.place{box-shadow:none}.board button{box-shadow:inset 0 0 0 .75px var(--line2)}.board .hit{box-shadow:inset 0 0 0 4px var(--gold)}.spot{box-shadow:inset 0 0 0 2px var(--line2);border-radius:50%}.bac .spot{border-radius:8px}
+.floor .chip{border-radius:50%}.floor .chip[aria-pressed=true]{box-shadow:0 0 0 3px var(--gold)}
+/* people are puppets: they move on twos, and hop when they walk */
+.leg,.arm{transform-box:fill-box;transform-origin:50% 0!important}.walk .l,.walk .r{animation-timing-function:steps(3)!important}.walk .leg.l,.walk .leg.r{animation:tramp .3s steps(3) infinite alternate}.walk .leg.r{animation-direction:alternate-reverse}@keyframes tramp{from{transform:translate(-5px,0)}to{transform:translate(5px,-4px)}}
+.walk .cutout{animation:hop .3s steps(3) infinite alternate}@keyframes hop{from{transform:rotate(-2.5deg)}to{transform:translateY(-4px) rotate(2.500deg)}}
+/* the town */
+.scene.map{background:#8d9a6c;cursor:pointer}.town-map{position:absolute;left:0;top:0;will-change:transform}.town-map #world{position:absolute;inset:0;width:100%;height:100%}#walker,.walker-at{position:absolute;overflow:visible}#walker{left:0;top:0;pointer-events:none;will-change:transform}
+.scene.map::after,.scene.apt:not(.map)::after{content:"";position:absolute;inset:0;background:var(--grain);opacity:.55;pointer-events:none}
+.apt.map .bubble{transform:none;pointer-events:auto;max-width:min(290px,76vw);z-index:2;box-shadow:2px 3px 0 #0004;border-radius:4px;font-size:16px;line-height:1.25}.apt.map .bubble::after{display:block}.map .bubble button{font-size:18px;background:#9a3027;color:#fff}
+.quick{position:absolute;right:10px;top:10px;display:flex;gap:8px;z-index:3}.quick button{background:#f6eedb;color:#2a201b;padding:6px 15px;box-shadow:2px 3px 0 #0005}
+.place{position:absolute;transform:translate(-50%,-50%);background:#f6eedb;color:#2a201b;padding:3px 9px;min-height:34px;font-size:16px;white-space:nowrap;box-shadow:1px 2px 0 #0005}.place.main1{background:#9a3027;color:#fff}.far .hot{pointer-events:none}
+.apt-spot span{background:#f6eedb;color:#2a201b;border-radius:3px;box-shadow:1px 2px 0 #0004}.apt-spot small{color:var(--soft)}.apt-spot b{font-size:17px;letter-spacing:.2px}
+.overture{width:min(720px,100%)}.line-up{display:flex;justify-content:center;align-items:end;height:min(34vh,250px);background:linear-gradient(#8f2f28,#5a1f1b);margin:-18px -20px 14px;overflow:hidden;padding:12px 6px 0}.line-up svg{height:92%;flex:1 1 0;min-width:0;margin:0 -9px;overflow:visible}.overture h1{font-size:46px;line-height:1}.overture p{margin-top:9px;font-size:18px;line-height:1.35;text-align:left}
+@media(max-width:600px){body{font-size:16px}h2{font-size:28px}.line-up{margin-inline:-14px}.line-up svg{margin:0 -7px}.dock b{font-size:18px}.overture h1{font-size:38px}.tiles b{font-size:17px}button{font-size:17px}.foot button{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.walk .cutout,.walk .leg{animation:none!important}}

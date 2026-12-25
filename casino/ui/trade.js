@@ -2,11 +2,12 @@
 import * as C from '../engine/config.js';
 import * as L from '../engine/life.js';
 import * as B from '../engine/trade.js';
+import { rect } from './cut.js';
 import { avatar, LOOK } from './avatar.js';
 
 const { usd } = L, pc = (x) => +(x * 100).toFixed(1) + '%';
 export const many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
-export const rect = (x, y, w, h, f, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${extra}/>`;
+export { rect };
 export const who = (i) => Object.fromEntries(Object.entries(LOOK).map(([k, v], j) => [k, v[(i * 5 + j * 3 + 1) % v.length]]));
 const TINT = ['#8d7a5c', '#6f8f86', '#4f86a0', '#8a6db0', '#d8b25a'];
 /** Crates for size, their colour for quality, a belt for automation, people for runners. */

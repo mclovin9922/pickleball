@@ -8,6 +8,7 @@ import * as Rk from '../engine/racket.js';
 import * as Sg from '../engine/saga.js';
 import * as O from '../engine/ops.js';
 import * as Tb from '../engine/table.js';
+import { rect as R, path as D, PAPER } from './cut.js';
 import { avatar } from './avatar.js';
 import { who } from './trade.js';
 
@@ -19,11 +20,9 @@ export const enterable = (s) => !s.jail && !s.office && !s.era;
 export const nameOf = (s, id) => ({ casino: Sg.quarter(s).casino, work: s.quit ? 'Your office' : L.job(s)?.place || 'The job center', crime: 'Unit 9', bank: 'The exchange', box: 'The gym', property: 'The property office', hq: s.saga ? Sg.hqName(s) : '' }[id]);
 
 const many = (n, f) => Array.from({ length: Math.max(0, n) }, (_, i) => f(i)).join('');
-const R = (x, y, w, h, f, e = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${e}/>`;
-const D = (d, f, e = '') => `<path d="${d}" fill="${f}" ${e}/>`;
 const LN = (d, c, w = 2) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const O2 = (x, y, r, f, e = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${e}/>`;
-const TX = (x, y, z, f, t, font = 'Barlow Condensed') => `<text x="${x}" y="${y}" text-anchor="middle" font-family="${font},sans-serif" font-weight="700" font-size="${z}" fill="${f}">${String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
+const TX = (x, y, z, f, t, font = PAPER ? 'Londrina Solid' : 'Barlow Condensed') => `<text x="${x}" y="${y}" text-anchor="middle" font-family="${font},sans-serif" font-weight="700" font-size="${z}" fill="${f}">${String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
 const shade = (w) => `<ellipse cx="0" cy="0" rx="${w}" ry="6" fill="#0006"/>`;
 const desk = (w, c = '#5a3b2b', h = 40) => shade(w / 2 + 6) + R(-w / 2 + 5, -h, w - 10, h, '#0004') + R(-w / 2 + 4, -h, w * .3, h, c) + R(w / 2 - 4 - w * .3, -h, w * .3, h, c) + R(-w / 2, -h - 7, w, 9, '#7a5239') + R(-w / 2, -h, w, 2, '#0004');
 const lampOn = (x, y) => D(`M${x - 11} ${y}l5-12h12l5 12z`, '#2f6a5a') + R(x - 1, y, 2, 14, '#b08d45') + R(x - 7, y + 13, 14, 3, '#b08d45') + `<ellipse cx="${x}" cy="${y + 12}" rx="24" ry="9" fill="#ffdca0" opacity=".25"/>`;

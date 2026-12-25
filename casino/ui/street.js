@@ -1,6 +1,7 @@
 // The street, drawn for whichever district the player lives in. Units: a person is about 118 tall, a door 104.
 import { areaOf, quarter, hqName } from '../engine/saga.js';
 import { job } from '../engine/life.js';
+import { rect, path, PAPER } from './cut.js';
 import { yard, JPLACE, JWIDTH } from './jail.js';
 
 export const H = 420, FEET = 384, G = 354; // world height, where people stand, foot of the buildings
@@ -12,10 +13,8 @@ const LOT = { studio: 150, house: 214, duplex: 226, building: 224 }, LOTS = 1556
 const shown = (s) => s.props.filter((p) => LOT[p.type]).slice(0, 10);
 export const worldWidth = (s) => s.jail ? JWIDTH : s.office ? 1728 : LOTS + Math.max(250, shown(s).reduce((t, p) => t + LOT[p.type], 0)) + (hasHq(s) ? HQ : 0) + 50;
 
-const rect = (x, y, w, h, f, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${extra}/>`;
-const path = (d, f, extra = '') => `<path d="${d}" fill="${f}" ${extra}/>`;
 const glow = (x, y, rx, ry, id, o = 1) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#${id})" opacity="${o}"/>`;
-const text = (x, y, size, fill, t, font = 'Barlow Condensed', extra = '') => `<text x="${x}" y="${y}" text-anchor="middle" font-family="${font},sans-serif" font-weight="700" font-size="${size}" fill="${fill}" ${extra}>${String(t).replace('&', '&amp;')}</text>`;
+const text = (x, y, size, fill, t, font = PAPER ? 'Londrina Solid' : 'Barlow Condensed', extra = '') => `<text x="${x}" y="${y}" text-anchor="middle" font-family="${font},sans-serif" font-weight="700" font-size="${size}" fill="${fill}" ${extra}>${String(t).replace('&', '&amp;')}</text>`;
 const many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
 const mute = (c, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - k) + [24, 28, 30][(i - 1) / 2] * k).toString(16).padStart(2, '0')).join('');
 
@@ -134,4 +133,21 @@ export function hqArt(p, ch, grade) {
 export function homeArt(i) {
   D = DISTRICT[i]; sky = 'dusk'; lit = .6; const [a, b] = D.sky.dusk, id = 'hs' + i;
   return `<svg class="house" viewBox="150 0 284 392" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>${rect(-400, -200, 1500, 600, `url(#${id})`)}${D.hills ? path(`M-400 ${G}V200Q200 120 1100 240V${G}Z`, '#3e4e3d') : ''}${HOME[i]()}${rect(-400, G, 1500, 60, D.pave)}${D.trees ? TREE[D.trees](176) : ''}</svg>`;
+}
+
+/** Every building on its own, standing with the middle of its foot at 0,0: the paper town places them where it likes. */
+export function pieces(s, light) {
+  const area = areaOf(s); D = DISTRICT[area]; sky = light; lit = LIGHT[light].lit;
+  const at = (x, art) => `<g transform="translate(${-x} ${-G})">${art}</g>`, wall = D.walls, j = job(s), run = s.ops.drug || s.ops.gun;
+  const shed = rect(28, G - 142, 128, 142, '#3a4549') + path(`M20 ${G - 140}h144l-10-16H30z`, '#1d2528') + rect(44, G - 112, 96, 112, '#151b1d') + many(9, (i) => rect(46, G - 110 + i * 12, 92, 10, run ? '#5b6a6c' : '#4d5a5c')) + text(92, G - 60, 20, '#d9cba8', 'UNIT 9') + rect(86, G - 134, 12, 7, '#ffcf8a');
+  return {
+    pave: D.pave, wall, sky: D.sky[light],
+    home: at(292, HOME[s.home]()), casino: at(640, CASINO[area]() + text(640, ...SIGN[area], 'Limelight')), crime: at(92, shed),
+    work: at(986, j ? shop(986, 220, 262 + Math.max(0, D.tall) * .4, wall[1], { c: mute(j.top === '#ffffff' ? '#0b5563' : j.top, .35), ink: '#f1e6cf', t: j.place.toUpperCase() }, 3) : shop(986, 220, 246, wall[1], { c: s.quit ? '#3a1416' : '#23292c', ink: s.quit ? '#e2c07c' : '#9aa3a3', t: s.quit ? `${(s.who.name || 'Your').toUpperCase().replace(/[<>&]/g, '')} & CO` : 'NOT HIRING' }, 3)),
+    bank: at(1226, shop(1226, 176, 284 + Math.max(0, D.tall) * .4, wall[2], { c: '#10262c', ink: '#e2c07c', t: 'EXCHANGE' }, 6)), box: at(1446, shop(1446, 184, 214, wall[0], { c: '#5a1a16', ink: '#f1e6cf', t: 'BOXING GYM' }, 9)),
+    hq: hasHq(s) ? at(0, hqBuilding(0, s.saga.path, s.saga.ch, s.saga.hq)) : '',
+    shop: (w, h, name, c, i) => at(0, shop(0, w, h, wall[i % 3], { c, ink: '#f1e6cf', t: name }, i + 2)),
+    rental: (p, i) => at((LOT[p.type] - 16) / 2, rental(p.type, 0, i, p)), lamp: () => at(0, lamp(0)), tree: (k) => at(0, TREE[k || D.trees || 'plane'](0)), car: (id) => at(120, parked(id, 0).replace(`${G + 56}`, `${G}`)),
+    home2: (i) => { const w = 92 + (i * 17) % 40, h = 118 + (i * 53) % 96; return at(0, block(-w / 2, w, h, wall[i % 3], i + 4, 62) + door(0, '#2a1c17', 32)); },
+  };
 }

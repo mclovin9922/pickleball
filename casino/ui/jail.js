@@ -1,4 +1,5 @@
 // Prison: the yard you walk around in place of the street, and the screens behind each door.
+import { rect, path } from './cut.js';
 import * as L from '../engine/life.js';
 import * as P from '../engine/prison.js';
 import * as Lw from '../engine/law.js';
@@ -16,7 +17,7 @@ export const when = (j) => `Year ${Math.floor((j.turn - 1) / 4) + 1}`, season = 
 const left = (s) => (s.jail.life ? 'Life' : `${P.span(P.seasonsLeft(s))} left`);
 
 // ---- the yard
-const H = 420, FEET = 384, G = 354, rect = (x, y, w, h, f, e = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${e}/>`, path = (d, f, e = '') => `<path d="${d}" fill="${f}" ${e}/>`, many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+const H = 420, FEET = 384, G = 354, many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
 const text = (x, y, size, fill, t) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="${size}" fill="${fill}" letter-spacing="1.500">${t}</text>`;
 const bars = (x, y, w, h, n) => rect(x, y, w, h, '#0b1012') + many(n, (i) => rect(x + (i + .5) * w / n - 1.5, y, 3, h, '#7d888a')) + rect(x, y + h * .48, w, 3, '#7d888a');
 const coil = (x, w, y) => many(Math.floor(w / 15), (i) => `<circle cx="${x + 8 + i * 15}" cy="${y}" r="9" fill="none" stroke="#9aa5a6" stroke-width="1.500"/>`);

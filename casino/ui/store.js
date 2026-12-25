@@ -1,7 +1,8 @@
 // Keeping lives safe in this browser. One slot holds the current life; `back` is yesterday's copy, in case
 // the slot cannot be read; `lives` lists everyone who came before. Each open copy of the game signs its saves,
 // so a copy left open somewhere else can never write an old life over a newer one.
-export const KEY = globalThis.document?.querySelector('[data-saga]') ? 'clean-money-chapters' : 'clean-money-v2'; // the chapters page keeps its own lives
+const paper = globalThis.document?.querySelector('[data-paper]');
+export const KEY = paper ? 'clean-money-paper-life' : globalThis.document?.querySelector('[data-saga]') ? 'clean-money-chapters' : 'clean-money-v2'; // the chapters page keeps its own lives
 const get = (k) => { try { return localStorage.getItem(KEY + k); } catch { return null; } };
 const set = (k, v) => { try { localStorage.setItem(KEY + k, v); return true; } catch { return false; } };
 const read = (k) => { try { return JSON.parse(get(k)); } catch { return null; } };

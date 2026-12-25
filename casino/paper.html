@@ -3,24 +3,17 @@
 <head>
 <meta charset="utf-8">
 <title>Clean Money: The Street</title>
-<meta name="claude:search" content="Clean Money: The Street is a playable first chapter of a dark comedy crime role-playing game made of cut paper. Make a character, bury your father, walk a side-scrolling street, talk to people who want things, gamble at Lucky's, win timed turn-based fights and decide what happens to the landlord. Paper puppets, puppet theatre, satire, RPG.">
+<meta name="claude:search" content="Clean Money: The Street is a dark comedy life simulator and role-playing game for adults, made of cut paper. Make a character, spin for a job, walk around town in every direction, work shifts, gamble, box, run rackets and companies, fall in love, go to prison, and choose one of nine paths through six chapters.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;700&family=Londrina+Solid&display=swap">
-<link rel="stylesheet" href="paper/paper.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Londrina+Solid&family=Limelight&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="paper.css">
 </head>
 <body>
-<canvas id="view" aria-label="The street. Tap to walk, tap a door or a person to go to them."></canvas>
-<div id="shade"></div>
-<div id="hud"></div>
-<nav id="dock" aria-label="Main"></nav>
-<div id="fight" hidden></div>
-<div id="talk" role="dialog" aria-live="polite" hidden></div>
-<div id="cards" role="status" hidden></div>
-<div id="menu" role="dialog" aria-modal="true" hidden></div>
-<div id="card" hidden></div>
-<div id="fade"></div>
-<div id="load">Loading</div>
-<script type="module" src="paper/main.js"></script>
+<div id="app" data-saga data-paper><p class="wait">Cutting out the town…</p></div>
+<div id="modal"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="ui/main.js"></script>
 </body>
 </html>
