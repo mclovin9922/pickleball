@@ -193,4 +193,13 @@ The walk-up is a room, not a dashboard (`ui/room.js`), and every building on the
 
 ## The map test
 
-`map.html` is a separate test of a new look: a city seen from above, planned in `map/city.js` and run by `map/main.js`. It has its own save slot (`clean-money-map`) and its own small economy. `map/build.js` makes every building, car and person out of simple solids, `map/scene.js` lights and films them in 3D, and `map/three.js` is a trimmed bundle of the same three.js the pickleball game uses. It borrows the rooms, characters and engine, and changes none of them. Cities keep a fixed layout until you hold all six, which unlocks design mode.
+`map.html` is a separate test of a new look: one city at a time, seen from above in 3D. It has its own save slot (`clean-money-map-2`) and its own small economy, and borrows the rooms, characters and engine without changing them.
+
+- `map/layout.js` plans each city: winding roads, coast or river, hills, and 14 or 15 plots. Every country has its own shape, varied per city. It also finds walking routes.
+- `map/city.js` holds the four countries, their light and colours, and what can be built.
+- `map/build.js` makes every building, car and person out of simple solids. Houses and headquarters differ by country.
+- `map/scene.js` lights and films it. `power(k)` sets how many windows are lit, which rises with the player's influence.
+- `map/story.js` holds the opening for each country, the six people who run its cities, and what the player can do about them.
+- `map/main.js` runs it all. `map/three.js` is a trimmed bundle of the same three.js the pickleball game uses.
+
+Cities keep a fixed layout until the player runs the country; then the home city can be redesigned.

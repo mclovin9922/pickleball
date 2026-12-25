@@ -1,22 +1,19 @@
 // The plan of a city and its province: what stands where, what it is called and what it costs. Nothing here draws.
-export const N = 16; // tiles along one side
-export const plotAt = (id) => { const px = id % 6, py = Math.floor(id / 6), at = (p) => 5 * Math.floor(p / 2) + 1 + 2 * (p % 2); return { px, py, x: at(px), y: at(py) }; };
-/** Where you stand to use a plot: the road at its open side, or null when it has none. */
-export const doorOf = (id) => { const p = plotAt(id); return p.py % 2 ? [p.x + 1, p.y + 2.5] : p.px % 2 ? [p.x + 2.5, p.y + 1] : null; };
 export const rng = (seed) => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
+// Each country has its own weather, stone and hour of the day.
 export const LANDS = {
-  bell: { name: 'Bellmere', line: 'Rain, docks and long memories.', good: 'Property costs 20% less', bad: 'Police on every corner', provinces: ['Low Harrow', 'Saltmarsh', 'Grey Quays'], sky: 'rain', tree: 'oak', wet: 1,
-    fog: '#07161d', moon: '#9fd6e6', moonI: 1.9, hemi: ['#2f6677', '#24141c'], hemiI: 1.5, ground: '#2a4038', walls: ['#8c3f30', '#6f3a38', '#a8663f', '#4d5a5e'], roof: '#2c3a40', lit: ['#ffb14d', '#ffd08a', '#ff8d3a'], neon: ['#2ff0dc', '#ff3b52', '#ffb03a'], grade: '#dff4f2' },
-  khar: { name: 'Kharos', line: 'Heat, dust and card games that never close.', good: 'Casinos take double the bet', bad: 'Everything costs more to run', provinces: ['Red Basin', 'Dun Vell', 'Sand Gate'], sky: 'dust', tree: 'cactus', wet: .5,
-    fog: '#151a36', moon: '#ffa566', moonI: 2.5, hemi: ['#4a6fb0', '#3a2230'], hemiI: 1.8, ground: '#96704e', walls: ['#d99a5e', '#b9693f', '#e6bd84', '#8f4a3a'], roof: '#5a4048', lit: ['#ffc25a', '#ffe0a0', '#ff7a3c'], neon: ['#ff4f7a', '#37e6c8', '#ffc83a'], grade: '#fff0e0' },
-  tama: { name: 'Tamarra', line: 'Palms, music and boats with no lights on.', good: 'Smuggling pays half again', bad: 'Rivals raid more often', provinces: ['Costa Verra', 'Palmera', 'The Lagoons'], sky: '', tree: 'palm', wet: .9,
-    fog: '#0c1838', moon: '#ff9fc6', moonI: 2.2, hemi: ['#2f7f9f', '#3a1440'], hemiI: 1.7, ground: '#1f5a4c', walls: ['#e58a84', '#58b3aa', '#f0c98a', '#8a6fb0'], roof: '#3d2f5a', lit: ['#ffb765', '#ffd9a0', '#ff7fb0'], neon: ['#ff3fa4', '#28e8ff', '#ffd03a'], grade: '#fbeaff' },
-  aste: { name: 'Astermark', line: 'Snow, steel and very old money.', good: 'Companies earn a quarter more', bad: 'Land costs double', provinces: ['Norrhold', 'Icefall', 'Upper Varn'], sky: 'snow', tree: 'fir', wet: .75, snow: true,
-    fog: '#0e1a34', moon: '#cfe2ff', moonI: 2.2, hemi: ['#5579b8', '#1c1a30'], hemiI: 1.6, ground: '#a9bdd6', walls: ['#5d6b80', '#7a4f52', '#8b8072', '#43506a'], roof: '#c9d9ee', lit: ['#ffb95a', '#ffdca0', '#ff9a4a'], neon: ['#ffce54', '#ff4a4a', '#6fd0ff'], grade: '#eaf2ff' },
+  bell: { name: 'Bellmere', line: 'A harbour, a hill, and rain on both.', good: 'Property costs 20% less', bad: 'Police on every corner', provinces: ['Low Harrow', 'Saltmarsh', 'Grey Quays'], sky: 'rain', tree: 'oak', wet: .55, mist: .34,
+    fog: '#7d8b90', moon: '#e4ebea', moonI: 2.3, sunY: 11, hemi: ['#9aa9af', '#504c45'], hemiI: 2.2, ground: '#575c46', dirt: '#635a48', rock: '#666864', road: '#6b6c6a', pave: '#676a68', water: '#34474d', walls: ['#74483b', '#6a5a4e', '#8d867a', '#565d61', '#5f4a42'], roof: '#363d44', leaf: ['#3d4c37', '#4a5a3d'], lit: ['#ffc98a', '#ffb870'], grade: '#eef3f2' },
+  khar: { name: 'Kharos', line: 'Dust, stone walls and one good well.', good: 'Casinos take double the bet', bad: 'Everything costs more to run', provinces: ['Red Basin', 'Dun Vell', 'Sand Gate'], sky: 'dust', tree: 'scrub', wet: 0, mist: .16,
+    fog: '#c8ae8e', moon: '#ffd7a8', moonI: 3, sunY: 7, hemi: ['#a3a2ad', '#6b5648'], hemiI: 1.6, ground: '#a38c6c', dirt: '#8c7354', rock: '#8a6d56', road: '#c0a982', pave: '#b09a78', water: '#4f665e', walls: ['#c4b08e', '#ad9474', '#d6c8ab', '#9b8066'], roof: '#ad9877', leaf: ['#6d6b42', '#7d774c'], lit: ['#ffc98a', '#ffb468'], grade: '#fff4e6' },
+  tama: { name: 'Tamarra', line: 'Lagoons, tin roofs and a storm that never quite comes.', good: 'Smuggling pays half again', bad: 'Rivals raid more often', provinces: ['Costa Verra', 'Palmera', 'The Lagoons'], sky: '', tree: 'palm', wet: .35, mist: .4,
+    fog: '#84978c', moon: '#f4e6b8', moonI: 1.9, sunY: 9, hemi: ['#98aaa0', '#474c3c'], hemiI: 1.9, ground: '#4b5a3e', dirt: '#675b42', rock: '#4b5244', road: '#776750', pave: '#7f7a68', water: '#41635e', walls: ['#cbbc9f', '#a3ae98', '#c09681', '#8a9c98', '#b9ab7e'], roof: '#7c5544', leaf: ['#2f5a36', '#41703f'], lit: ['#ffd08c', '#ffbd74'], grade: '#f3fbf0' },
+  aste: { name: 'Astermark', line: 'Snow, old stone and older families.', good: 'Companies earn a quarter more', bad: 'Land costs double', provinces: ['Norrhold', 'Icefall', 'Upper Varn'], sky: 'snow', tree: 'fir', wet: .2, snow: true, mist: .3,
+    fog: '#8495ae', moon: '#ffdcc4', moonI: 1.5, sunY: 7, hemi: ['#93a5c4', '#6a7080'], hemiI: 2, ground: '#bdc8d6', dirt: '#8f98a4', rock: '#5d6470', road: '#767d88', pave: '#8d949e', water: '#7c93a8', walls: ['#666b74', '#85837e', '#584b49', '#746c5c', '#4f5560'], roof: '#d3dce7', leaf: ['#2f4244', '#3b5152'], lit: ['#ffcb90', '#ffb676'], grade: '#eff4ff' },
 };
 export const CITIES = [['The Flats', 1], ['Midtown', 1.7], ['Riverside', 1.3], ['The Heights', 1.2], ['Crown Point', 2.3], ['The Island', 1.5]];
-export const TRADE = { drugs: ['The drug trade', '#9c5bd0', 'lab'], land: ['Real estate', '#36a59b', 'duplex'], rackets: ['The rackets', '#cf4335', 'chop'], firms: ['Business', '#e0a33d', 'shop'] };
+export const TRADE = { drugs: ['The drug trade', '#7a5a86', 'lab'], land: ['Real estate', '#4f7f78', 'duplex'], rackets: ['The rackets', '#96392f', 'chop'], firms: ['Business', '#b08a4a', 'shop'] };
 export const KINDS = {
   home: ['Your apartment', 'home'], casino: ['The casino', 'casino'], work: ['Work', 'work'], bank: ['The exchange', 'bank'], gym: ['The gym', 'box'], property: ['Property office', 'property'], crime: ['Unit 9', 'crime'], hq: ['Headquarters'], palace: ['Government House'],
   truck: ['Food truck', '', 20000, 700], shop: ['Corner store', '', 35000, 900], duplex: ['Duplex', '', 60000, 1100], chop: ['Chop shop', '', 30000, 1500], lab: ['Grow house', '', 45000, 2400], lot: ['Empty lot'],
