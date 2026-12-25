@@ -5,6 +5,8 @@ import { newPeople, peopleMonday } from './people.js';
 import { newCareer, wageOf, clocked, firing } from './career.js';
 import { taleMorning } from './story.js';
 import { racketMonday } from './racket.js';
+import { heatX, cool, crewMonday } from './score.js';
+import { opYears, fugitiveMonday } from './law.js';
 import { newMarket, marketMonday, shortsValue, mend } from './market.js';
 import { worth, rentMonday } from './estate.js';
 import { kinMonday, flesh } from './kin.js';
@@ -36,7 +38,7 @@ export function rand(s) {
 }
 
 /** Everything added since the first saves. New lives and old ones both start from here. */
-const newBits = () => ({ tonight: null, id: '', arch: null, traits: [], skill: newSkill(), aim: null, aims: [], aimed: 0, people: newPeople(), career: newCareer(), tale: null, spot: null, later: [], told: {}, flags: {}, lead: 0, shade: 0, rush: 0, heist: null, cool: 0, ahead: null, rackets: {}, lines: [], agent: false, kids: [], cheat: false, known: {} });
+const newBits = () => ({ tonight: null, id: '', arch: null, traits: [], skill: newSkill(), aim: null, aims: [], aimed: 0, people: newPeople(), career: newCareer(), tale: null, spot: null, later: [], told: {}, flags: {}, lead: 0, shade: 0, rush: 0, heist: null, cool: 0, ahead: null, rackets: {}, lines: [], agent: false, kids: [], cheat: false, known: {}, charge: null, probation: 0, heat2: 0, cop: false, hits: 0, hitDay: 0, fear: 0, men: [], jail: null, fugitive: false, times: 0, escapes: 0, scored: 0 });
 export function newLife(seed, who = {}) {
   const s = {
     v: 2, seed: seed >>> 0, rng: seed | 0, day: 1, who, clean: 0, roll: 0, quit: false, earned: 0,
@@ -73,11 +75,11 @@ export const loanRate = (s) => perks(s).loan;
 export const maxLoan = (p) => Math.floor(worth(p) * C.LOAN.ltv);
 export const opReady = (s, op) => s.day >= op.start + C.OPS[op.tier].delay;
 export const taxRate = (gross) => C.TAX.find(([top]) => gross <= top)[1];
-export const bustChance = (s, slot) => (C.OPS[s.ops[slot].tier].bust + s.heat[slot] * C.SLOPPY.heat + extraRisk(s, slot)) * cover(s) * mod(s, 'bust') * (s.shade ? .5 : 1);
+export const bustChance = (s, slot) => (C.OPS[s.ops[slot].tier].bust + s.heat[slot] * C.SLOPPY.heat + extraRisk(s, slot)) * cover(s) * heatX(s) * mod(s, 'bust') * (s.shade ? .5 : 1);
 
 /** What still has to be done before bed: any of 'job', 'drug', 'gun'. */
 export function tasks(s) {
-  if (s.quit) return []; // free: no shifts, and a crew makes the runs
+  if (s.quit || s.jail) return []; // free: no shifts, and a crew makes the runs
   const t = [];
   if (job(s) && weekday(s) < 5 && !s.done.job) t.push('job');
   for (const slot of ['drug', 'gun']) if (s.ops[slot] && opReady(s, s.ops[slot]) && !s.done[slot] && hands(s, slot) === null) t.push(slot);
@@ -101,12 +103,12 @@ export function bills(s) {
   if (s.owed) out.push({ name: 'Past due, with late fee', amount: s.owed });
   return out;
 }
-export const billsTotal = (s) => (s.office || s.paidWeek >= week(s) ? 0 : r2(bills(s).reduce((t, b) => t + b.amount, 0)));
+export const billsTotal = (s) => (s.office || s.jail || s.paidWeek >= week(s) ? 0 : r2(bills(s).reduce((t, b) => t + b.amount, 0)));
 export const billsNight = (s) => weekday(s) === 6 && billsTotal(s) > 0;
 
 export const fail = (msg) => { throw new Error(msg); };
 export const need = (s, amount) => { if (!(amount > 0)) fail('Enter an amount above zero.'); if (amount > s.clean) fail(`That needs ${usd(amount)} in clean cash.`); };
-export const away = (s) => { if (s.over) fail('This life is over.'); if (s.casino.inside) fail('Leave the casino first.'); };
+export const away = (s) => { if (s.over) fail('This life is over.'); if (s.casino.inside) fail('Leave the casino first.'); if (s.jail) fail('Not from in here.'); if (s.charge) fail('You are due in court.'); };
 export const feel = (s, d) => { s.mood = Math.max(0, Math.min(100, s.mood + d)); };
 
 // ---- work
@@ -286,11 +288,11 @@ export function sleep(s) {
   for (const slot of ['drug', 'gun']) if (s.ops[slot] && opReady(s, s.ops[slot]) && !s.done[slot] && (s.quit || hands(s, slot) !== null)) {
     const o = C.OPS[s.ops[slot].tier], pay = r2(topDay(s, slot) * quality(Math.max(s.quit ? C.FREEDOM.crew : 0, hands(s, slot) || 0)) * (1 - cut(s))); s.dirty[slot] = r2(s.dirty[slot] + pay); note(s, `Your people handled the ${o.name.toLowerCase()}.`, pay, 'dirty');
   }
-  trainerNight(s); s.meet = null; s.day++; s.done = {}; s.evening = false; s.hours = 0; s.did = []; feel(s, C.HOMES[s.home].mood - drift(s));
+  trainerNight(s); cool(s); s.meet = null; s.day++; s.done = {}; s.evening = false; s.hours = 0; s.did = []; feel(s, C.HOMES[s.home].mood - drift(s));
   s.stats.best = Math.max(s.stats.best, netWorth(s)); checkPolitics(s);
   if (weekday(s) === 0) monday(s);
   if (!s.over) { familyNight(s); stressNight(s); turfNight(s); }
-  if (s.over) return; fightDay(s); { const t = firing(s); if (t) tell(s, { kind: 'say', title: 'Fired', text: `Marge put your things in a box herself. You are not a ${t} any more.`, more: 'Look for work from the Work screen, any evening.' }); }
+  if (s.over || s.jail) return; fightDay(s); { const t = firing(s); if (t) tell(s, { kind: 'say', title: 'Fired', text: `Marge put your things in a box herself. You are not a ${t} any more.`, more: 'Look for work from the Work screen, any evening.' }); }
   if (s.office ? weekday(s) === 5 && rand(s) < 0.3 : (weekday(s) === 2 || weekday(s) === 5) && rand(s) < 0.4) {
     const ids = Object.keys(C.EVENTS).filter((k) => { const e = C.EVENTS[k]; return !(e.once && s.seen.includes(k)) && !(e.noPet && s.pet) && !(e.partner && !s.partner) && level(s) >= (e.min || 0) && level(s) <= (e.max ?? 99) && s.seen.at(-1) !== k; });
     s.event = ids[Math.floor(rand(s) * ids.length)] || null; if (s.event) s.seen.push(s.event); if (s.seen.length > 40) s.seen = [...new Set(s.seen)];
@@ -315,7 +317,7 @@ function monday(s) {
     } else if (hit) {
       const fine = fineFor(s, slot);
       note(s, () => `Busted. The ${o.name.toLowerCase()} money is gone and a ${usd(fine)} fine lands on Sunday's bills.`, -s.dirty[slot], 'bad');
-      tell(s, { kind: 'caught', op: o.name, lost: s.dirty[slot], fine, gone: strip(s) }); s.dirty[slot] = 0; s.court += fine; caught(s);
+      const years = opYears(s, slot); tell(s, { kind: 'caught', op: o.name, lost: s.dirty[slot], fine, gone: strip(s) }); s.dirty[slot] = 0; s.court += fine; caught(s, `Running ${o.name.toLowerCase()}`, years);
     } else note(s, () => `The police passed over your ${o.name.toLowerCase()} this week. The odds were ${pct(chance)}.`);
     s.heat[slot] = 0;
   }
@@ -325,5 +327,5 @@ function monday(s) {
     if (s.clean >= due) { s.clean = r2(s.clean - due); note(s, `Interest on the ${d.name.toLowerCase()} loan.`, -due, 'loan'); }
     else { s.props = s.props.filter((x) => x !== p); feel(s, -15); note(s, `Missed the interest. The bank took the ${d.name.toLowerCase()}.`, 0, 'bad'); }
   }
-  rentMonday(s); marketMonday(s); racketMonday(s); kinMonday(s); peopleMonday(s); s.shade = 0; s.rush = 0; // favours run out on Monday, after its takings and raids are settled
+  rentMonday(s); marketMonday(s); racketMonday(s); crewMonday(s); kinMonday(s); peopleMonday(s); fugitiveMonday(s); s.shade = 0; s.rush = 0; // favours run out on Monday, after its takings and raids are settled
 }

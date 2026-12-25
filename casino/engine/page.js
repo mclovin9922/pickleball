@@ -1,6 +1,7 @@
 // Your page: one post a day, followers, sponsors, and what happens when the wrong post goes viral. No DOM.
 import * as C from './config.js';
 import { r2, rand, note, away, fail, week } from './life.js';
+import { opYears } from './law.js';
 import { caught, tell } from './fate.js';
 import { incomeBoost } from './family.js';
 import { strip } from './trade.js';
@@ -23,8 +24,8 @@ export function post(s, risky) {
   const text = lines[Math.floor(rand(s) * lines.length)];
   g.last = s.day; g.posts = [{ day: s.day, text, gain, viral, busted, likes: Math.round((g.followers + 2 * gain) * (.2 + rand(s) * .5) * (viral ? 9 : 1)) + 1 }, ...g.posts].slice(0, 12);
   if (busted) {
-    const slot = ops[Math.floor(rand(s) * ops.length)], o = C.OPS[s.ops[slot].tier], lost = s.dirty[slot];
-    s.ops[slot] = null; s.heat[slot] = 0; s.dirty[slot] = 0; const gone = strip(s); s.fines = { amount: (s.fines?.amount || 0) + o.fine, weeks: P.fineWeeks }; caught(s);
+    const slot = ops[Math.floor(rand(s) * ops.length)], o = C.OPS[s.ops[slot].tier], lost = s.dirty[slot], years = opYears(s, slot);
+    s.ops[slot] = null; s.heat[slot] = 0; s.dirty[slot] = 0; const gone = strip(s); s.fines = { amount: (s.fines?.amount || 0) + o.fine, weeks: P.fineWeeks }; caught(s, `Running ${o.name.toLowerCase()}`, years);
     note(s, `Your post went viral, and the police saw it. The ${o.name.toLowerCase()} operation is shut down.`, -lost, 'bad');
     tell(s, { kind: 'raid', op: o.name, lost, fine: o.fine, gone });
   } else note(s, `${viral ? 'Your post went viral' : 'Posted to your page'}. ${gain.toLocaleString('en-US')} new followers.`, 0, viral ? 'good' : 'home');

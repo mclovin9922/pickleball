@@ -26,7 +26,7 @@ export function takeTurf(s, id) {
 
 // ---- raids on the compound
 /** The chance of a raid in a week. Nobody bothers with a small operation. */
-export const raidChance = (s) => (!s.ops.drug || s.trade.size < U.from ? 0 : Math.min(.9, (U.raid.base + U.raid.each * s.turf.own.length + (s.turf.grudge ? U.raid.grudge : 0)) * stepOf(s, 'eyes').raid));
+export const raidChance = (s) => (!s.ops.drug || s.day < s.fear || s.trade.size < U.from ? 0 : Math.min(.9, (U.raid.base + U.raid.each * s.turf.own.length + (s.turf.grudge ? U.raid.grudge : 0)) * stepOf(s, 'eyes').raid));
 export const holdOdds = (s) => odds(defence(s), s.raid.str);
 export function turfNight(s) {
   if (s.raid || !weekday(s) || rand(s) >= raidChance(s) / 6) return;

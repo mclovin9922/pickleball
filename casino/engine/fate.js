@@ -4,6 +4,7 @@ import * as C from './config.js';
 import { law } from './politics.js';
 import { scandal } from './world.js';
 import { mod } from './self.js';
+import { book } from './law.js';
 import { worth } from './estate.js';
 import { shortValue } from './market.js';
 import { kidSkill } from './kin.js';
@@ -21,7 +22,7 @@ export function strains(s) {
 /** Queues something the player must see. Several in one night are shown in turn. */
 export function tell(s, a) { if (!s.alert) { s.alert = a; return; } let x = s.alert; while (x.then) x = x.then; x.then = a; }
 /** Being busted: a hard knock to mood, and stress that takes real rest to clear. */
-export function caught(s) { const c = X.caught; s.record++; if (s.office) scandal(s, 15); feel(s, -c.mood); s.stress = Math.max(s.stress, Math.min(c.cap, s.stress + c.stress * mod(s, 'stress'))); }
+export function caught(s, name, years) { if (years) book(s, name, years); const c = X.caught; s.record++; if (s.office) scandal(s, 15); feel(s, -c.mood); s.stress = Math.max(s.stress, Math.min(c.cap, s.stress + c.stress * mod(s, 'stress'))); }
 export function stressNight(s) {
   for (const [, d] of strains(s)) feel(s, d);
   const was = s.stress;

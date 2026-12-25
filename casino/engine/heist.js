@@ -1,6 +1,7 @@
 // One big job at a time: pick it, plan it over days, bring people you know, then do it by hand. No DOM.
 import { r2, rand, note, need, away, fail, feel, usd, hoursLeft, hoursMax, spend, tasks } from './life.js';
 import { caught } from './fate.js';
+import { YEARS } from './law.js';
 import { add, learn, odds, mod } from './self.js';
 import { PEOPLE, trustOf, sway, known, rats } from './people.js';
 
@@ -39,13 +40,13 @@ export function enlist(s, k) {
 export const share = (s) => 1 - RULE.cut * s.heist.crew.length;
 export const canGo = (s) => !!s.heist && (s.heist.did.scout || 0) > 0 && (s.heist.did.kit || 0) > 0 && !tasks(s).length && !s.evening;
 /** How the night ends. `score` is the average of its games; planning makes up the rest. */
-export const verdict = (s, score) => .55 * score + ready(s);
+export const verdict = (s, score) => .55 * score + ready(s) - (s.heat2 || 0) / 1000;
 export function pull(s, score) {
   away(s); if (!canGo(s)) fail('You are not ready.'); const j = s.heist, x = HEISTS[j.id], v = verdict(s, score), rat = j.crew.find((k) => rats(s, k)), end = v >= RULE.clean && !rat ? 'clean' : v >= RULE.messy ? 'messy' : 'caught';
   const got = end === 'caught' ? 0 : r2(x.take * share(s) * (end === 'clean' ? 1 : RULE.share)), fine = Math.round(x.take * .08);
   s.heist = null; s.cool = s.day + RULE.rest; s.evening = true; s.hours = hoursMax(s); learn(s, 'nerve', end === 'caught' ? .3 : .9); s.stats.heists = (s.stats.heists || 0) + (got ? 1 : 0);
   for (const k of j.crew) sway(s, k, end === 'caught' ? -25 : 10);
   if (got) { s.dirty.loose = r2(s.dirty.loose + got); feel(s, 20); if (end === 'messy') s.stress = Math.min(95, s.stress + 15 * mod(s, 'stress')); note(s, `${x.name}: ${end === 'clean' ? 'in and out, and nobody knows' : 'alarms, broken glass, and some of the money'}.`, got, 'dirty'); }
-  else { s.court += fine; caught(s); note(s, () => `${x.name} went wrong. It is on your record, with a ${usd(fine)} fine on Sunday's bills.`, 0, 'bad'); }
+  else { s.court += fine; caught(s, x.name, YEARS[j.id]); note(s, () => `${x.name} went wrong. It is on your record, with a ${usd(fine)} fine on Sunday's bills.`, 0, 'bad'); }
   return { end, got, fine, rat, crew: j.crew };
 }

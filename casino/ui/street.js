@@ -1,14 +1,15 @@
 // The street, drawn for whichever district the player lives in. Units: a person is about 118 tall, a door 104.
 import { HOMES } from '../engine/config.js';
 import { job } from '../engine/life.js';
+import { yard, JPLACE, JWIDTH } from './jail.js';
 
 export const H = 420, FEET = 384, G = 354; // world height, where people stand, foot of the buildings
 export const PLACE = { crime: 92, home: 292, casino: 640, work: 986, bank: 1226, box: 1446, property: 1650 };
 /** Where a place stands. The government road has no gym, so its last building sits closer in. */
-export const placeOf = (s, k) => (s.office && k === 'property' ? 1450 : PLACE[k]);
+export const placeOf = (s, k) => (s.jail ? JPLACE[k] ?? JPLACE.cell : s.office && k === 'property' ? 1450 : PLACE[k]);
 const LOT = { studio: 150, house: 214, duplex: 226, building: 224 }, LOTS = 1556;
 const shown = (s) => s.props.filter((p) => LOT[p.type]).slice(0, 10);
-export const worldWidth = (s) => s.office ? 1728 : LOTS + Math.max(250, shown(s).reduce((t, p) => t + LOT[p.type], 0)) + 50;
+export const worldWidth = (s) => s.jail ? JWIDTH : s.office ? 1728 : LOTS + Math.max(250, shown(s).reduce((t, p) => t + LOT[p.type], 0)) + 50;
 
 const rect = (x, y, w, h, f, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${extra}/>`;
 const path = (d, f, extra = '') => `<path d="${d}" fill="${f}" ${extra}/>`;
@@ -96,6 +97,7 @@ const GOV = {
 const domes = (W) => many(Math.ceil(W / 520), (i) => { const x = 420 + i * 520; return rect(x - 90, G - 130, 180, 130, '#7d8790') + path(`M${x - 46} ${G - 160}q46-84 92 0z`, '#7d8790') + rect(x - 52, G - 162, 104, 34, '#7d8790') + rect(x - 2, G - 224, 4, 26, '#7d8790'); }) + path(`M846 ${G}V${G - 236}l9-18 9 18V${G}z`, '#8b949b');
 /** The scenery from 0 to W. The camera is the viewBox, set by the caller. `ready` lists unfinished tasks. */
 export function street(s, W, light, ready) {
+  if (s.jail) return yard(s, W, light);
   const gov = s.office, bad = s.era?.kind === 'chains'; D = gov ? CAPITAL : DISTRICT[s.home]; sky = light; const L = LIGHT[light]; lit = L.lit;
   const [a, b] = D.sky[light], j = job(s), go = (id, label, art) => `<a data-act="go" data-v="${id}" role="button" tabindex="0" aria-label="${label}"><g class="hot">${art}</g></a>`;
   let far = '', near = '';

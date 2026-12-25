@@ -16,6 +16,9 @@ import * as Tf from './turf.js';
 import * as Rk from './racket.js';
 import * as St from './story.js';
 import * as Cr from './career.js';
+import * as Lw from './law.js';
+import * as Pr from './prison.js';
+import * as Sc from './score.js';
 
 /** Bets every dirty dollar once on baccarat banker, in equal hands within the house limit. */
 export function launder(s) {
@@ -82,19 +85,33 @@ export const BOTS = {
   } },
   free: { name: 'Crime, quits at $100,000, steady stocks', day(s) { crime(s); if (L.canQuit(s)) L.quitJob(s); if (s.market && spare(s) > 50) L.buyStock(s, 'RENT', L.r2(spare(s))); } },
 };
+/** Takes the deal, or fights when there is no deal. */
+const court = (s) => { if (Lw.lenient(s)) return Lw.trial(s, 'probation'); const k = ['best', 'sharp', 'court'].find((x) => s.clean >= Lw.lawyerCost(s, x)); return s.charge.life || Lw.walkOdds(s, k) > .4 ? Lw.trial(s, 'fight', k) : Lw.trial(s, 'plead'); };
+/** One season inside: quiet when there is a date to leave, up the ladder and out through the wall when there is not. */
+export function serve(s, skill) {
+  const j = s.jail, best = (t, ok) => Object.keys(t).filter(ok).at(-1); s.alert = null; if (!j.life) { Pr.quietYear(s); return; }
+  while (s.jail && j.acts && !j.hole) {
+    if (Pr.riotReady(s)) Pr.riot(s, skill); else if (j.watch > 45) Pr.behave(s); else if (Pr.canLead(s)) Pr.settleBoss(s, skill);
+    else if (j.leader && j.shivs < Pr.PLAN.shivs) Pr.doHustle(s, 'shiv', skill); else if (j.allies < Pr.PLAN.allies) Pr.befriend(s); else if (Pr.foeOf(s) && Pr.strength(s) >= Pr.foeOf(s)[1]) Pr.settleBrawl(s, skill);
+    else Pr.doHustle(s, best(Pr.HUSTLE, (k) => j.infamy >= Pr.HUSTLE[k].fame), skill);
+    if (s.jail && j.leader && !j.keys && Sc.cash(s) >= Pr.PLAN.keys) Pr.buyKeys(s);
+  }
+  if (s.jail) Pr.lightsOut(s);
+}
 /** One day for a bot: work, live, act, settle up, sleep. Returns false once the life is over. */
 export function botDay(s, bot, skill) {
-  if (s.sharkOffer) D.answerShark(s, true); if (s.over) return false;
-  while (s.jailed.length) B.answerRunner(s, spare(s) > s.jailed[0].cost); if (s.raid) Tf.settleRaid(s);
+  if (s.sharkOffer) D.answerShark(s, true); if (s.over) return false; s.alert = null;
+  const law = () => { if (s.charge) court(s); return !!s.jail; }; if (law()) { serve(s, skill); return !s.over; } if (s.fugitive && spare(s) > Lw.PAPERS) Lw.newPapers(s);
+  while (s.jailed.length) B.answerRunner(s, spare(s) > s.jailed[0].cost); if (s.raid) Tf.settleRaid(s); if (law()) return true;
   if (s.shark && spare(s) > s.shark.owe) D.payShark(s, s.shark.owe);
   if (s.offer) E.answerDeal(s, true); if (s.matter) { const q = Q.matterText(s); Q.answerMatter(s, !q.a[1] || spare(s) > q.a[1]); }
   if (s.box.card) Bx.settleFight(s); if (Bx.hunted(s)) Bx.settleHunt(s, .8);
   const step = F.wantsAsking(s); if (step === 'marry') F.marry(s, true); else if (step) F.haveKid(s, 'Micah');
   if (s.tale) { const all = St.choices(s, s.tale), i = all.findIndex((c) => !c.off); St.choose(s, s.tale, i < 0 ? all.length - 1 : i); }
-  if (Cr.canRise(s)) Cr.promote(s);
+  if (law()) return true; if (Cr.canRise(s)) Cr.promote(s);
   if (s.event) L.answer(s, s.clean > 400 - C.EVENTS[s.event].a[1] || C.EVENTS[s.event].a[1] >= 0 ? /* can afford it */ 'a' : 'b');
   const task = () => { for (const t of L.tasks(s)) t === 'job' ? L.work(s, skill) : L.runOp(s, t, skill); };
-  task(); BOTS[bot].day(s); task();
+  task(); BOTS[bot].day(s); if (law()) return true; task();
   P.post(s, false);
   const p = s.partner, idle = s.day - s.social;
   const can = (id) => { const e = C.EVENINGS[id], c = L.eveningCost(s, e); return !(s.evening || s.did.includes(id) || e.hours > L.hoursLeft(s) || (e.partner && !p) || (e.pet && !s.pet) || (e.kid && !s.kid) || s.home < (e.home || 0) || (e.weekly && s.weekly[id] === L.week(s)) || (e.weekend && L.weekday(s) < 5) || (c && c * 4 > spare(s))); };

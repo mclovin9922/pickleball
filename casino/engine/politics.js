@@ -61,7 +61,7 @@ function accuse(s) { s.matter = { kind: 'accuse', line: Math.floor(rand(s) * P.a
 
 // ---- the race
 export const raceCost = (s) => price(s, R.records[standing(s)].cost);
-export const canRun = (s) => !!s.pol && !s.era && !s.office && !s.pol.run && s.pol.laws.length >= R.laws && s.pol.influence >= P.max;
+export const canRun = (s) => !!s.pol && !s.fugitive && !s.era && !s.office && !s.pol.run && s.pol.laws.length >= R.laws && s.pol.influence >= P.max;
 export const winOdds = (polls) => Math.max(.02, Math.min(.97, .5 + (polls - 50) / 50));
 export function run(s) {
   away(s); inside(s); if (!canRun(s)) fail(`You need ${R.laws} laws and ${P.max} influence.`);

@@ -17,7 +17,7 @@ export const canRise = (s) => { const n = nextRank(s); return !!n && !!job(s) &&
 export function promote(s) { away(s); if (!canRise(s)) fail('Not yet.'); s.career.rank++; feel(s, 18); note(s, `Promoted: ${rankOf(s).name.toLowerCase()}.`, 0, 'good'); return rankOf(s); }
 /** The boss has had enough. Checked every night. */
 export function firing(s) { if (!job(s) || trustOf(s, 'boss') > 3) return false; const t = job(s).title.toLowerCase(); lose(s); feel(s, -20); note(s, `Fired from the ${t} job.`, 0, 'bad'); return t; }
-function lose(s) { payday(s); s.roll = 0; s.career = { ...newCareer(), hunted: s.career.hunted }; s.people.boss.trust = 45; }
+export function lose(s) { payday(s); s.roll = 0; s.career = { ...newCareer(), hunted: s.career.hunted }; s.people.boss.trust = 45; }
 /** An evening hour of asking around. Brains and what you have done before decide how good the offer is. */
 export function lookForWork(s) {
   away(s); if (s.quit || s.office) fail('You are done with bosses.'); if (tasks(s).length) fail('After today’s work.'); if (s.career.hunted === week(s)) fail('You asked everywhere this week.'); if (s.evening || hoursLeft(s) < 1) fail('Everything is shut.');
