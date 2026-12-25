@@ -22,7 +22,7 @@ export const acted = (s, k) => s.pol.acts[k] === week(s);
 
 /** Opens politics once you are rich and known enough. It never closes again. */
 export function checkPolitics(s) {
-  if (s.pol || !s.quit || netWorth(s) < P.worth || level(s) < P.level) return;
+  if (s.pol || s.saga || !s.quit || netWorth(s) < P.worth || level(s) < P.level) return;
   s.pol = { influence: 0, laws: [], bill: null, acts: {}, gift: week(s), run: null };
   note(s, 'The capital has noticed you. Politics is open.', 0, 'good');
   tell(s, { kind: 'say', good: true, title: 'A car from the capital', text: 'A senator would like a word. Then so would four others. With this much money and a name people know, you can start buying influence.', more: 'Politics is open. Pass three laws, reach 100 influence, and you can run for president.' });
@@ -64,6 +64,7 @@ export const raceCost = (s) => price(s, R.records[standing(s)].cost);
 export const canRun = (s) => !!s.pol && !s.fugitive && !s.era && !s.office && !s.pol.run && s.pol.laws.length >= R.laws && s.pol.influence >= P.max;
 export const winOdds = (polls) => Math.max(.02, Math.min(.97, .5 + (polls - 50) / 50));
 export function run(s) {
+  if (s.saga) fail('In this life, presidents are chosen by the Table.');
   away(s); inside(s); if (!canRun(s)) fail(`You need ${R.laws} laws and ${P.max} influence.`);
   const r = R.records[standing(s)]; pay(s, raceCost(s), 'Announced it on the courthouse steps. You are running for president.');
   s.pol.run = { polls: r.polls, left: R.weeks, rallies: 0, ads: false, asks: [] };

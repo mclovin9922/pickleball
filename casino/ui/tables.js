@@ -1,7 +1,8 @@
 // The casino floor. Each game is a table you put chips on, then one button plays it. Money only moves in engine/casino.js.
 import * as K from '../engine/casino.js';
-import { SLOT, HOMES, NUMBER } from '../engine/config.js';
+import { SLOT, NUMBER } from '../engine/config.js';
 import { usd, r2, dirtyTotal } from '../engine/life.js';
+import { quarter, areaOf } from '../engine/saga.js';
 import * as H from './house.js';
 import { wheel, angleFor, cards, symbol, chip, pile, short } from './art.js';
 
@@ -75,7 +76,7 @@ function baccarat(s) {
 const IDS = SLOT.symbols.map((x) => x.id), near = (id, d) => IDS[(IDS.indexOf(id) + d + IDS.length) % IDS.length], sym = (id) => `<div>${symbol(id)}</div>`;
 function slotsView(s) {
   const r = T.res, win = r?.back && !T.busy && !sum(bets());
-  return `<div class="slot"><div class="cab"><div class="marquee">${HOMES[s.home].casino}</div><div class="reels ${win ? 'paid' : ''}" id="reels">${T.reels.map((x) => `<div class="reel"><div class="strip">${sym(near(x, -1))}${sym(x)}${sym(near(x, 1))}</div></div>`).join('')}<i class="line"></i></div><div class="meter"><span>Bet</span><b>${usd(sum(bets()) || sum(T.last.slots))}</b><span>Win</span><b class="${win ? 'lit' : ''}">${usd(win ? r.back : 0)}</b></div></div>
+  return `<div class="slot"><div class="cab"><div class="marquee">${quarter(s).casino}</div><div class="reels ${win ? 'paid' : ''}" id="reels">${T.reels.map((x) => `<div class="reel"><div class="strip">${sym(near(x, -1))}${sym(x)}${sym(near(x, 1))}</div></div>`).join('')}<i class="line"></i></div><div class="meter"><span>Bet</span><b>${usd(sum(bets()) || sum(T.last.slots))}</b><span>Win</span><b class="${win ? 'lit' : ''}">${usd(win ? r.back : 0)}</b></div></div>
    <div class="pays">${[3, 2].map((n) => SLOT.symbols.map((x) => { const v = n === 3 ? x.pay : x.pair; return `<span class="${win && r.reels.filter((y) => y === x.id).length === n ? 'lit' : ''} ${v ? '' : 'none'}"><i>${symbol(x.id).repeat(n)}</i><b>${v ? v + 'x' : 'No pay'}</b></span>`; }).join('')).join('')}</div></div>${message(s, sum(bets()) ? 'Ready to pull.' : 'Tap chips to set your bet.')}${rail(s)}`;
 }
 function warView(s) {
@@ -89,8 +90,8 @@ const purse = (s) => ({ d: dirtyTotal(s), chips: s.casino.chips, clean: s.clean 
 
 export function floor(s) {
   if (s.casino.bj && !s.casino.bj.over) T.game = 'blackjack'; if (s.casino.war) T.game = 'war'; if (s.casino.run) T.game = s.casino.run.kind; for (const [k, [, l]] of Object.entries(GROUPS)) if (l.includes(T.game)) T.group = k;
-  const h = HOMES[s.home], p = T.hold || purse(s), up = r2(K.upTonight(s) + (T.hold ? p.d + p.chips + p.clean - K.bankroll(s) : 0)); if (!T.hold && !locked(s)) T.rake = K.rakeback(r2(s.table + p.d + p.chips + p.clean - s.casino.start)); const side = T.game === 'blackjack' ? `, side bets ${usd(K.sideMax(s))}` : '';
-  return `<div class="floor d${s.home}"><header class="top"><div class="sign"><b>${h.casino}</b><span>Limit ${usd(cap(s))}${side}${T.game === 'roulette' ? ' inside, same again outside' : ''}</span>${!s.cheat && up > 0 ? `<span class="${up > K.watchLine(s) * .7 ? 'hot' : ''}">Up ${usd(up)} tonight. They step in at ${usd(K.watchLine(s))}</span>` : T.rake ? `<span>Rakeback Monday ${usd(T.rake)}</span>` : ''}</div>
+  const h = quarter(s), p = T.hold || purse(s), up = r2(K.upTonight(s) + (T.hold ? p.d + p.chips + p.clean - K.bankroll(s) : 0)); if (!T.hold && !locked(s)) T.rake = K.rakeback(r2(s.table + p.d + p.chips + p.clean - s.casino.start)); const side = T.game === 'blackjack' ? `, side bets ${usd(K.sideMax(s))}` : '';
+  return `<div class="floor d${areaOf(s)}"><header class="top"><div class="sign"><b>${h.casino}</b><span>Limit ${usd(cap(s))}${side}${T.game === 'roulette' ? ' inside, same again outside' : ''}</span>${!s.cheat && up > 0 ? `<span class="${up > K.watchLine(s) * .7 ? 'hot' : ''}">Up ${usd(up)} tonight. They step in at ${usd(K.watchLine(s))}</span>` : T.rake ? `<span>Rakeback Monday ${usd(T.rake)}</span>` : ''}</div>
     <div class="cash"><div class="dirt ${p.d ? '' : 'none'}"><span>Dirty</span><b class="num">${usd(p.d)}</b></div><div><span>Chips</span><b class="num">${usd(p.chips)}</b></div><div><span>Clean</span><b class="num">${usd(p.clean)}</b></div></div>
     <button class="out" data-act="leave" ${locked(s) ? 'disabled' : ''}>Cash out</button></header>
    <nav aria-label="Games">${T.game === 'lobby' ? '<b class="pickone">Pick a game</b>' : ['lobby', ...GROUPS[T.group][1]].map((k) => `<button data-act="game" data-v="${k}" ${T.game === k ? 'aria-current="page"' : ''} ${locked(s) && T.game !== k ? 'disabled' : ''}>${k === 'lobby' ? 'All games' : GAMES[k]}</button>`).join('')}</nav>
@@ -174,7 +175,7 @@ function sheet(title, body) {
 function spinView(s, b, r, from) {
   const el = document.createElement('div'), col = K.colour(r.n), net = r2(r.back - r.total), pocket = -angleFor(r.n), again = K.bankroll(s) >= r.total && !K.shownOut(s);
   const on = Object.entries(b).sort((x, y) => y[1] - x[1]), ride = (list) => list.slice(0, 5).map(([k, x]) => `<span class="${K.returns(k, r.n) ? 'yes' : ''}">${chip(x)}${label(k)}</span>`).join('') + (on.length > 5 ? `<span>+${on.length - 5} more</span>` : '');
-  el.className = `spinview d${s.home}`; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Roulette wheel');
+  el.className = `spinview d${areaOf(s)}`; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Roulette wheel');
   el.innerHTML = `<div class="wheelroom"><div class="cam">${wheel(0, true)}</div></div><div class="call"><div class="riding">${ride(on)}</div><div class="verdict" aria-live="assertive"></div><div class="foot"></div></div>`;
   document.body.append(el); el.querySelectorAll('[data-n]').forEach((x) => x.classList.toggle('mine', Object.keys(b).some((k) => b[k] && K.isInside(k) && K.returns(k, +x.dataset.n))));
   const rotor = el.querySelector('.spin'), ball = el.querySelector('.ball'), end = 6600, land = 5300, goal = -pocket + 720, w0 = from === null ? 0 : angleFor(from), total = goal - w0;

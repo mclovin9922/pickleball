@@ -180,8 +180,13 @@ This replaces the V1 spec's economy.
 `chapters.html` is the same game with `data-saga` on `#app`. It has its own save slot (`clean-money-chapters`) and sets `s.saga`; without that flag every hook in the shared engine does nothing, so `index.html` plays as before. To publish it, serve `chapters.html` as `index.html`.
 
 - **Calendar:** 2 weeks a season, 4 seasons a year (56 days), starting at 21. Seasons change odds through `mod()`. Children age on the same calendar.
-- **Chapter 1 (The Flats) and 2 (Riverside):** any three of five goals bring the knock; one can be bought. Then path, test, house, people, plan, and the jump (`engine/saga.js`, `engine/memories.js`, `ui/saga.js`). Chapter 2 ends by choosing a specialty. Chapter 3 is not built.
-- **Paths:** kingpin (with planned contracts), tycoon, athlete, celebrity, thief, high roller. Each has its own chapter 2 goals and wakes up with something running.
-- **Pace:** scripted players knock around week 5 to 9 and finish chapter 2 around week 14 to 39, slowest on the celebrity path.
+- **Six chapters:** The Flats, Midtown, Riverside, The Heights, Crown Point, the island. Any three of five goals bring the knock; one can be bought. Then path or specialty, test, headquarters, people, plan, and a jump of 7 to 9 years (`engine/saga.js`, `engine/memories.js`, `ui/saga.js`). Homes are a free choice; the headquarters is the gate and sets the betting limit.
+- **Paths (`engine/paths.js`):** nine, each with three specialties of three stages: pick jobs, plan them, then do them yourself, pay, send someone, use a secret or ask a friend (`engine/ops.js`). Stage two adds a team who hide things; stage three adds five powers to keep happy.
+- **Chapter 6 (`engine/table.js`):** thirteen countries, six others at the Table, and your health as the clock. Endings: `throne`, `free`, `passed`, `chair`, then an epilogue. An heir starts in the Flats with the fortune in trust.
+- **Pace:** 27 scripted lives, one per specialty, all reached the Table after 22 to 53 weeks played and won it after 32 to 63.
+
+## Rooms
+
+The walk-up is a room, not a dashboard (`ui/room.js`), and every building on the street has an inside (`ui/places.js`). Objects in a room open the panels; `WHERE` says which building a panel belongs to, and `ACT.go` in `ui/main.js` walks there first. What is in your pocket (bills, contacts, your page, you) opens anywhere. Prison, the run and the presidency keep their own screens. Homes above the walk-up still use the street screen.
 - **Prison:** one day inside is a season outside.
 - **Roulette:** 48 to 1, but 12 numbers a spin at most. Riverside limits are $2,500 to $7,500 by house.

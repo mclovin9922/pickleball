@@ -47,7 +47,7 @@ export function marry(s, yes) {
   Object.assign(p, { married: true, since: s.day, level: level(s), floor: Math.min(level(s), held(s)), bond: Math.min(100, p.bond + 15) }); feel(s, 25);
   note(s, `Married ${p.name}.`, 0, 'good');
 }
-export const kidLook = (s) => { const a = s.who, b = s.partner.look, of = (k) => (rand(s) < .5 ? a : b)[k]; return { build: 'lean', skin: of('skin'), hairColor: of('hairColor'), hair: of('hair'), top: of('top'), extra: 'none' }; };
+export const kidLook = (s) => { const a = s.who, b = s.partner.look, of = (k) => (rand(s) < .5 ? a : b)[k]; return { build: 'lean', skin: of('skin'), hairColor: rand(s) < .5 ? s.saga?.hair || a.hairColor : b.hairColor, hair: of('hair'), top: of('top'), extra: 'none' }; };
 export function haveKid(s, name) {
   away(s); if (nextStep(s) !== 'kid') fail('Not yet.');
   s.kid = { name, born: s.day, look: kidLook(s) }; s.partner.level = level(s); s.partner.floor = Math.min(level(s), held(s)); feel(s, 25); note(s, `${name} was born.`, 0, 'good');

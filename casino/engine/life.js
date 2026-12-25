@@ -20,7 +20,7 @@ import { newTurf, turfNight } from './turf.js';
 import { checkPolitics, politicsMonday } from './politics.js';
 import { worldMonday } from './world.js';
 import { eraMonday } from './era.js';
-import { homeOf, sagaMonday, sagaMorning } from './saga.js';
+import { homeOf, sagaMonday, sagaMorning, upgradeSaga } from './saga.js';
 import { firmValue, dealValue, empireMonday, upkeep, level, perks } from './empire.js';
 
 export const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
@@ -155,7 +155,7 @@ export function quitJob(s) {
 /** Move to a better or cheaper home. The current one's down payment goes towards it. */
 export function moveHome(s, to) {
   away(s);
-  if (s.saga) fail('Moving on takes an invitation.'); const from = C.HOMES[s.home], h = C.HOMES[to] || fail('No such home.'); if (to === s.home) fail('You already live there.');
+  const from = C.HOMES[s.home], h = C.HOMES[to] || fail('No such home.'); if (to === s.home) fail('You already live there.');
   const cost = h.down - from.down; if (cost > 0) need(s, cost);
   s.clean = r2(s.clean - cost); feel(s, to > s.home ? 20 : -15); s.home = to;
   note(s, `Moved to ${h.area}. ${h.line}`, -cost, 'home');
@@ -305,6 +305,7 @@ export function sleep(s) {
 export function milestone(s) { let hit = null; const n = netWorth(s); while (C.MARKS[s.mark] && n >= C.MARKS[s.mark][0]) hit = C.MARKS[s.mark++]; if (hit) note(s, `Worth ${usd(hit[0])}. ${hit[1]}.`, 0, 'good'); return hit; }
 /** Brings a saved life from an older version up to date. */
 export function upgrade(s) {
+  upgradeSaga(s);
   s.record ??= s.log.filter((l) => /^Busted\.|the police saw it/.test(l.text)).length; // older saves kept no count, so read it from the feed
   for (const [k, v] of Object.entries({ home: 0, things: [], buzz: 0, firms: {}, biz: {}, bizq: null, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), box: newBox(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {}, past: false, pol: null, matter: null, office: false, world: null, table: 0, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, era: null, crown: !!s.world?.won, ...newBits() })) s[k] ??= v; s.id ||= `${s.day}-${s.rng}`; s.trade = { ...newTrade(), ...s.trade }; if (s.box.camp) s.box.trainer = true; delete s.box.camp; for (const [k, v] of Object.entries(newBox())) s.box[k] ??= v; if (s.office && (s.ops.drug || s.ops.gun)) shutDown(s); mend(s); flesh(s); return s; }
 function monday(s) {

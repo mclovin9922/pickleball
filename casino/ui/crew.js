@@ -10,7 +10,7 @@ import { portrait } from './avatar.js';
 import { act, meter } from './you.js';
 
 const { usd } = L, pc = (x) => +(x * 100).toFixed(1) + '%';
-export const nice = (n) => (n >= 1e6 ? `$${+(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `$${Math.round(n / 1e3)}K` : usd(n));
+export const nice = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `$${Math.round(n / 1e3)}K` : usd(n));
 export function heist(s, sel) {
   const j = s.heist, wait = (s.cool || 0) - s.day;
   if (!j) {
