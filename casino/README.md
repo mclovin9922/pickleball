@@ -218,3 +218,5 @@ The walk-up is a room, not a dashboard (`ui/room.js`), and every building on the
 - `map/main.js` runs it all. `map/three.js` is a trimmed bundle of the same three.js the pickleball game uses.
 
 Cities keep a fixed layout until the player runs the country; then the home city can be redesigned.
+
+**Rooms and the phone (paper version).** `ui/inside.js` lays out every interior as rooms you walk between: what stands where, which doors lead on, and where you can stand. `ui/props.js` draws the furniture. The phone (`ui/phone.js`) is on every screen and opens the map, Loudr (`engine/social.js`), Kindling (`engine/dating.js`), deliveries, and shortcuts to everything else. Your workplace takes the name of your job's employer; it is only the job fair while you are out of work.

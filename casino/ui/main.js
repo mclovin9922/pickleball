@@ -50,6 +50,8 @@ import { dial, turn } from './dial.js';
 import * as Gd from '../engine/goods.js';
 import { play as playScene } from './scenes.js';
 import { goodPic } from './goods.js';
+import * as In from './inside.js';
+import { phone, phoneIcon, unread } from './phone.js';
 import { interior, enterable, nameOf, whereOf } from './places.js';
 import * as Sh from '../engine/shops.js';
 import * as O from '../engine/ops.js';
@@ -87,8 +89,11 @@ const look = (o = {}) => ({ mood: s.mood, suit: s.things.includes('suit') && !s.
 
 /** Indoors, in the one-room walk-up. `out` means you went through the front door, `at` is the building you are standing in, and `wide` means the feed is open. */
 const inside2 = () => (at && enterable(s) ? at : null), indoors = () => hasRoom(s) && !out && !inside2(), homeAgain = () => { out = false; at = null; me = P0('home'); };
+// ---- the insides of buildings on the paper page: `ins` is where you stand in one, `rmk` which room, `lay` that room worked out
+let ins = null, insAt = null, rmk = '', lay = null, rz1 = 1;
+const place2 = () => inside2() || 'home', roomy = () => PAPER && !!s && !s.jail && !s.office && !s.era && !panel && !s.casino.inside && !!(inside2() || indoors());
 /** Steps out onto the street, from wherever you are. */
-function outdoors(x) { if (x !== undefined) me = x; else if (inside2()) me = Pat(at); else if (indoors()) me = P0('home'); const had = !panel && !at && $('#world'); at = null; out = true; panel = null; if (!had) draw(); else frame(me); }
+function outdoors(x) { if (x !== undefined) me = x; else if (inside2()) me = Pat(at); else if (indoors()) me = P0('home'); const had = !panel && !at && $('#world'); at = null; insAt = null; out = true; panel = null; if (!had) draw(); else frame(me); }
 
 // ---- the street
 function thought() {
@@ -140,6 +145,7 @@ let lit = '';
 function paint() {
   const box = $('.scene'); if (!box) return; lit = sky(); shade();
   const shown = L.tasks(s).includes('job') ? L.job(s) : null;
+  if (roomy()) return paintRoom(box);
   if (inside2()) { box.innerHTML = `${interior(s, box, at, { look: look({ job: at === 'work' ? shown : null, box: at === 'box' ? '#8c2a22' : null }), sky: sky() })}<p class="bubble"><b>${esc(nameOf(s, at))}</b></p>`; return; }
   if (box.classList.contains('apt') && !box.classList.contains('city')) { box.innerHTML = `${room(s, box, { look: look({ job: shown }), sky: sky() })}<p class="bubble">${thought()}</p>`; return; }
   if (inTown()) return paintTown(box);
@@ -165,6 +171,47 @@ function paintTown(box) {
     <p class="bubble">${thought()}</p><div class="quick">${btn('home1', '', 'Home')}${btn('mapview', '', 'Whole town')}</div><div class="quick lens">${`<button data-act="lens" data-v="in" aria-label="Move closer">+</button><button data-act="lens" data-v="out" aria-label="Stand further back">−</button>`}</div>`;
   standBack(view, false); Tn.hang(box);
 }
+/** Draws the room you are in, and puts you in it. */
+function paintRoom(box) {
+  const id = place2(); if (insAt !== id) { insAt = id; rmk = ''; ins = null; } lay = In.layout(s, id, rmk, sky()); rmk = lay.key; ins = ins ? In.settle(lay, ins) : In.entry(lay);
+  const job = L.tasks(s).includes('job') ? L.job(s) : null; rz1 = Math.min(box.clientHeight / In.H, Math.max(box.clientWidth / 410, 1.2)); if (box.clientWidth < 700) rz1 = Math.min(rz1, box.clientWidth / 410);
+  box.classList.add('inner'); box.innerHTML = `${In.scene(s, lay, ins, { sky: sky(), look: look({ job: id === 'home' || id === 'work' ? job : null, box: id === 'box' ? '#8c2a22' : null }) })}<p class="bubble"></p><b class="roomname">${esc(lay.name)}</b><div class="quick">${id === 'home' ? '' : btn('home1', '', 'Home')}${btn('object', 'door', 'Street')}</div>`;
+  $('.room-map').style.setProperty('--z', rz1); reach1(); frameRoom();
+}
+function frameRoom() {
+  const box = $('.scene'), map = $('.room-map'), w = $('#walker2'); if (!w || !ins) return; const vw = box.clientWidth, vh = box.clientHeight, full = lay.W * rz1, x = full <= vw ? (vw - full) / 2 : Math.max(vw - full, Math.min(0, vw / 2 - ins.x * rz1)), y = Math.max(0, (vh - In.H * rz1) * .8);
+  map.style.transform = `translate(${x}px,${y}px)`; w.style.transform = `translate(${(ins.x - 120 * In.SC) * rz1}px,${(ins.y - 220 * In.SC) * rz1}px)`; w.style.zIndex = Math.round(ins.y * 2);
+  const b = $('.bubble'), half = b.offsetWidth / 2, px = ins.x * rz1 + x; b.style.left = Math.max(8, Math.min(vw - half * 2 - 8, px - half)) + 'px'; b.style.top = Math.max(8, y + (ins.y - 156) * rz1 - b.offsetHeight) + 'px'; b.style.setProperty('--tail', Math.max(14, Math.min(half * 2 - 14, px - parseFloat(b.style.left))) + 'px');
+}
+/** The bubble over your head: whatever is within reach, or whatever is on your mind. */
+function reach1() {
+  const b = $('.bubble'), p = In.near(lay, ins), key = p?.id || 'none'; if (!b || b.dataset.key === key) return; b.dataset.key = key; $('.apt-spot.close')?.classList.remove('close'); if (p) $(`.apt-spot.in-${CSS.escape(p.id)}`)?.classList.add('close');
+  b.innerHTML = p ? `<button data-act="object" data-v="${p.id}">${p.leave ? 'Out to the street' : p.door ? `Go in: ${esc(p.label)}` : p.person !== undefined ? 'Say hello' : esc(p.label)}${p.sub && !p.leave ? `<small>${esc(p.sub)}</small>` : ''}</button>` : esc(thought());
+}
+async function walkRoom(to) {
+  const g = $('#me'); if (!g || calm()) { ins = In.settle(lay, to); reach1(); return frameRoom(); } const all = In.route(lay, ins, to), len = all.reduce(([t, a], b) => [t + Math.hypot(b.x - a.x, b.y - a.y), b], [0, ins])[0], speed = Math.max(400, len / 1.3); g.classList.add('walk');
+  for (const p of all) { const a = ins, d = Math.hypot(p.x - a.x, p.y - a.y), t0 = performance.now(), ms = d / speed * 1000; face1(p.x - a.x); if (ms > 4) await new Promise((ok) => { let over = false; const end = () => { if (!over) { over = true; ok(); } }, f = () => { if (over) return; const k = Math.min(1, (performance.now() - t0) / ms); ins = { x: a.x + (p.x - a.x) * k, y: a.y + (p.y - a.y) * k }; frameRoom(); k < 1 ? requestAnimationFrame(f) : end(); }; f(); setTimeout(end, ms + 400); }); ins = p; }
+  g.classList.remove('walk'); reach1(); frameRoom();
+}
+async function strollRoom() {
+  if (busy || !hold || modal.innerHTML) return; busy = true; swallow = hold.x !== undefined; const box = $('.scene'); let last = performance.now();
+  await new Promise((ok) => { const f = (now) => { const el = $('#me'); if (!hold || !el || !roomy()) return ok(); const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
+    let dx = hold.dx || 0, dy = hold.dy || 0; if (hold.x !== undefined) { const r = box.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle($('.room-map')).transform); dx = hold.x - r.left - m.e - ins.x * rz1; dy = hold.y - r.top - m.f - (ins.y - 30) * rz1; if (Math.hypot(dx, dy) < 24) dx = dy = 0; else { if (Math.abs(dx) < Math.abs(dy) * .35) dx = 0; if (Math.abs(dy) < Math.abs(dx) * .35) dy = 0; } }
+    const d = Math.hypot(dx, dy) || 1, st = 300 * dt, a = { x: ins.x + dx / d * st, y: ins.y + dy / d * st * .8 }, can = (x, y) => In.canStand(lay, x, y), to = can(a.x, a.y) ? a : dx && can(ins.x + Math.sign(dx) * st, ins.y) ? { x: ins.x + Math.sign(dx) * st, y: ins.y } : dy && can(ins.x, ins.y + Math.sign(dy) * st) ? { x: ins.x, y: ins.y + Math.sign(dy) * st } : ins;
+    el.classList.toggle('walk', to !== ins); face1(dx); ins = to; reach1(); frameRoom(); requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  $('#me')?.classList.remove('walk'); busy = false;
+}
+/** Goes through a door inside a building. */
+function through(to) { const from = lay.key; rmk = to; ins = null; lay = In.layout(s, place2(), to, sky()); ins = In.entry(lay, from); }
+/** Walks up to something in the room and does what it does. */
+async function reachFor(k) {
+  const id = place2(); let p = In.thing(lay, k);
+  if (!p) { const r1 = k === 'door' ? lay.first : In.roomOf(s, id, k); if (k === 'door') { if (lay.key !== lay.first) return outdoors(); } else if (r1) { for (const q of In.doors(lay, r1)) through(q); draw(); p = In.thing(lay, k); } if (!p) return k === 'door' ? outdoors() : undefined; }
+  await walkRoom(In.foot(lay, p)); if (p.x !== ins.x) face1(p.x - ins.x);
+  if (p.door) { through(p.door); return; } if (p.lines) { said = p.lines[(s.day + Math.round(p.x)) % p.lines.length]; return; } if (p.person !== undefined) { said = In.banter(s, p.person); return; }
+  if (k.startsWith('ev-')) { const e = k.slice(3), q = C.EVENINGS[e]; if (s.did.includes(e)) return toast('You have done that tonight.'); if (!await sure(q.name + '?', `${hrs(q.hours)} of your evening${q.cost ? `, and ${usd(q.cost)}` : ''}. +${q.mood} mood, -${q.stress} stress.`, 'Yes')) return; return ACT.evening(e); }
+  return id === 'home' ? object0(k) : thing2(k);
+}
 let peeked = '';
 /** Puts you on the map and points the camera at you. */
 function frameTown() {
@@ -186,9 +233,9 @@ async function walkTown(to) {
 function doorway() {
   const b = $('.bubble'), d = open1(Tn.near(s, me)), key = d ? d.act + d.v : ''; if (!b || b.dataset.key === key) return; b.dataset.key = key; b.innerHTML = d?.shut ? esc(d.shut) : d ? `<button data-act="${d.act}" data-v="${d.v}">${esc(d.name)}</button>` : thought();
 }
-function say1(text) { const b = $('.bubble'); if (b) { b.dataset.key = 'said'; b.textContent = text; frameTown(); } else toast(text); }
+function say1(text) { const b = $('.bubble'); if (b) { b.dataset.key = 'said'; b.textContent = text; roomy() ? frameRoom() : frameTown(); } else toast(text); }
 async function strollTown() {
-  if (busy || !hold || !$('#walker') || modal.innerHTML) return; busy = swallow = true; const g = $('#me'), box = $('.scene'); let last = performance.now(), gone = 0, walked = false;
+  if (busy || !hold || !$('#walker') || modal.innerHTML) return; busy = true; swallow = hold.x !== undefined; const g = $('#me'), box = $('.scene'); let last = performance.now(), gone = 0, walked = false;
   await new Promise((ok) => { const f = (now) => { if (!hold || !g.isConnected && !$('#me')) return ok(); const el = $('#me'), dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
     let dx = hold.dx || 0, dy = hold.dy || 0; if (hold.x !== undefined) { const r = box.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle($('.town-map')).transform); dx = hold.x - r.left - m.e - me.x * zoom; dy = hold.y - r.top - m.f - (me.y - 50) * zoom; if (Math.hypot(dx, dy) < (far ? 8 : 26)) dx = dy = 0; else { if (Math.abs(dx) < Math.abs(dy) * .35) dx = 0; if (Math.abs(dy) < Math.abs(dx) * .35) dy = 0; } }
     const n = Math.hypot(dx, dy) || 1, st = (far ? 620 : zoom < .7 ? 440 : 340) * (s.flags.kicks ? 1.25 : 1) * dt, a = { x: me.x + dx / n * st, y: me.y + dy / n * st }, can = (x, y) => Tn.canStand(s, x, y), to = can(a.x, a.y) ? a : dx && can(me.x + Math.sign(dx) * st, me.y) ? { x: me.x + Math.sign(dx) * st, y: me.y } : dy && can(me.x, me.y + Math.sign(dy) * st) ? { x: me.x, y: me.y + Math.sign(dy) * st } : me;
@@ -208,9 +255,9 @@ let hold = null, swallow = false;
 const doorAt = (x) => { if (s.jail) { const [k, d] = Object.entries(JPLACE).map(([p, q]) => [p, Math.abs(q - x)]).sort((a, b) => a[1] - b[1])[0]; return d > 85 ? null : [k, JNAME[k]]; } if (s.spot && Math.abs(s.spot.x - x) < 45) return ['spot', St.spotName(s)]; const [k, d] = [...Object.keys(PLACE), ...(s.saga?.ch > 1 ? ['hq'] : [])].filter((p) => !(s.office && p === 'box')).map((p) => [p, Math.abs(placeOf(s, p) - x)]).sort((a, b) => a[1] - b[1])[0]; if (d > 85) return null; const v = { bank: 'stocks', work: s.quit ? 'firms' : 'work', crime: s.office ? 'politics' : 'crime' }[k] || k; return [v, s.office && { politics: 'War Office', home: 'The Residence', firms: 'The Treasury', property: 'Land Registry' }[v] || { crime: 'Side jobs', home: 'Home', casino: Sg.quarter(s).casino, stocks: 'Exchange', firms: 'Your office', work: 'Work', box: 'Boxing gym', property: 'Property office', hq: s.saga && Sg.hqName(s) }[v]]; };
 /** Walks while a finger, the mouse or an arrow key is held, towards that side of the character. */
 async function strollOn() {
-  if (inTown()) return strollTown();
+  if (roomy()) return strollRoom(); if (inTown()) return strollTown();
   if (busy || !hold || !$('#world') || modal.innerHTML) return;
-  busy = swallow = true; const g = $('#me'), box = $('.scene'), bubble = $('.bubble'); g.classList.add('walk'); let last = performance.now(), gone = 0, shown = null, walked = false;
+  busy = true; swallow = hold.x !== undefined; const g = $('#me'), box = $('.scene'), bubble = $('.bubble'); g.classList.add('walk'); let last = performance.now(), gone = 0, shown = null, walked = false;
   await new Promise((ok) => { const f = (now) => {
     if (!hold || !g.isConnected) return ok(); const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
     const vw = box.clientWidth / box.clientHeight * H, W = Math.max(worldWidth(s), vw), cx = Math.max(0, Math.min(W - vw, me - vw / 2)), mid = box.getBoundingClientRect().left + (me - cx) / vw * box.clientWidth, gap = hold.dir ? hold.dir * 99 : hold.x - mid, dir = Math.abs(gap) < 12 ? 0 : Math.sign(gap);
@@ -387,12 +434,14 @@ const P = {
       `${payK}${btn('pay', '', `Pay ${usd(due)}`, s.clean < due, 'main')}${night && s.clean < due ? btn('part', '', s.strikes >= 2 ? 'Let them sell it all' : `Pay ${usd(s.clean)} and take a notice`, false, 'red') : ''}`];
   },
 };
+/** The button that is always there: the phone on the paper page, a menu everywhere else. */
+const pocket = () => { const q = PAPER ? unread(s) : 0; return PAPER ? `<button class="pale menu pocket" data-act="phone" data-v="" aria-label="Phone${q ? `, ${q} new` : ''}">${phoneIcon}<span>Phone</span>${q ? `<i>${q}</i>` : ''}</button>` : '<button class="pale menu" data-act="menu" data-v="">Menu</button>'; };
 function draw() {
   if (s.casino.inside) app.innerHTML = T.floor(s);
-  else if (panel) { const [title, body, foot = ''] = P[panel](); app.innerHTML = `${hud()}<main class="panel"><header>${btn('back', '', 'Back', false, 'pale')}<h2>${title}</h2></header><div class="body">${body}</div>${foot ? `<div class="foot">${foot}</div>` : ''}</main>`; }
-  else if (indoors() || inside2()) { app.innerHTML = `${slim()}<div class="scene apt"></div><div class="low apt-low">${strip()}<div class="go">${primary()}<button class="pale menu" data-act="menu" data-v="">Menu</button></div></div>`; paint(); }
-  else if (inTown()) { app.innerHTML = `${slim()}<div class="scene apt city"></div><div class="low apt-low">${strip()}<div class="go">${primary()}<button class="pale menu" data-act="menu" data-v="">Menu</button></div></div>`; paint(); doorway(); frameTown(); }
-  else { app.innerHTML = `${hud()}<div class="scene"></div><div class="low">${dock()}<div class="news">${goal()}${feed()}</div><div class="go">${primary()}</div></div>`; paint(); }
+  else if (panel) { const [title, body, foot = ''] = P[panel](); app.innerHTML = `${hud()}<main class="panel"><header>${btn('back', '', 'Back', false, 'pale')}<h2>${title}</h2>${PAPER && !s.jail ? pocket() : ''}</header><div class="body">${body}</div>${foot ? `<div class="foot">${foot}</div>` : ''}</main>`; }
+  else if (indoors() || inside2()) { app.innerHTML = `${slim()}<div class="scene apt"></div><div class="low apt-low">${strip()}<div class="go">${primary()}${pocket()}</div></div>`; paint(); }
+  else if (inTown()) { app.innerHTML = `${slim()}<div class="scene apt city"></div><div class="low apt-low">${strip()}<div class="go">${primary()}${pocket()}</div></div>`; paint(); doorway(); frameTown(); }
+  else { app.innerHTML = `${hud()}<div class="scene"></div><div class="low">${dock()}<div class="news">${goal()}${feed()}</div><div class="go">${primary()}${PAPER && !s.jail ? pocket() : ''}</div></div>`; paint(); }
   save();
 }
 
@@ -690,7 +739,7 @@ async function night(v) {
   do { if (v === 'skip' && !s.evening) { s.quiet = true; try { if (s.office) for (const id of ['call', 'stay']) try { L.evening(s, id); } catch { /* not tonight */ } if (!s.evening) L.evening(s, 'rest'); } finally { s.quiet = false; } } L.sleep(s); } while (v === 'skip' && L.weekday(s) && (s.office || L.weekday(s) < 6) && !s.matter && !s.event && !s.offer && !s.over && !s.alert && !s.sharkOffer && !s.charge && !s.jail && !s.raid && !s.jailed.length && !s.box.card && !X.hunted(s) && !F.wantsAsking(s));
   s.hasty = hasty; const rough = spent ? Ck.rough(s, outside) : 0;
   if (s.office && !was) { sel.land = 'home'; panel = null; } else if (!s.office && was && panel === 'politics') panel = null;
-  save(); homeAgain();
+  save(); homeAgain(); if (roomy() || (PAPER && hasRoom(s))) { insAt = 'home'; rmk = 'bed'; ins = { x: 330, y: 420 }; }
   modal.innerHTML = `<div class="night"><h2>${C.DAYS[L.weekday(s)]}</h2><p>${spent ? (outside ? `You wake up on a bench.${rough ? ` ${usd(rough)} is missing.` : ''}` : 'You slept in your shoes.') : s.saga ? Sg.dateAt(s.day) : `Week ${L.week(s)}`}</p></div>`; draw(); await wait(spent ? 2200 : calm() ? 300 : 900); modal.innerHTML = '';
   const news = s.log.filter((l) => l.day === s.day);
   if (news.length && L.weekday(s) === 0 && !s.over) await ask(`<h2>Monday morning</h2><div class="list">${news.slice(0, 8).map((l) => `<div><span>${esc(l.text)}</span>${amt(l.amount, l.kind)}</div>`).join('')}</div>${news.length > 8 ? `<p>${news.length - 8} more in your feed.</p>` : ''}`, [['ok', 'Start the week']]);
@@ -753,7 +802,8 @@ async function thing2(k) { // touching something in a building
   if (k === 'cage') { const d = Math.floor(L.dirtyTotal(s)), q = Sg.quarter(s); if (await ask(`<h2>The cashier</h2><div class="list"><div><span>Clean cash</span><b>${usd(Math.floor(s.clean))}</b></div><div><span>Dirty cash</span><b class="dirty-t">${usd(d)}</b></div><div><span>Most you can bet a round</span><b>${usd(K.maxBet(s))}</b></div></div><p>${d ? `Dirty money buys chips here, and whatever you walk out with is clean. ` : ''}Win more than ${usd(K.maxBet(s) * 40)} in a night and ${q.casino} asks you to leave.</p>`, [['y', 'See every game'], ['n', 'Back', 'pale']]) === 'y') await sit(); }
 }
 /** Touching something in the room. */
-async function object(k) {
+async function object(k) { return roomy() ? reachFor(k) : object0(k); }
+async function object0(k) {
   if (inside2()) return thing2(k);
   const inside1 = async (title, list) => { const v = await choose(title, list); if (!v) return; if (ACT[v]) await ACT[v](''); else await ACT.go(v); }, by = Object.fromEntries(places().map((x) => [x[0], x])), run = L.tasks(s).find((x) => x !== 'job');
   if (k === 'bottle') { const b = Gd.shown(s).bottle; if (await sure(`Open the ${Gd.GOODS[b.k].name.toLowerCase().replace('bottle of ', '')}?`, 'An hour of your evening, and part of your dignity.', 'Open it')) await scene(Vn.openBottle(s, b.id).scene); return; }
@@ -765,7 +815,17 @@ async function object(k) {
   if (k === 'board') { const d = s.dirty, all = Math.floor(L.dirtyTotal(s)), row = (n, x) => (x >= 1 ? `<div><span>${n}</span><b class="dirty-t">${usd(Math.floor(x))}</b></div>` : ''); const v = await ask(`<h2>Under the floor</h2><div class="list">${row('From drugs', d.drug) + row('From guns', d.gun) + row('From everything else', d.loose) || '<div><span>Dust, and a receipt from 1994.</span></div>'}<div class="sum"><span>Dirty cash</span><b>${usd(all)}</b></div></div><p>${all ? 'It has to be washed before it pays for anything. The casino does it chip by chip. A company does it for a cut.' : 'Side jobs would fill it.'}</p>`, [...(all ? [['casino', 'Take it to the casino']] : [['crime', 'Side jobs']]), ['', 'Put the board back', 'pale']]); if (v) await ACT.go(v); }
 }
 const two = (v) => v.split(':'), tools = { ask, save, esc, look };
+let dialed = ''; // a panel opened from the phone goes back to the phone
+/** Takes out the phone, and does whatever it says next. */
+async function handset(first) {
+  const spots = () => { if (!inTown() || !enterable(s)) return places().map(([v, name]) => ({ id: v, go: v, name, here: true })); const from = at ? Pat(at) : out ? me : P0('home'); return Tn.sites(s).filter((q) => q.main || q.firm || q.let).map((q) => ({ id: q.id, name: q.name, go: `${q.act}:${q.v}`, here: at === (q.act === 'enter' ? q.v : whereOf(s, q.v)) || (q.id === 'home' && indoors()), far: Math.hypot(q.x - from.x, q.y - from.y) })).sort((a, b) => a.far - b.far); };
+  const v = await phone({ s, modal, root: app, look, save, toast, handle, ask, towns: spots, date: s.saga ? Sg.dateAt(s.day) : `week ${L.week(s)}` }, first); if (!v) return; const [how, k] = v;
+  if (how === 'do') return ACT[k](''); if (how === 'open') { ready(k); panel = k === 'chapter' && !s.saga ? 'me' : k; dialed = panel; return; }
+  if (how === 'go') { const [a, w] = k.includes(':') ? k.split(':') : ['go', k]; panel = null; return ACT[a](w, true); }
+  if (how === 'cab') { Vn.fare(s); const q = Tn.sites(s).find((x) => x.id === k); panel = null; insAt = null; out = true; at = null; me = { x: q.x, y: q.y + 34 }; toast('He took the bridge. Both ways.'); }
+}
 const ACT = {
+  phone: () => handset(),
   liveweek: async () => {
     if (Sg.waiting(s)) return; const from = s.log.length, was = s.clean, n = Sg.liveWeek(s), news = s.log.slice(from).filter((l) => l.kind === 'bad' || Math.abs(l.amount) >= 50); save(); homeAgain(); panel = null;
     modal.innerHTML = `<div class="night"><h2>${C.DAYS[L.weekday(s)]}</h2><p>${Sg.dateAt(s.day)}</p></div>`; draw(); await wait(calm() ? 200 : 800); modal.innerHTML = '';
@@ -816,7 +876,7 @@ const ACT = {
   ...Object.fromEntries(Object.entries(V.ACTS).map(([k, f]) => [k, async (v) => { const c = V.CHECK[k]?.(s, v); if (c && !await sure(...c)) return; toast(f(s, v)); }])),
   bizopen: () => { panel = 'biz'; sel.biz = 'run'; }, bizup: (v) => { const id = sel.firm, had = s.biz[id]?.auto; Z.improveBiz(s, id, v); toast(!had && s.biz[id].auto ? 'Your manager runs it from here.' : `${C.BIZ.kinds[id].up[v]}: step ${s.biz[id].up[v]}.`); },
   bizauto: (v) => { Z.setAuto(s, sel.firm, !!v); toast(v ? 'Your manager sets the sliders every Monday.' : 'You are back in charge.'); }, bizask: (v) => { const x = Z.answerBiz(s, v); toast(x[0].toUpperCase() + x.slice(1)); }, bizreset: () => { for (const k in C.BIZ.sliders) Z.slide(s, sel.firm, k, 1); },
-  back: () => { panel = panel === 'biz' && !/^firm-/.test(at) ? 'firms' : panel === 'biz' ? null : panel === 'people' ? 'me' : null; }, pick: (v) => { const [k, x] = v.split(':'); sel[k] = x; if (k === 'prop') sel.nth = 0; }, move: (v) => { L.moveHome(s, +v); panel = null; homeAgain(); toast(s.saga ? `Home is ${C.HOMES[s.home].name.replace(/^[AT]\w* /, (x) => x.toLowerCase())} now.` : `Welcome to ${C.HOMES[s.home].area}.`); }, seen: () => { E.beSeen(s); toast('People noticed.'); },
+  back: () => { if (dialed && dialed === panel) { dialed = ''; panel = null; draw(); return handset(); } panel = panel === 'biz' && !/^firm-/.test(at) ? 'firms' : panel === 'biz' ? null : panel === 'people' ? 'me' : null; }, pick: (v) => { const [k, x] = v.split(':'); sel[k] = x; if (k === 'prop') sel.nth = 0; }, move: (v) => { L.moveHome(s, +v); panel = null; homeAgain(); toast(s.saga ? `Home is ${C.HOMES[s.home].name.replace(/^[AT]\w* /, (x) => x.toLowerCase())} now.` : `Welcome to ${C.HOMES[s.home].area}.`); }, seen: () => { E.beSeen(s); toast('People noticed.'); },
   firm: (v) => { E.buyFirm(s, v); toast(`${C.FIRMS[v].name}: yours.`); }, credit: () => E.takeCredit(s, E.creditRoom(s)), uncredit: () => E.payCredit(s, Math.floor(s.clean)), asksellfirm: async (v) => { if (await sure(`Sell one ${C.FIRMS[v].name.toLowerCase()}?`, `A quick sale brings ${usd(Math.round(Z.unitCost(s, v) * C.RESALE.firm))}${s.credit ? ', less what the bank is owed' : ''}.${s.firms[v] === 1 && Z.spent(s, v) ? ' It is your last one, so its upgrades go with it.' : ''}`, 'Sell')) { E.sellFirm(s, v); if (!s.firms[v]) panel = 'firms'; } },
   shark: () => D.payShark(s, Math.floor(s.clean) >= s.shark.owe ? s.shark.owe : Math.floor(s.clean)), propose: async () => { await familyStep(); }, leave1: async () => { const p = s.partner; if (await sure(p.married ? 'Divorce?' : 'Break it off?', p.married ? `${p.name} takes half your clean money and half of everything you own.` : `You and ${p.name} go your own ways.`, p.married ? 'Divorce' : 'End it')) { const x = F.part(s); if (x) D.tell(s, { kind: 'divorce', ...x }); panel = null; } },
   thing: (v) => { const a = E.level(s); E.buyThing(s, v); toast(E.level(s) > a ? `Your Motion rose: ${C.MOTION[E.level(s)].name}.` : `+${C.THINGS[v].motion} Motion.`); }, asksellthing: async (v) => { if (await sure(`Sell the ${C.THINGS[v].name.toLowerCase()}?`, `You get ${usd(C.THINGS[v].cost * C.RESALE.thing)}, and your Motion drops by ${C.THINGS[v].motion}.`, 'Sell')) E.sellThing(s, v); }, page: (v) => { sel.page += +v; sel.thing = Object.keys(C.THINGS)[sel.page * 6]; },
@@ -861,7 +921,7 @@ async function press(el) {
   } catch (e) { if (e instanceof TypeError || e instanceof ReferenceError) console.error(e); toast(e.message); } finally { busy = false; }
 }
 // By position, not target: just after a walk, Chromium can report a touch on the street as landing on <html>.
-const onStreet = (e) => { const r = $('.scene')?.getBoundingClientRect(); return !!r && !modal.innerHTML && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom && !e.target.closest?.('button'); };
+const onStreet = (e) => { const r = $('.scene')?.getBoundingClientRect(); return !!r && !modal.innerHTML && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom && (!e.target.closest?.('button') || !!e.target.closest('.room-map .apt-spot')); };
 const fingers = new Map(); let pinch = null;
 addEventListener('pointerdown', (e) => { if (!$('.town-map') || !onStreet(e)) return; fingers.set(e.pointerId, e); if (fingers.size === 2) { letGo(); const [a, b] = [...fingers.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, v: view }; } });
 addEventListener('pointermove', (e) => { if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, e); if (!pinch || fingers.size < 2) return; const [a, b] = [...fingers.values()], first = pinch.to === undefined; pinch.to = pinch.v * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d; swallow = true; if (first) requestAnimationFrame(() => { if (pinch) { const v = pinch.to; pinch.to = undefined; standBack(v); } }); });
@@ -871,12 +931,13 @@ addEventListener('pointerdown', (e) => { if (pinch) return; swallow = false; if 
 addEventListener('pointermove', (e) => { if (hold && hold.x !== undefined) { hold.x = e.clientX; hold.y = e.clientY; } });
 for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, letGo);
 app.addEventListener('contextmenu', (e) => { if (e.target.closest('.scene')) e.preventDefault(); });
-addEventListener('keydown', (e) => { const go4 = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] }[e.key]; if (go4 && $('#walker') && !modal.innerHTML && !e.target.closest('input')) { e.preventDefault(); keys.add(e.key); steer(); return; } const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (dir && $('#world') && !modal.innerHTML && !hold && !e.target.closest('input')) { e.preventDefault(); hold = { dir }; strollOn(); } });
+addEventListener('keydown', (e) => { const go4 = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] }[e.key]; if (go4 && ($('#walker') || $('#walker2')) && !modal.innerHTML && !e.target.closest('input')) { e.preventDefault(); keys.add(e.key); steer(); return; } const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (dir && $('#world') && !modal.innerHTML && !hold && !e.target.closest('input')) { e.preventDefault(); hold = { dir }; strollOn(); } });
 const keys = new Set(), KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] };
 function steer() { let dx = 0, dy = 0; for (const k of keys) { dx += KEYS[k][0]; dy += KEYS[k][1]; } if (!dx && !dy) return letGo(); if (hold) { hold.dx = dx; hold.dy = dy; } else { hold = { dx, dy }; strollOn(); } }
 addEventListener('blur', () => keys.clear());
 addEventListener('keyup', (e) => { if (keys.delete(e.key)) return steer(); if (/^Arrow(Left|Right)$/.test(e.key)) letGo(); });
-app.addEventListener('click', (e) => { if (swallow) { swallow = false; if (e.target.closest('.scene')) return; }  const el = e.target.closest('[data-act]'); if (el?.dataset.firm) sel.firm = el.dataset.firm; if (el) press(el); else if (inTown() && $('#walker') && e.target.closest('.scene') && !busy) stepTo(e); });
+app.addEventListener('click', (e) => { if (swallow) { swallow = false; if (e.target.closest('.scene')) return; }  const el = e.target.closest('[data-act]'); if (el?.dataset.firm) sel.firm = el.dataset.firm; if (el) press(el); else if (roomy() && $('#walker2') && e.target.closest('.scene') && !busy) stepIn(e); else if (inTown() && $('#walker') && e.target.closest('.scene') && !busy) stepTo(e); });
+async function stepIn(e) { busy = true; try { const r = $('.scene').getBoundingClientRect(), m = new DOMMatrix(getComputedStyle($('.room-map')).transform); await walkRoom({ x: (e.clientX - r.left - m.e) / rz1, y: (e.clientY - r.top - m.f) / rz1 }); } finally { busy = false; } }
 async function stepTo(e) { busy = true; try { const r = $('.scene').getBoundingClientRect(), m = new DOMMatrix(getComputedStyle($('.town-map')).transform), p = { x: (e.clientX - r.left - m.e) / zoom, y: (e.clientY - r.top - m.f) / zoom }; await walkTown(p); doorway(); frameTown(); } finally { busy = false; } }
 app.addEventListener('input', (e) => { if (e.target.dataset.slide && panel === 'biz') drag(s, sel.firm, e.target); });
 app.addEventListener('pointermove', (e) => { const b = e.target.closest?.('[data-chart]'); if (b) readChart(b, e.clientX); });

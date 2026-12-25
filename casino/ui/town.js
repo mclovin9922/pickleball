@@ -8,6 +8,7 @@ import { ground } from './ground.js';
 import { PEOPLE, known } from '../engine/people.js';
 import { avatar } from './avatar.js';
 import { who } from './trade.js';
+import { job } from '../engine/life.js';
 import { quarter, hqName, areaOf } from '../engine/saga.js';
 import { spotName } from '../engine/story.js';
 import * as Plan from './plan.js';
@@ -18,7 +19,7 @@ const VACANT = 4, LOT = { studio: 1, house: 1, duplex: 1, building: 1 }, SC = .6
 /** Everything standing in town: { id, x, y, w, h, name, act, v }. */
 export function sites(s) {
   const P = here(s), out = [], add = (id, name, act, v, main) => out.push({ id, ...P.spots[id], name, act, v, main });
-  add('home', 'Home', 'go', 'home', 1); add('casino', quarter(s).casino, 'go', 'casino', 1); const first = P.n === 0, fair = first && !s.quit; add('work', s.quit ? 'Your office' : fair ? 'Job fair' : 'Work', 'go', s.quit ? 'firms' : 'work', 1); if (fair) out.at(-1).fair = true;
+  add('home', 'Home', 'go', 'home', 1); add('casino', quarter(s).casino, 'go', 'casino', 1); const first = P.n === 0, j = job(s), fair = !s.quit && !j; add('work', s.quit ? 'Your office' : fair ? 'Job fair' : j.place, 'go', s.quit ? 'firms' : 'work', 1); if (fair) out.at(-1).fair = true;
   if (first) { add('hq', 'Your garage', 'go', 'crime', 1); out.at(-1).garage = true; } else { add('hq', hqName(s), 'go', 'hq', 1); add('crime', 'Unit 9', 'go', 'crime', 1); }
   if (first && !s.market) add('bank', 'The exchange', 'enter', 'bank'); else add('bank', 'The exchange', 'go', 'stocks', 1);
   add('box', 'Gym', 'go', 'box', 1); add('property', 'Rental office', 'go', 'property', 1); add('store', 'Motion store', 'go', 'motion', 1); add('media', 'Media agency', 'go', 'media', 1); add('pawn', 'Pawn shop', 'go', 'pawn', 1);

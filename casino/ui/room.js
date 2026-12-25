@@ -9,7 +9,7 @@ import { GOODS, infoOf, shown } from '../engine/goods.js';
 import { GOOD, curioArt } from './goods.js';
 
 /** Is this life at home in a place that has a room to stand in? */
-export const hasRoom = (s) => s.home === 0 && !s.jail && !s.fugitive && !s.office && !s.era;
+export const hasRoom = (s) => (PAPER || s.home === 0) && !s.jail && !s.fugitive && !s.office && !s.era;
 
 const many = (n, f) => Array.from({ length: Math.max(0, n) }, (_, i) => f(i)).join('');
 const line = (d, c, w = 2) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
@@ -24,7 +24,7 @@ function plan(aspect) {
 }
 const SKY = { day: ['#56707a', '#c9b59a'], dusk: ['#16323d', '#c4683f'], night: ['#060d13', '#3a2630'] };
 
-const ART = {
+export const ART = {
   door: (x, y) => rect(x - 5, y - 184, 94, 184, '#1a1210') + rect(x, y - 178, 84, 178, '#4d3024') + rect(x + 9, y - 166, 66, 62, '#3f271d') + rect(x + 9, y - 94, 66, 82, '#3f271d') + `<circle cx="${x + 42}" cy="${y - 134}" r="3" fill="#c9a24b"/>` + rect(x + 70, y - 96, 8, 16, '#8d713a') + rect(x + 66, y - 118, 14, 5, '#8b9296') + line(`M${x + 66} ${y - 115}q-14 12-26 0`, '#8b9296', 1.5) + rect(x - 2, y - 5, 88, 5, '#e2b56c', 'opacity=".5"'),
   mail: (x, y, s, due, n) => rect(x, y - 52, 50, 46, '#2a1d17') + rect(x + 3, y - 49, 44, 40, '#3a2a22') + rect(x - 3, y - 6, 56, 6, '#5b4034') + many(3, (i) => rect(x + 3, y - 36 + i * 13, 44, 2, '#1c1310')) + many(Math.min(9, n), (i) => `<g transform="rotate(${(i * 37) % 23 - 11} ${x + 25} ${y - 12})">${rect(x + 5 + (i * 7) % 9, y - 20 - i * 5, 32, 20, i < s.strikes * 3 ? '#c9594a' : '#e6dcc8')}${line(`M${x + 5 + (i * 7) % 9} ${y - 20 - i * 5}l16 11 16-11`, '#0004', 1.5)}</g>`),
   dresser: (x, y, dishes) => rect(x + 4, y - 4, 8, 8, '#1c1310') + rect(x + 100, y - 4, 8, 8, '#1c1310') + rect(x, y - 62, 112, 60, '#4a3026') + rect(x - 4, y - 68, 120, 8, '#63432f') + many(2, (i) => rect(x + 7, y - 55 + i * 26, 98, 22, '#3b251d') + rect(x + 48, y - 46 + i * 26, 16, 4, '#b08d45')) + rect(x + 76, y - 62, 36, 60, '#000', 'opacity=".14"')
@@ -49,7 +49,7 @@ function kept(s, p, ww) {
   };
 }
 /** Everything in the room: [id, label, status, wants you, x, y, w, h], placed for this shape of screen. */
-function things(s, p) {
+export function things(s, p = plan(1)) {
   const at = p.at, t = tasks(s), due = billsTotal(s), left = 6 - weekday(s), night = billsNight(s), dirty = Math.floor(dirtyTotal(s)), run = t.find((x) => x !== 'job'), b = (id, label, sub, hot, k, dx, up, w, h) => ({ id, label, sub, hot: !!hot, x: at[k][0] + dx, y: at[k][1] - up, w, h });
   const work = t.includes('job'), knock = s.saga?.knock;
   return [

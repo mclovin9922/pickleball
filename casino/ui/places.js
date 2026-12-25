@@ -21,11 +21,11 @@ import { shelf, curios } from '../engine/goods.js';
 const { usd } = L;
 /** Which building each panel lives in. */
 export const WHERE = { casino: 'casino', work: 'work', firms: 'work', crime: 'crime', stocks: 'bank', politics: 'bank', box: 'box', property: 'property', hq: 'hq' };
-const garage = (s) => PAPER && s.saga?.ch === 1; // in the Flats your headquarters is a garage, and everything crooked happens in it
+export const garage = (s) => PAPER && s.saga?.ch === 1; // in the Flats your headquarters is a garage, and everything crooked happens in it
 export const whereOf = (s, v) => (PAPER && s.saga && { motion: 'store', media: 'media', pawn: 'pawn', ...(garage(s) ? { crime: 'hq' } : {}) }[v]) || WHERE[v];
 /** Can this life go inside buildings? A cell, the presidency and the world after it keep their own screens. */
 export const enterable = (s) => !s.jail && !s.office && !s.era;
-export const nameOf = (s, id) => (ROOMS[id] ? ({ casino: Sg.quarter(s).casino, work: s.quit ? 'Your office' : garage(s) ? 'The job fair' : L.job(s)?.place || 'The job center', crime: 'Unit 9', bank: 'The exchange', box: 'The gym', property: 'The rental office', store: 'The Motion store', media: 'The media agency', pawn: 'The pawn shop', hq: garage(s) ? 'Your garage' : s.saga ? Sg.hqName(s) : '' }[id]) : Vu.title(s, id));
+export const nameOf = (s, id) => (ROOMS[id] ? ({ casino: Sg.quarter(s).casino, work: s.quit ? 'Your office' : L.job(s)?.place || 'The job fair', crime: 'Unit 9', bank: 'The exchange', box: 'The gym', property: 'The rental office', store: 'The Motion store', media: 'The media agency', pawn: 'The pawn shop', hq: garage(s) ? 'Your garage' : s.saga ? Sg.hqName(s) : '' }[id]) : Vu.title(s, id));
 
 const many = (n, f) => Array.from({ length: Math.max(0, n) }, (_, i) => f(i)).join('');
 const LN = (d, c, w = 2) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -39,7 +39,7 @@ const frame = (w, h, y, c, f = '#2a1c17') => R(-w / 2 - 4, y - h - 4, w + 8, h +
 const reel = (x, y, i) => R(x, y, 11, 15, '#f4ecd6') + [O2(x + 5.5, y + 8, 4, '#a8302a'), TX(x + 5.500, y + 13, 14, '#a8302a', '7'), D(`M${x + 1.500} ${y + 11}q4-10 8 0z`, '#c08a2c')][i % 3];
 
 /** Everything that can stand in a room, drawn around the middle of its foot. Each is about 100 wide. */
-const ART = {
+export const ART = {
   door: () => R(-40, -160, 80, 160, '#120d0b') + R(-34, -154, 68, 154, '#33272a') + R(-26, -144, 52, 92, '#1c3440') + D('M-26-52l30-92h14l-30 92z', '#fff', 'opacity=".08"') + O2(-12, -100, 9, '#e3a860', 'opacity=".5"') + R(20, -76, 5, 18, '#c9a24b') + R(-22, -186, 44, 17, '#1f4a35') + TX(0, -172, 14, '#c9f0c4', 'EXIT'),
   roulette: () => shade(62) + D('M-60-34q60-26 120 0l-8 14h-104z', '#4a2c1c') + R(-9, -24, 18, 24, '#3a2216') + R(-26, -5, 52, 6, '#2a1810') + '<ellipse cx="0" cy="-38" rx="58" ry="19" fill="#6b4228"/><ellipse cx="0" cy="-41" rx="50" ry="15" fill="#15110f"/>' + many(18, (i) => { const a = i / 18 * 6.283, b = (i + 1) / 18 * 6.283; return D(`M0-41L${(Math.cos(a) * 47).toFixed(1)} ${(-41 + Math.sin(a) * 13.500).toFixed(1)}L${(Math.cos(b) * 47).toFixed(1)} ${(-41 + Math.sin(b) * 13.500).toFixed(1)}z`, i ? (i % 2 ? '#a8302a' : '#1b1b1b') : '#2f7a55'); }) + '<ellipse cx="0" cy="-42" rx="26" ry="7.500" fill="#8a5a30"/><ellipse cx="0" cy="-46" rx="8" ry="4" fill="#d8b566"/>' + O2(33, -47, 3, '#fff'),
   cards: () => shade(62) + D('M-60-40q60-22 120 0l-10 18q-50 12-100 0z', '#4a2c1c') + '<ellipse cx="0" cy="-39" rx="56" ry="15" fill="#1f5a48"/>' + R(-7, -22, 14, 22, '#3a2216') + R(-24, -5, 48, 6, '#2a1810') + many(3, (i) => `<g transform="translate(${-24 + i * 17} ${-47 + (i % 2) * 3}) rotate(${-12 + i * 10})">${R(0, 0, 13, 17, '#f4ecd6')}${TX(6.500, 13, 12, i % 2 ? '#1b1b1b' : '#a8302a', 'AKQ'[i])}</g>`) + many(4, (i) => `<ellipse cx="33" cy="${-39 - i * 4}" rx="9" ry="3.500" fill="${i % 2 ? '#e2b04f' : '#a8302a'}" stroke="#0005"/>`),
@@ -99,7 +99,7 @@ Object.assign(ART, Vu.VART, {
 });
 const list = (x) => x.filter(Boolean), it = (id, label, sub, hot, art = id) => ({ id, label, sub: sub || '', hot: !!hot, art });
 /** What is in each building: rows from the back wall to the front. `me` is where you stand. */
-const ROOMS = {
+export const ROOMS = {
   casino(s) { const d = Math.floor(L.dirtyTotal(s)); return [list([it('door', 'Street', ''), it('cage', 'Cashier', d ? `${usd(d)} dirty` : 'House rules', d), it('slots', 'Slots')]), [it('house', 'House games', 'Crash and more'), it('book', 'Race book', 'Horses, sport')], [it('roulette', 'Roulette'), 'me', it('cards', 'Card tables', 'Blackjack, war')]]; },
   store(s) {
     const own = (k) => { const all = Object.entries(C.THINGS).filter(([, t]) => k.includes(t.kind)), n = all.filter(([id]) => s.things.includes(id)).length; return n ? `${n} of ${all.length} yours` : `From ${usd(all[0][1].cost)}`; };
@@ -109,7 +109,7 @@ const ROOMS = {
   pawn(s) { const b = H.bargain(s); return [[it('door', 'Street'), it('shelf1', 'The shelf', `${shelf(s).filter((x) => !x.gone).length} things`, 0, 'junk'), it('window', 'The window', b ? `${usd(b.cost)}` : 'Nothing new', 0)], [it('safe', 'Back room', s.pawn ? `${Math.max(0, s.pawn.due - s.day)} days left` : 'Empty', s.pawn)], ['me', it('till', 'Counter', curios(s).length || s.things.length ? 'Sell or pawn' : 'Nothing to sell')]]; },
   work(s) {
     if (s.quit) return [[it('door', 'Street'), it('board', 'Milestones', '')], [it('meeting', 'Boardroom', s.deals.length ? `${s.deals.length} deals` : 'Deals')], ['me', it('exec', 'Your desk', s.bizq ? 'Decision' : 'Companies', s.bizq)]];
-    const t = L.tasks(s).includes('job'), j = L.job(s); return [list([it('door', 'Street'), garage(s) && it('jobs', 'Job board', s.career.hunted === L.week(s) ? 'Asked this week' : 'Other work', !j, 'board'), j && it('clock', 'Time clock', t ? 'Start shift' : 'Clocked out', t), !(garage(s) && !j) && it('boss', j ? 'Your boss' : 'Job board', L.canQuit(s) ? 'You can quit' : j ? 'Your career' : 'Look for work', L.canQuit(s) || !j, j ? 'boss' : 'board')]), ['me', it('keys', 'Food truck', s.firms.truck ? 'Yours' : 'For sale', s.bizq)]];
+    const t = L.tasks(s).includes('job'), j = L.job(s); return [list([it('door', 'Street'), PAPER && it('jobs', j ? 'Noticeboard' : 'Job board', s.career.hunted === L.week(s) ? 'Asked this week' : 'Other work', !j, 'board'), j && it('clock', 'Time clock', t ? 'Start shift' : 'Clocked out', t), !(PAPER && !j) && it('boss', j ? 'Your boss' : 'Job board', L.canQuit(s) ? 'You can quit' : j ? 'Your career' : 'Look for work', L.canQuit(s) || !j, j ? 'boss' : 'board')]), ['me', it('keys', 'Food truck', s.firms.truck ? 'Yours' : 'For sale', s.bizq)]];
   },
   crime(s) {
     const run = L.tasks(s).filter((x) => x !== 'job').length; return [[it('door', 'Street'), it('scores', 'Scores', 'One night'), it('map', 'Turf', `${s.turf.own.length} of 5`), it('fort', 'Compound')], [it('heist', 'Heist', s.heist ? 'Planning' : '', s.heist), it('men', 'Crew', s.men.length ? `${s.men.length} men` : 'Nobody'), it('rackets', 'Rackets', `${Rk.running(s).length} of ${Rk.slots(s)}`)], [it('bench', 'Products', run ? 'Run to do' : s.ops.drug || s.ops.gun ? 'Running' : 'Start here', run), 'me', it('tools', 'Upgrades')]];
@@ -127,8 +127,8 @@ const ROOMS = {
     return [list([it('door', 'Street'), (w || hit) && it('work', hit ? 'Contracts' : 'The work', hit ? (q.hit ? 'One open' : 'Cards') : job ? 'One open' : 'Pick one', hit ? !q.hit && s.day >= s.hitDay : !job && s.day >= q.op.cool), it('visitor', 'Inner office', k ? 'Your offer' : 'Your goals', k)]), list([it('rivals', 'The others', ''), it('letters', 'Old business', q.owe ? 'You owe' : q.rival > 0 ? 'An enemy' : '', q.owe)]), list([it('drawer', 'Locked drawer', q.dirt.length ? `${q.dirt.length} secrets` : 'Empty'), 'me', st >= 2 && it('men', 'The team', `${q.crew.length} of ${O.room(s)}`, q.crew.length < 1), st >= 3 && it('phones', 'Five phones', `${O.withYou(s)} yours`)])];
   },
 };
-const PAINT = { store: ['#241c26', '#4c3a4a', '#1f1a1e', '#4a3a40'], media: ['#1b3038', '#3f6670', '#23292b', '#4a5456'], pawn: ['#2e241a', '#66502f', '#2a1c14', '#57402c'], casino: ['#2c1216', '#5a1f22', '#3a1416', '#5c2225'], work: ['#26343a', '#4a5c5e', '#23292b', '#3f4644'], crime: ['#1d2528', '#3c484b', '#1c1f20', '#3a3f3f'], bank: ['#16262b', '#35525a', '#2a1c14', '#57402c'], box: ['#2a2320', '#5a4a3f', '#2e2018', '#5a4030'], property: ['#33403f', '#6d7a70', '#2b1b14', '#5a4030'], hq: ['#1a2026', '#3c4a54', '#1c1512', '#46332a'] };
-const TINT = { kingpin: ['#211a1c', '#4a3034'], tycoon: ['#1d2622', '#45584a'], politician: ['#1c2636', '#445a78'], athlete: ['#2c1c18', '#6a3d30'], celebrity: ['#2a1a2c', '#5e3a5c'], thief: ['#161c22', '#33444c'], roller: ['#2c1614', '#63312a'], cop: ['#1a242c', '#40565f'], explorer: ['#28261a', '#5c573a'] };
+export const PAINT = { store: ['#241c26', '#4c3a4a', '#1f1a1e', '#4a3a40'], media: ['#1b3038', '#3f6670', '#23292b', '#4a5456'], pawn: ['#2e241a', '#66502f', '#2a1c14', '#57402c'], casino: ['#2c1216', '#5a1f22', '#3a1416', '#5c2225'], work: ['#26343a', '#4a5c5e', '#23292b', '#3f4644'], crime: ['#1d2528', '#3c484b', '#1c1f20', '#3a3f3f'], bank: ['#16262b', '#35525a', '#2a1c14', '#57402c'], box: ['#2a2320', '#5a4a3f', '#2e2018', '#5a4030'], property: ['#33403f', '#6d7a70', '#2b1b14', '#5a4030'], hq: ['#1a2026', '#3c4a54', '#1c1512', '#46332a'] };
+export const TINT = { kingpin: ['#211a1c', '#4a3034'], tycoon: ['#1d2622', '#45584a'], politician: ['#1c2636', '#445a78'], athlete: ['#2c1c18', '#6a3d30'], celebrity: ['#2a1a2c', '#5e3a5c'], thief: ['#161c22', '#33444c'], roller: ['#2c1614', '#63312a'], cop: ['#1a242c', '#40565f'], explorer: ['#28261a', '#5c573a'] };
 /** A sign or a window on the back wall, over the furniture. */
 function wall(s, id, W, F, sky) {
   if (id === 'hq') { const n = 2 + Math.min(4, s.saga.ch), w = Math.min(64, W / (n * 1.7)), y = 14, h = Math.max(26, F - 196); return h < 30 ? '' : many(n, (i) => { const x = W * (i + .5) / n - w / 2; return R(x - 3, y - 3, w + 6, h + 6, '#0d0f10') + R(x, y, w, h, sky === 'day' ? '#7d99a0' : '#0e1b28') + many(5, (j) => { const b = h * (.25 + ((i * 3 + j * 7) % 5) / 9); return R(x + j * w / 5, y + h - b, w / 5 - 1, b, '#1d2a31') + (sky === 'day' ? '' : R(x + j * w / 5 + 2, y + h - b + 4, 2.500, 4, '#e3a860')); }); }); }

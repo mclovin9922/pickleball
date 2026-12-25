@@ -66,6 +66,12 @@ export function buyGood(s, k, free = false) {
   away(s); const d = GOODS[k] || fail('Not for sale.'); if (!d.days && !d.drink && own(s, k)) fail('You already have one at home.'); if (d.drink && s.stuff.filter((x) => x.k === k).length >= 3) fail('Three is a cellar. Four is a cry for help.');
   if (!free) { need(s, d.cost); s.clean = r2(s.clean - d.cost); } if (d.days) s.stuff = s.stuff.filter((x) => GOODS[x.k]?.spot !== d.spot); s.stuff.push({ id: s.nextStuff = (s.nextStuff || 0) + 1, k, paid: free ? 0 : d.cost, day: s.day }); note(s, `${d.name}, for the house.`, free ? 0 : -d.cost, 'home'); return d;
 }
+/** The same shops, from your phone: they charge a fifth more to climb your stairs, and they never close. */
+export const DROP = 1.2, dropCost = (k) => Math.ceil(GOODS[k].cost * DROP);
+export function orderIn(s, k) { away(s); const d = GOODS[k] || fail('Not for sale.'), fee = dropCost(k) - d.cost; need(s, dropCost(k)); buyGood(s, k); s.clean = r2(s.clean - fee); note(s, 'Delivery.', -fee, 'home'); return d; }
+export const FOOD = { noodles: ['Noodles', 14, 4, 'There were two forks in the bag. That hurt a little.'], pizza: ['Pizza for four', 26, 6, 'It was not for four.'], good: ['The good place', 60, 9, 'They drew a small heart on the box.'] };
+export const ate = (s) => s.weekly.takeout === s.day;
+export function eatIn(s, k) { away(s); const [n, cost, mood, line] = FOOD[k] || fail('They do not make that.'); if (ate(s)) fail('You have eaten.'); need(s, cost); s.clean = r2(s.clean - cost); s.weekly.takeout = s.day; feel(s, mood); note(s, `${n}, delivered.`, -cost, 'home'); return line; }
 /** What is on show at home: the newest thing in each place, and the best of what you picked up second-hand. */
 export function shown(s) { const out = {}; for (const x of s.stuff) { const d = GOODS[x.k]; if (d) out[d.spot] = { ...x, wilted: !!d.days && s.day - x.day > d.days }; } const cu = curios(s).slice(-3); if (cu.length) out.shelf = cu; return out; }
 /** Flowers bought at the counter can go straight to the person you should have bought them for. */
