@@ -17,7 +17,7 @@ import { PATHS, SPECS, VISITOR, EVENTS, RIVALS } from './paths.js';
 import { SIZE, newOp, newOthers, opMonday, opMorning, effect, unit, stage, stageOf, HOLD, raise, meterOf, learnSecret, RUNG } from './ops.js';
 import { openTable, tableMonday, tableMorning, heirless, ENDINGS } from './table.js';
 import { forkScene, forkMorning, forkLand, side } from './fork.js';
-import { bureauMorning, bureauMonday, bureauLand } from './bureau.js';
+import { rank as badge, bureauMorning, bureauMonday, bureauLand } from './bureau.js';
 export { PATHS, VISITOR };
 
 // ---- the calendar: 2 weeks a season, 4 seasons a year
@@ -69,6 +69,7 @@ const base = (s, k) => s.saga.base[k] || 0, best = (s) => Math.max(...Object.ent
 const biggest = (s) => Math.max(0, ...Object.values(s.rackets).map((x) => x.level));
 const GOALS = {
   senior: g('Make Senior', 'Good shifts, a boss who trusts you.', (s) => (job(s) ? s.career.rank : s.quit ? 2 : 0), 2),
+  badge: g('Make Special agent', 'Shifts, cases and missions all count.', (s) => (s.bureau ? badge(s) : 0), 2),
   racket: g('Grow a racket to size 2', 'Side jobs, then Rackets. Open one, then put money in.', biggest, 2),
   fights: g('Win three fights', 'Join the gym. There is a card every five days.', (s) => s.box.w - base(s, 'w'), 3),
   trust: g('Earn someone’s full trust', 'Ring them, say yes, turn up.', best, 100),
@@ -104,7 +105,7 @@ const GOALS = {
 const WORTH = [0, 0, 500000, 3000000, 40000000, 600000000], HOLDS = [0, 0, 5, 9, 11, 13];
 const special = (s, id) => (id === 'worth' ? { ...GOALS.worth, name: `Be worth ${usd(WORTH[s.saga.ch])}`, of: WORTH[s.saga.ch] } : id === 'hold' ? { name: `Control ${HOLDS[s.saga.ch]} ${unit(s)}`, how: 'Every finished job adds some.', at: (z) => z.saga.op.hold, of: HOLDS[s.saga.ch] } : GOALS[id]);
 const SETS = { kingpin: ['hits', 'turf', 'three'], tycoon: ['lets', 'profit', 'rich'], athlete: ['tier', 'wins', 'kos'], celebrity: ['fans', 'deal', 'star'], thief: ['jobs', 'heists', 'steady'], roller: ['barred', 'night', 'nights'] };
-export const goalIds = (s) => (s.saga.ch === 1 ? s.bureau ? ['senior', 'cases', 'fights', 'trust', 'ring'] : ['senior', 'racket', 'fights', 'trust', 'heist'] : s.saga.ch > 5 ? [] : s.saga.ch === 2 ? [...(SETS[s.saga.path] || ['work', 'hold', 'peer']), s.saga.path === 'celebrity' ? 'trust' : 'seen', 'worth'] : ['work', 'hold', ['quiet', 'team', 'powers'][stageOf(s) - 1], 'peer', 'worth']);
+export const goalIds = (s) => (s.saga.ch === 1 ? s.bureau ? ['badge', 'cases', 'fights', 'trust', 'ring'] : ['senior', 'racket', 'fights', 'trust', 'heist'] : s.saga.ch > 5 ? [] : s.saga.ch === 2 ? [...(SETS[s.saga.path] || ['work', 'hold', 'peer']), s.saga.path === 'celebrity' ? 'trust' : 'seen', 'worth'] : ['work', 'hold', ['quiet', 'team', 'powers'][stageOf(s) - 1], 'peer', 'worth']);
 export const goals = (s) => goalIds(s).map((id) => { const x = special(s, id), done = s.saga.done.includes(id), at = done ? x.of : Math.min(x.of, Math.max(0, x.at(s))); return { id, ...x, have: at, done, part: at / x.of }; });
 export const NEED = 3, SKIP = [0, 25000, 300000, 2500000, 30000000, 400000000];
 export const doneCount = (s) => s.saga.done.length + s.saga.head;
@@ -254,7 +255,7 @@ export function land(s) {
   // plans, debts and old business
   if (q.plan === 'low') { Object.assign(s, { ops: { drug: null, gun: null }, stash: { drug: 0, gun: 0 }, rackets: {}, lines: [], heat2: 0, fugitive: false, record: 0, past: false, men: [] }); s.dirty = { drug: 0, gun: 0, loose: r2(dirtyTotal(s)) }; q.rival = Math.max(0, q.rival - 2); wake.push(['The police have no file on you any more', true]); }
   if (q.plan === 'family') { for (const k of q.with) sway(s, k, 25); if (s.partner) s.partner.bond = 90; for (const k of [s.kid, ...s.kids].filter(Boolean)) k.skill && Object.keys(k.skill).forEach((n) => { k.skill[n] = Math.min(10, r2(k.skill[n] + 1)); }); wake.push(['Everyone you brought is still close', true]); } else if (s.partner) s.partner.bond = Math.max(55, Math.min(75, s.partner.bond));
-  if (job(s) && nextRank(s) && s.career.rank < 4) { s.career.rank++; s.career.marks = Math.max(s.career.marks, { 1: 8, 2: 22, 3: 42, 4: 62 }[s.career.rank] || 0); wake.push([`You were promoted to ${['', 'trusted hand', 'senior', 'supervisor', 'manager'][s.career.rank]} at work`, true]); }
+  if (job(s) && !s.bureau && nextRank(s) && s.career.rank < 4) { s.career.rank++; s.career.marks = Math.max(s.career.marks, { 1: 8, 2: 22, 3: 42, 4: 62 }[s.career.rank] || 0); wake.push([`You were promoted to ${['', 'trusted hand', 'senior', 'supervisor', 'manager'][s.career.rank]} at work`, true]); }
   const later = (d) => Math.max(1, d - (w0 * 7)) + s.day; for (const d of s.deals) d.due = later(d.due); for (const p of s.props) { p.broken = false; p.until = 0; p.mkt = s.land.index; }
   Object.assign(s, { mood: Math.max(35, Math.min(90, 62 + (j.mood || 0))), stress: Math.max(0, Math.min(60, (j.stress || 0) + 5)), heat2: q.plan === 'low' ? 0 : Math.min(40, j.heat || 0), heat: { drug: 0, gun: 0 }, court: 0, fines: null, owed: 0, strikes: 0, paidWeek: week(s) - 1, social: s.day, walked: 0, weekly: {}, later: [], told: {}, tale: null, spot: null, event: null, offer: null, heist: null, raid: null, jailed: [], meet: null, evening: false, hours: 0, did: [], done: {}, cool: 0, hitDay: 0, earned: 0, probation: 0, table: 0, tonight: null, bizq: null });
   Object.assign(s.box, { card: null, hunt: null, hurt: 0, ban: 0, burnt: 0 }); for (const x of Object.values(s.rackets)) x.since = s.day;

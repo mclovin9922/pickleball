@@ -1,6 +1,8 @@
 // The 36 jobs, worst paid first (roulette result = position). gross: weekly pay before tax for five shifts.
 // play: this job's eight shift games, as [game, theme], taken in turn, so no working week repeats one. See ui/games.js.
 const J = (title, gross, place, top, hat, ...play) => ({ title, gross, place, top, hat, play });
+/** Not on the wheel: what you are once you carry the badge. Pay comes from engine/bureau.js. */
+export const AGENT = J('Federal agent', 2600, 'Field office', '#26354a', '', ['queue', 'files'], ['sort', 'talk'], ['spot', 'cams'], ['code', 'docket'], ['match', 'faces'], ['simon', 'wire'], ['drive', 'tail'], ['balance', 'papers']);
 export const JOBS = [
   J('Sign spinner', 540, 'Mattress Barn', '#e8b52c', 'cap', ['simon', 'spin'], ['trace', 'sign'], ['stack', 'beds'], ['grab', 'papers'], ['match', 'faces'], ['flick', 'sign'], ['rope', 'skip'], ['queue', 'sizes']),
   J('Dish washer', 580, 'Diner', '#7f9a9c', '', ['scrub', 'plate'], ['stack', 'plates'], ['juggle', 'wash'], ['grab', 'plates'], ['sort', 'trash'], ['belt', 'plates'], ['pump', 'mop'], ['balance', 'plates']),

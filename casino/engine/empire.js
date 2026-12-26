@@ -6,6 +6,7 @@ import { liquidate, ruin } from './fate.js';
 import { law } from './politics.js';
 import { forecast, bizWeek, askMonday, dropFirm, unitCost, spent } from './biz.js';
 import { boxMotion } from './box.js';
+import { bureauMotion } from './bureau.js';
 import { mod } from './self.js';
 import { helped } from './kin.js';
 import { washWeek } from './racket.js';
@@ -13,7 +14,7 @@ import { spend, r2, usd, rand, note, need, away, fail, feel, week } from './life
 import { homeOf } from './saga.js';
 
 // ---- Motion: what your home, things and boxing career say about you, plus buzz from being seen
-export const motionBase = (s) => homeOf(s).motion + s.things.reduce((t, id) => t + C.THINGS[id].motion, 0) + boxMotion(s) + (s.admin?.motion || 0);
+export const motionBase = (s) => homeOf(s).motion + s.things.reduce((t, id) => t + C.THINGS[id].motion, 0) + boxMotion(s) + bureauMotion(s) + (s.admin?.motion || 0);
 export const motion = (s) => Math.floor(motionBase(s) * (1 + s.buzz) + 1e-9);
 export const level = (s) => { const m = motion(s); let i = 0; while (C.MOTION[i + 1] && m >= C.MOTION[i + 1].need) i++; return i; };
 export const perks = (s) => { const p = C.MOTION[level(s)]; return law(s, 'credit') ? { ...p, loan: p.loan / 2 } : p; };

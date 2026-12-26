@@ -12,7 +12,7 @@ export const scale = (s) => Math.max(1, Math.min(200, Math.sqrt(Math.max(0, netW
 export const cashOf = (s, n) => { const x = n * scale(s), p = 10 ** Math.max(0, Math.floor(Math.log10(Math.abs(x) || 1)) - 1); return Math.round(x / p) * p; };
 export const tell = (s, text) => text.replace(/\{(\d+)\}/g, (_, n) => usd(cashOf(s, +n))).replaceAll('{p}', s.partner?.name || 'Someone').replaceAll('{k}', s.kid?.name || 'Your child');
 const about = (id) => TALES[id].who, person = (id) => (PEOPLE[about(id)] ? about(id) : null);
-const free = (s, id) => { const t = TALES[id], w = person(id); return (!w || !s.people[w].gone) && (!w || w !== 'boss' || !!job(s)) && t.when(s); };
+const free = (s, id) => { const t = TALES[id], w = person(id); return (!w || !s.people[w].gone) && (!w || w !== 'boss' || (!!job(s) && !s.bureau)) && t.when(s); };
 const fresh = (s, id) => { const t = TALES[id], d = s.told[id]; return !d || (!!t.again && s.day - d >= t.again); };
 const pick = (s, list) => { if (!list.length) return null; const w = list.map((id) => (s.told[id] ? 1 : 2.2)), all = w.reduce((a, b) => a + b, 0); let x = rand(s) * all; for (let i = 0; i < list.length; i++) if ((x -= w[i]) <= 0) return list[i]; return list.at(-1); };
 /** Every morning: what comes back first, then maybe something new, and maybe something waiting on the street. */

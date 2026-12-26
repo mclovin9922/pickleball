@@ -32,7 +32,7 @@ export function lease(s, id, k) { away(s); const p = own(s, id); if (tenantOf(s,
 export const buildCost = (p, k) => Math.round(C.PROPS[p.type].down * BUILD[k].cost);
 export function build(s, id, k) { away(s); const p = own(s, id), x = BUILD[k] || fail('No such work.'); if (p.add?.includes(k)) fail('That is done.'); const cost = buildCost(p, k); need(s, cost); s.clean = r2(s.clean - cost); p.add = [...(p.add || []), k]; note(s, `${x.name}: ${C.PROPS[p.type].name.toLowerCase()}.`, -cost, 'asset'); }
 /** A repossessed place: cheap, broken, and gone on Monday. */
-export const lotPrice = (s) => (s.land.lot ? Math.round(priceNow(s, s.land.lot) * (1 - LOT.off)) : 0);
+export const lotPrice = (s) => (s.land.lot ? Math.round(priceNow(s, s.land.lot) * (1 - LOT.off) * (s.bureau ? .8 : 1)) : 0);
 export function takeLot(s) { away(s); const t = s.land.lot || fail('Sold already.'), cost = lotPrice(s); need(s, cost); s.clean = r2(s.clean - cost); s.props.push({ id: s.nextId++, type: t, loan: 0, broken: true, mkt: s.land.index }); s.land.lot = null; note(s, `Won the auction: ${C.PROPS[t].name.toLowerCase()}, as seen.`, -cost, 'asset'); }
 /** Prices drift, and are pulled back towards normal. */
 function marketMove(s) {

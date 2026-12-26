@@ -41,8 +41,8 @@ function zoneSites(s) {
 export function sites(s) {
   if (s.where) return zoneSites(s);
   const P = here(s), out = [], add = (id, name, act, v, main) => out.push({ id, ...P.spots[id], name, act, v, main });
-  add('home', 'Home', 'go', 'home', 1); add('casino', quarter(s).casino, 'go', 'casino', 1); const first = P.n === 0, j = job(s), fair = !s.quit && !j; add('work', s.quit ? 'Your office' : fair ? 'Job fair' : j.place, 'go', s.quit ? 'firms' : 'work', 1); if (fair) out.at(-1).fair = true;
-  if (first) { add('hq', 'Your garage', 'go', 'crime', 1); out.at(-1).garage = true; } else { add('hq', hqName(s), 'go', 'hq', 1); add('crime', s.bureau ? 'Field office' : 'Unit 9', 'go', 'crime', 1); if (s.bureau) out.at(-1).fed = true; }
+  add('home', 'Home', 'go', 'home', 1); add('casino', quarter(s).casino, 'go', 'casino', 1); const first = P.n === 0, j = job(s), fair = !s.quit && !j; add('work', s.quit && !s.bureau ? 'Your office' : fair ? 'Job fair' : j.place, 'go', s.quit ? 'firms' : 'work', 1); if (fair) out.at(-1).fair = true;
+  if (first) { add('hq', 'Your garage', 'go', 'crime', 1); out.at(-1).garage = true; } else { add('hq', hqName(s), 'go', 'hq', 1); add('crime', s.bureau ? 'Safe house' : 'Unit 9', 'go', 'crime', 1); if (s.bureau) out.at(-1).fed = true; }
   if (first && !s.market) add('bank', 'The exchange', 'enter', 'bank'); else add('bank', 'The exchange', 'go', 'stocks', 1);
   add('box', 'Gym', 'go', 'box', 1); add('property', 'Rental office', 'go', 'property', 1); add('store', 'Motion store', 'go', 'motion', 1); add('media', 'Media agency', 'go', 'media', 1); add('pawn', 'Pawn shop', 'go', 'pawn', 1);
   for (const [id, name] of [['police', 'Police'], ['church', 'St. Jude’s'], ['pell', 'Pell & Daughters'], ['diner', 'Rosa’s bar'], ['laundry', 'Laundry'], ['doctor', 'Doctor']]) add(id, name, 'enter', id);

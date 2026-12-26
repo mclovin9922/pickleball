@@ -1,6 +1,6 @@
 // Inside the buildings: the casino floor, work, Unit 9, the exchange, the gym, the property office and headquarters.
 // You walk down the street to a building, go in, and everything it does is an object in the room. The panels behind them are the same as ever.
-import { canRaid, rank as rankOf, RANKS } from '../engine/bureau.js';
+import { canRaid, noBig, forceWeekly, rank as rankOf, RANKS } from '../engine/bureau.js';
 import { line as caseLine } from './bureau.js';
 import * as Q from '../engine/stash.js';
 import * as C from '../engine/config.js';
@@ -28,7 +28,7 @@ export const garage = (s) => PAPER && s.saga?.ch === 1; // in the Flats your hea
 export const whereOf = (s, v) => (PAPER && s.saga && { motion: 'store', media: 'media', pawn: 'pawn', ...(garage(s) ? { crime: 'hq' } : {}) }[v]) || WHERE[v];
 /** Can this life go inside buildings? A cell, the presidency and the world after it keep their own screens. */
 export const enterable = (s) => !s.jail && !s.office && !s.era;
-export const nameOf = (s, id) => (ROOMS[id] ? ({ casino: Sg.quarter(s).casino, work: s.quit ? 'Your office' : L.job(s)?.place || 'The job fair', crime: s.bureau ? 'The field office' : 'Unit 9', bank: 'The exchange', box: 'The gym', property: 'The rental office', store: 'The Motion store', media: 'The media agency', pawn: 'The pawn shop', hq: garage(s) ? 'Your garage' : s.saga ? Sg.hqName(s) : '' }[id]) : Vu.title(s, id));
+export const nameOf = (s, id) => (ROOMS[id] ? ({ casino: Sg.quarter(s).casino, work: s.quit && !s.bureau ? 'Your office' : L.job(s)?.place || 'The job fair', crime: s.bureau ? 'The safe house' : 'Unit 9', bank: 'The exchange', box: 'The gym', property: 'The rental office', store: 'The Motion store', media: 'The media agency', pawn: 'The pawn shop', hq: garage(s) ? 'Your garage' : s.saga ? Sg.hqName(s) : '' }[id]) : Vu.title(s, id));
 
 const many = (n, f) => Array.from({ length: Math.max(0, n) }, (_, i) => f(i)).join('');
 const LN = (d, c, w = 2) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -120,6 +120,7 @@ export const ROOMS = {
   media(s) { const d = G.sponsor(s); return [[it('door', 'Street'), it('brands', 'Sponsors', d ? d.brand : 'Nobody yet')], [it('studio', 'Studio', G.posted(s) ? 'Posted today' : 'Post today', !G.posted(s))], ['me', it('pitch', 'Your agent', H.pushed(s) ? 'Campaign running' : `Campaign, ${usd(H.pushCost(s))}`, !H.pushed(s) && s.clean > H.pushCost(s) * 4)]]; },
   pawn(s) { const b = H.bargain(s); return [[it('door', 'Street'), it('shelf1', 'The shelf', `${shelf(s).filter((x) => !x.gone).length} things`, 0, 'junk'), it('window', 'The window', b ? `${usd(b.cost)}` : 'Nothing new', 0)], [it('safe', 'Back room', s.pawn ? `${Math.max(0, s.pawn.due - s.day)} days left` : 'Empty', s.pawn)], ['me', it('till', 'Counter', curios(s).length || s.things.length ? 'Sell or pawn' : 'Nothing to sell')]]; },
   work(s) {
+    if (s.bureau) { const t = L.tasks(s).includes('job'), b = s.bureau; return [[it('door', 'Street'), it('clock', 'Your shift', t ? 'Start shift' : 'Done', t)], [it('caseboard', 'The case', caseLine(s), b.on ? canRaid(s) : 1), it('ops', 'Missions', b.jobbed === s.day ? 'Done tonight' : 'Tonight', !noBig(s), 'board'), it('force', 'Task force', forceWeekly(s) ? `${usd(forceWeekly(s))} a week` : 'Hire somebody', 0, 'map')], ['me', it('evid', 'Your badge', RANKS[rankOf(s)][0])]]; }
     if (s.quit) return [[it('door', 'Street'), it('board', 'Milestones', '')], [it('meeting', 'Boardroom', s.deals.length ? `${s.deals.length} deals` : 'Deals')], ['me', it('exec', 'Your desk', s.bizq ? 'Decision' : 'Companies', s.bizq)]];
     const t = L.tasks(s).includes('job'), j = L.job(s); return [list([it('door', 'Street'), PAPER && it('jobs', j ? 'Noticeboard' : 'Job board', s.career.hunted === s.day ? 'Asked today' : 'Other work', !j, 'board'), j && it('clock', 'Time clock', t ? 'Start shift' : 'Clocked out', t), !(PAPER && !j) && it('boss', j ? 'Your boss' : 'Job board', L.canQuit(s) ? 'You can quit' : j ? 'Your career' : 'Look for work', L.canQuit(s) || !j, j ? 'boss' : 'board')]), ['me', it('keys', 'Food truck', s.firms.truck ? 'Yours' : 'For sale', s.bizq)]];
   },

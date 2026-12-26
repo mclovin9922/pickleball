@@ -12,6 +12,8 @@ import { newBay, bayMonday } from './harbour.js';
 import { newHill } from './capital.js';
 import { heatX, cool, crewMonday } from './score.js';
 import { opYears, fugitiveMonday } from './law.js';
+import { AGENT } from './jobs.js';
+import { settleIn } from './bureau.js';
 import { newMarket, marketMonday, shortsValue, mend } from './market.js';
 import { worth, rentMonday, priceNow } from './estate.js';
 import { kinMonday, flesh } from './kin.js';
@@ -74,7 +76,7 @@ const newPage = () => ({ followers: 0, last: 0, deal: 0, posts: [] });
 // ---- reading the state
 export const weekday = (s) => (s.day - 1) % 7; // day 1 is a Monday
 export const week = (s) => Math.floor((s.day - 1) / 7) + 1;
-export const job = (s) => (s.roll && !s.quit ? C.JOBS[s.roll - 1] : null);
+export const job = (s) => (s.bureau ? AGENT : s.roll && !s.quit ? C.JOBS[s.roll - 1] : null);
 export const dirtyTotal = (s) => r2(s.dirty.drug + s.dirty.gun + s.dirty.loose);
 export const debt = (s) => r2(s.props.reduce((t, p) => t + p.loan, 0));
 export const propValue = (s) => r2(s.props.reduce((t, p) => t + worth(p), 0));
@@ -91,7 +93,7 @@ export const bustChance = (s, slot) => (C.OPS[s.ops[slot].tier].bust + s.heat[sl
 
 /** What still has to be done before bed: any of 'job', 'drug', 'gun'. */
 export function tasks(s) {
-  if (s.quit || s.jail) return []; // free: no shifts, and a crew makes the runs
+  if ((s.quit && !s.bureau) || s.jail) return []; // free: no shifts, and a crew makes the runs
   const t = [];
   if (job(s) && weekday(s) < 5 && !(s.career?.track === 'own' && weekday(s) === 2) && !s.done.job && !missedWork(s)) t.push('job');
   for (const slot of ['drug', 'gun']) if (s.ops[slot] && !s.done[slot] && hands(s, slot) === null) t.push(slot);
@@ -173,10 +175,10 @@ export function runOp(s, slot, score) {
   note(s, `${o.name} run ${sloppy ? 'went badly. People noticed.' : 'done.'} ${clockOn(s) ? `${usd(pay)} more on the shelf.` : 'Paid on Monday.'}`, clockOn(s) ? 0 : pay, 'dirty');
   return pay;
 }
-export const canQuit = (s) => !s.quit && s.clean >= C.FREEDOM.cash;
+export const canQuit = (s) => !s.quit && !s.bureau && s.clean >= C.FREEDOM.cash;
 export function quitJob(s) {
   away(s);
-  if (s.quit) fail('You are already free.');
+  if (s.bureau) fail('Hand in the badge first.'); if (s.quit) fail('You are already free.');
   if (!canQuit(s)) fail(`You need ${usd(C.FREEDOM.cash)} clean in the bank first.`);
   const j = job(s); payday(s); s.quit = true; s.legacy = s.roll ? s.career.rank : 0; feel(s, 25); newMarket(s);
   note(s, `${j ? `Walked out on the ${j.title.toLowerCase()} job for good.` : 'No boss, and now no need of one.'} The market is open and the days are yours.`, 0, 'stock');
@@ -338,7 +340,7 @@ export function sleep(s) {
 export function milestone(s) { let hit = null; const n = netWorth(s); while (C.MARKS[s.mark] && n >= C.MARKS[s.mark][0]) hit = C.MARKS[s.mark++]; if (hit) note(s, `Worth ${usd(hit[0])}. ${hit[1]}.`, 0, 'good'); return hit; }
 /** Brings a saved life from an older version up to date. */
 export function upgrade(s) {
-  upgradeSaga(s);
+  upgradeSaga(s); settleIn(s);
   s.record ??= s.log.filter((l) => /^Busted\.|the police saw it/.test(l.text)).length; // older saves kept no count, so read it from the feed
   for (const [k, v] of Object.entries({ where: null, abroad: newAbroad(), fence: newFence(), bay: newBay(), hill: newHill(), stash: { drug: 0, gun: 0 }, folk: newFolk(), home: 0, stuff: [], things: [], buzz: 0, firms: {}, biz: {}, bizq: null, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), box: newBox(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {}, past: false, pol: null, matter: null, office: false, world: null, table: 0, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, pot: newPot(), era: null, crown: !!s.world?.won, ...newBits() })) s[k] ??= v; s.id ||= `${s.day}-${s.rng}`; s.trade = { ...newTrade(), ...s.trade }; s.apps ??= already(s); s.high ??= { n: 0, w: 0, card: false }; if (s.box.camp) s.box.trainer = true; delete s.box.camp; for (const [k, v] of Object.entries(newBox())) s.box[k] ??= v; if (s.office && (s.ops.drug || s.ops.gun)) shutDown(s); mend(s); flesh(s); return s; }
 function monday(s) {

@@ -19,7 +19,7 @@ export const newPeople = () => Object.fromEntries(Object.keys(PEOPLE).map((k) =>
 export const trustOf = (s, k) => s.people[k].trust;
 /** Moves someone's opinion of you. Traits make it climb faster or slower; it always falls at full speed. */
 export function sway(s, k, d) { const q = s.people[k]; if (!q || q.gone) return; q.trust = Math.max(0, Math.min(100, r2(q.trust + (d > 0 ? d * mod(s, 'trust') : d)))); }
-export const known = (s, k) => !s.people[k].gone && !(k === 'boss' && !job(s)) && !(k === 'teddy' && !job(s) && !s.quit);
+export const known = (s, k) => !s.people[k].gone && !(k === 'boss' && (!job(s) || s.bureau)) && !(k === 'teddy' && (!job(s) || s.bureau) && !s.quit);
 export const FAVOUR = { need: 60, cost: 18, call: 7 };
 export function ring(s, k) {
   away(s); const q = s.people[k]; if (!known(s, k)) fail('They do not pick up.'); if (q.rungOn === s.day) fail('You already caught up today.'); if (tasks(s).length) fail('After work.'); if (s.evening || hoursLeft(s) < 1) fail('Too late to call.');

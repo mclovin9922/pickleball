@@ -43,7 +43,9 @@ export const CHEATS = {
   market: ['Unlock', 'Stock market', (s) => { if (!s.market) newMarket(s); return 'MARKET OPEN'; }],
   alley: ['Story', 'The alley, tonight', (s) => { if (!s.saga || s.clock == null) return 'NOT IN THIS VERSION'; if (s.jail) return 'YOU ARE INSIDE'; s.fork = null; s.bureau = null; s.flags.scoot = 0; s.saga.queue = s.saga.queue.filter((k) => !k.startsWith('fk:')); if (['kingpin', 'thief'].includes(s.saga.path)) return 'NOT ON THIS PATH'; s.where = null; s.day = Math.max(7, s.day); s.clock = 1262; return 'GO OUTSIDE'; }],
   badge: ['Story', 'Badge on or off', (s) => { if (!s.saga) return 'NOT IN THIS VERSION'; if (s.bureau) { resign(s); return 'BADGE HANDED IN'; } if (['kingpin', 'thief'].includes(s.saga.path)) return 'NOT ON THIS PATH'; join(s); return 'SWORN IN'; }],
-  proof: ['Story', 'Finish the case', (s) => { if (!s.bureau) return 'NO BADGE'; if (!s.bureau.on) take(s, 0); s.bureau.on.ev = 100; return 'EVIDENCE 100'; }],
+  bent: ['Story', 'Nico calls', (s) => { if (!s.bureau) return 'NO BADGE'; if (s.bureau.bent) { s.bureau.ia = 100; return 'MOLE HUNT ON MONDAY'; } s.saga.queue.push('fk:bend'); return 'THE PHONE IS RINGING'; }],
+  budget: ['Money', '+$1M task force', (s) => { if (!s.bureau) return 'NO BADGE'; s.bureau.budget += 1e6; s.bureau.xp += 10; return 'BUDGET +$1M, STANDING +10'; }],
+  proof: ['Story', 'Finish the case', (s) => { if (!s.bureau) return 'NO BADGE'; if (!s.bureau.on) take(s, 0); s.bureau.on.ev = 100; s.bureau.on.mix = { seen: 40, said: 40, paper: 40 }; return 'EVIDENCE 100'; }],
   knock: ['Story', 'Finish the goals', (s) => { const q = s.saga; if (!q || q.ch > 5) return 'NO GOALS LEFT'; if (q.knock) return 'SOMEBODY HAS ALREADY KNOCKED'; const h = q.head; q.head = 3; S.check(s); q.head = h; return 'SOMEBODY IS AT THE DOOR'; }],
 };
 /** Runs one and says what happened. */
