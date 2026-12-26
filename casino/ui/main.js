@@ -14,6 +14,7 @@ import { play, about, rig } from './games.js';
 import { terminal } from './terminal.js';
 import * as T from './tables.js';
 import * as Store from './store.js';
+import { signIn } from './account.js';
 import * as Q from '../engine/politics.js';
 import * as W from '../engine/world.js';
 import * as V from './world.js';
@@ -85,10 +86,43 @@ let s = null, panel = null, busy = false, me = PLACE.home, out = false, at = nul
 const inTown = () => PAPER && !!s && !s.jail && !s.office, P0 = (k) => (inTown() ? Tn.spotFor(s, k) : k === 'home' || PLACE[k] ? PLACE[k] : placeOf(s, k)), Pat = (k) => (inTown() ? Tn.spotFor(s, k) : placeOf(s, k));
 let far = false, zoom = 1, said = null, view = +(localStorage.getItem('clean-money-view') || 1); // view: how far back you stand, 1 is close up
 if (PAPER) await Promise.race([Promise.all(['Londrina Solid', 'Alegreya Sans'].map((f) => document.fonts.load(`20px "${f}"`))), new Promise((ok) => setTimeout(ok, 3000))]).catch(() => 0); // the signs are painted once, so the lettering has to be here first
-const save = () => { if (!Store.save(s)) elsewhere(); };
+const save = () => { if (!Store.save(s)) return elsewhere(); upload(); };
+// ---- your account: the same life on every device. ui/account.js has the rules.
+let acct = null, signing = 'no', upT = 0, upAt = 0, upKey = '';
+/** Sends the life up soon: at once when a day or a life turns, otherwise at most every half minute. */
+function upload(now) {
+  if (!acct || !s) return; const key = `${s.id}:${s.day}:${s.over || ''}`, soon = now || key !== upKey; upKey = key; if (upT && !soon) return; clearTimeout(upT);
+  upT = setTimeout(() => { upT = 0; upAt = Date.now(); acct.push(); }, soon ? 0 : Math.max(0, 30000 - (Date.now() - upAt)));
+}
+const worthOf = (x) => { try { const c = structuredClone(x); L.upgrade(c); return Math.round(L.netWorth(c)) || 0; } catch { return 0; } };
+const aboutLife = (x) => ({ id: x.id || '', name: x.who.name, day: x.day, ch: x.saga?.ch || 0, worth: worthOf(x) });
+const lifeLine = (q) => `${q.ch ? `Chapter ${+q.ch}, day` : 'Day'} ${+q.day}, worth ${usd(+q.worth || 0)}`;
+const since = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} minute${m > 1 ? 's' : ''} ago` : m < 1440 ? `${Math.round(m / 60)} hour${m >= 90 ? 's' : ''} ago` : `${Math.round(m / 1440)} day${m >= 2160 ? 's' : ''} ago`; };
+/** Signs in and settles which life to play. Gives up waiting after `ms`, and carries on in the background. */
+async function account(ms) {
+  signing = 'yes'; const go = (async () => { acct = await signIn({ local: Store.local, about: aboutLife, foreign: () => { Store.halt(); elsewhere(1); } }); if (!acct) { signing = 'none'; return 'none'; } const how = await acct.compare(); signing = 'in'; return how; })().catch(() => { signing = 'late'; return 'late'; });
+  const how = await Promise.race([go, new Promise((ok) => setTimeout(ok, ms, 'slow'))]); if (how !== 'slow') return settle(how);
+  go.then((h) => { if (h === 'take' || h === 'clash') { Store.halt(); elsewhere(1); } else if (acct && signing === 'in') { acct.listen(); if (s) upload(1); } }); return 'slow';
+}
+async function settle(how) {
+  if (!acct || how === 'late') return how; if (how === 'take') acct.take();
+  if (how === 'clash') {
+    const a = aboutLife(JSON.parse(Store.local.life())), b = acct.seen, pick = await ask('<h2>Two versions of your life</h2><p>You played on two devices while one was offline. Which one is real? The other is kept in your account.</p>', [['cloud', `${esc(b.sum.name)}, from your account<small>${lifeLine(b.sum)}. Saved ${since(+b.at)}</small>`, 'hot'], ['here', `${esc(a.name)}, on this device<small>${lifeLine(a)}</small>`, 'hot']], 'start answer');
+    try { if (pick === 'cloud') { await acct.keep(Store.local.life(), a, 'clash'); acct.take(b); } else { await acct.keep(b.life, b.sum, 'clash', b.at); acct.accept(); } } catch { return 'late'; }
+  }
+  acct.listen(); if (how === 'same') acct.at = +acct.seen.at; if (Store.local.life()) acct.push(); return how;
+}
+const WHY = { left: 'The life before this one', chapter: 'End of a chapter', time: 'Earlier', clash: 'From another device', before: 'Before you went back' };
+const savedLine = () => (signing === 'none' ? 'You are not signed in, so this life is only in this browser. Open the game signed in to Claude, as its owner, and it follows you everywhere.' : !acct || signing === 'late' ? 'Your account cannot be reached right now. This browser has your life, and it goes up when the connection is back.' : { ok: `Saved to your Claude account ${since(acct.at)}. Open the game on any device and carry on.`, refused: 'This account can play, but it cannot store lives here. Yours is in this browser only.', full: 'The account store is full. Yours is in this browser only.', big: 'This life has grown too big to store. It is in this browser only.', offline: 'The last save did not reach your account. It tries again by itself.' }[acct.state] || 'Saving to your account now.');
+async function accountCard() {
+  if (acct) { save(); await Promise.race([acct.push(), wait(4000)]); } let list = []; if (acct) try { list = await Promise.race([acct.earlier(), wait(5000).then(() => [])]); } catch { /* none to show */ }
+  const v = await ask(`<h2>Your account</h2><p>${savedLine()}</p>${list.length ? '<p class="soft">Earlier copies. Going back keeps today’s life as a copy too.</p>' : acct?.state === 'ok' ? '<p class="soft">Earlier copies will show up here as you play.</p>' : ''}`, [...list.slice(0, 5).map((x, i) => [String(i), `${esc(x.sum.name)}, ${since(+x.at)}<small>${WHY[x.why] || 'Earlier'}. ${lifeLine(x.sum)}</small>`, 'pale']), ['', 'Close', 'hot']], 'start answer'); if (!v) return;
+  const x = list[+v]; if (!await sure('Go back to this one?', `${esc(x.sum.name)}. ${lifeLine(x.sum)}. Today’s life stays in your account as a copy.`, 'Go back')) return;
+  await acct.restore(x); acct.push(); s = JSON.parse(x.life); L.upgrade(s); modernise(s.who); panel = null; homeAgain(); save(); toast('Back you go.');
+}
 /** Another open copy of the game holds the newer life: stop this one before it can do any harm. */
-function elsewhere() {
-  if ($('#away')) return; const d = document.createElement('div'); d.id = 'away'; d.innerHTML = '<div class="sheet start" role="alertdialog" aria-modal="true"><h2>You played on somewhere else</h2><p>The game is open in another tab or window, and that copy is further along. Nothing is lost.</p><div class="foot"><button>Load the newest</button></div></div>';
+function elsewhere(device) {
+  if ($('#away')) return; const d = document.createElement('div'); d.id = 'away'; d.innerHTML = '<div class="sheet start" role="alertdialog" aria-modal="true"><h2>You played on somewhere else</h2><p>' + (device ? 'Your account has a life this device has not seen yet. Nothing is lost.' : 'The game is open in another tab or window, and that copy is further along. Nothing is lost.') + '</p><div class="foot"><button>Load the newest</button></div></div>';
   document.body.append(d); d.querySelector('button').onclick = () => location.reload(); d.querySelector('button').focus();
 }
 addEventListener('storage', () => { if (s && Store.isStale()) elsewhere(); });
@@ -530,7 +564,7 @@ async function begin(first) {
   app.innerHTML = '<div class="blank"><h1>Clean Money</h1></div>'; panel = null; homeAgain();
   if (PAPER) await ask(`<div class="line-up">${PARADE.map(([w, x]) => figure(w, { mood: x })).join('')}</div><h1>Clean Money</h1>
     <p><b>You are 21, with one bag and a bad address.</b> There are nine kinds of people who get out of the Flats. The kingpin, the tycoon, the champion, the thief, the one everybody votes for.</p><p>Work for it, gamble for it, steal it or marry it. Sooner or later somebody knocks on your door and asks which one you are. Then the years go by, and you find out if you were right.</p>`, [['ok', 'Start a life', 'red']], 'start overture');
-  const who = await design({}, 'Who are you?', 'That’s me', !Store.works() ? 'This browser is blocking saves, so this life will be lost when you close the game.' : first === true ? 'Lives are saved in this browser only. Already have one? Open the game where you last played it.' : '');
+  const who = await design({}, 'Who are you?', 'That’s me', !Store.works() ? 'This browser is blocking saves, so this life will be lost when you close the game.' : first === true && acct ? 'This life is saved to your Claude account. Open the game on any device and carry on.' : first === true ? 'Lives are saved in this browser only. Already have one? Open the game where you last played it.' : '');
   const cheat = !!s?.cheat; s = L.newLife(seed(), who); s.id = seed().toString(36); s.cheat = cheat; if (SAGA) Sg.begin(s); await origin(); await spinJob(); draw(); if (SAGA) { await pending(); draw(); } if (!PAPER) toast('Hold either side of your character to walk.');
 }
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -935,7 +969,7 @@ let dialed = ''; // a panel opened from the phone goes back to the phone
 /** Takes out the phone, and does whatever it says next. */
 async function handset(first) {
   const spots = () => { if (!inTown() || !enterable(s)) return places().map(([v, name]) => ({ id: v, go: v, name, here: true })); const from = at ? Pat(at) : out ? me : P0('home'); return Tn.sites(s).filter((q) => q.main || q.firm || q.let).map((q) => ({ id: q.id, name: q.name, go: `${q.act}:${q.v}`, here: at === (q.act === 'enter' ? q.v : whereOf(s, q.v)) || (q.id === 'home' && indoors()), far: Math.hypot(q.x - from.x, q.y - from.y) })).concat(Tn.ways(s).map((w) => ({ id: 'way:' + w.to, name: w.name, go: 'way:' + w.to, here: false, far: Math.hypot(w.x - from.x, w.y - from.y) }))).sort((a, b) => a.far - b.far); };
-  const v = await phone({ s, modal, root: app, look, save, toast, handle, ask, towns: spots, all: inTown() ? Tn.sites(s.where ? { ...s, where: null } : s) : [], date: s.saga ? Sg.dateAt(s.day) : `week ${L.week(s)}` }, first); if (!v) return; const [how, k] = v;
+  const v = await phone({ account: !$('[data-account]') ? '' : acct?.state === 'ok' ? `Saved ${since(acct.at)}` : signing === 'none' ? 'Not signed in' : 'Not saved yet', s, modal, root: app, look, save, toast, handle, ask, towns: spots, all: inTown() ? Tn.sites(s.where ? { ...s, where: null } : s) : [], date: s.saga ? Sg.dateAt(s.day) : `week ${L.week(s)}` }, first); if (!v) return; const [how, k] = v;
   if (how === 'do') return ACT[k](''); if (how === 'open') { ready(k); panel = k === 'chapter' && !s.saga ? 'me' : k; dialed = panel; return; }
   if (how === 'go') { const [a, w] = k.includes(':') ? k.split(':') : ['go', k]; panel = null; return ACT[a](w, true); }
   if (how === 'cab') { Vn.fare(s); if (k.startsWith('way:')) { outdoors(); return travel(k.slice(4)); } const q = Tn.sites(s).find((x) => x.id === k); panel = null; insAt = null; out = true; at = null; me = { x: q.x, y: q.y + 34 }; toast('He took the bridge. Both ways.'); }
@@ -1039,7 +1073,7 @@ const ACT = {
   fav: (id) => { Fo.setFav(s, id); toast(s.folk.fav ? `${first(id)} can come with you when the chapter ends.` : 'No favorite this chapter.'); },
   handjob: async (id) => { const now = Fo.jobOf(s, id), k = await choose(`What does ${esc(first(id))} look after?`, Object.entries(Fo.JOBS).map(([j, [n, line]]) => { const who1 = s.folk.team.find((t) => t.job === j); return [j, n, `${line}${Fo.person(id).good === j ? ' <b>Born for it.</b>' : ''}${who1 && who1.id !== id ? ` Swaps with ${esc(first(who1.id))}.` : ''}`, j === now]; }), 'start answer'); if (k) Fo.assign(s, id, k); },
   sign: async (k) => { if (far) standBack(1); await walk(P0(k)); const l = Tn.SIGNS[k]; said = l[(s.day + Math.round(me.x)) % l.length]; }, bark: (i) => { const l = Tn.barks(s); said = l[(s.day * 5 + +i * 3) % l.length]; },
-  restyle: async () => { s.who = await design(s.who, 'A new look', 'Done'); }, asknew: async () => { if (await sure('Leave this life?', `${esc(s.who.name)}'s story ends here and you make someone new.`, 'Leave')) { Store.bury(record('left')); await begin(); } }, graves,
+  restyle: async () => { s.who = await design(s.who, 'A new look', 'Done'); }, asknew: async () => { if (await sure('Leave this life?', `${esc(s.who.name)}'s story ends here and you make someone new.`, 'Leave')) { Store.bury(record('left')); await begin(); } }, graves, account: accountCard,
 };
 /** The first time you walk into a building, its app goes on your phone. */
 function download() { if (!inTown() || !at) return; const got = Ap.visit(s, at); if (got.length) toast(`${got.join(' and ')}: on your phone now.`); }
@@ -1106,7 +1140,9 @@ async function mugged() {
   if (v === 'pay') { Ck.handOver(s); return say2('', 'Gone', 'He says thank you. That is the part that stays with you.'); } const r = Ck.legIt(s); return say2('', r.ok ? 'Gone' : 'Caught', r.ok ? 'You run until the streetlights start again. You had no idea you could still do that.' : `He was faster, and he was offended. It costs you ${usd(r.x)}.`);
 }
 setInterval(tick, 250);
-document.addEventListener('visibilitychange', () => { if (document.hidden && s && !busy && !Store.isStale()) save(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && s && !Store.isStale()) { if (!busy) save(); upload(1); } else if (acct && s && !Store.isStale()) comeBack(); });
+/** Back on this page after a while away: if you played on another device meanwhile and nothing happened here, just pick up there. */
+async function comeBack() { const clean = Store.local.get('-dirty') === '0'; try { const how = await acct.compare(); if (how === 'take' || (how === 'clash' && clean)) { Store.halt(); if (clean) { acct.take(); location.reload(); } else elsewhere(1); } } catch { /* offline: the next push looks again */ } }
 
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (s) paint(); }, 120); });
 
@@ -1116,7 +1152,12 @@ async function newDays() {
   await ask(`<div class="stand">${dial(s, 1)}</div><h2>The day turns by itself now</h2><p>Be at work by 10 AM. Dusk and night come when they come, sooner in winter.</p><p>Wages land on Friday. Everything else pays on Monday.</p><p>Shops shut in the evening, and late streets are not safe. Get to bed by 3 AM, or you fall asleep where you stand.</p><p class="soft">Menus, shifts and messages stop the clock. Tap the dial to sit for an hour or slow it down.</p>`, [['ok', 'Got it']], 'start');
 }
 async function start(data) {
-  const got = Store.load(data); s = got.s; window.claude?.hot?.snapshot?.(() => Store.snapshot(s));
+  let got = Store.load(data);
+  if (globalThis.claude?.use && $('[data-account]')) {
+    let how = await account(got.s ? 5000 : 12000); while (!got.s && !got.lost && (how === 'slow' || how === 'late')) { if (Store.isStale() || await ask('<h2>Still looking for your life</h2><p>Your account is not answering yet. If you have played before, wait for it.</p>', [['y', 'Keep looking'], ['n', 'Start a new life', 'pale']], 'start') !== 'y') break; how = how === 'late' || !acct ? await account(12000) : await acct.compare().then(settle).catch(() => 'late'); }
+    if (how === 'take' || how === 'clash') got = Store.load(); else if (!got.s) got = Store.load();
+  }
+  s = got.s; window.claude?.hot?.snapshot?.(() => Store.snapshot(s));
   if (got.old) toast('Your last save would not open. This is the day before.');
   busy = true; try { if (s?.v === 2) { L.upgrade(s); modernise(s.who); draw(); if (!s.arch && !s.over) await origin(); await pending(); await newDays(); draw(); } else { s = null; if (got.lost) await ask('<h2>Your save would not open</h2><p>This is a fault, not a death. A copy of it has been kept in this browser.</p>', [['ok', 'Start a new life']], 'start'); await begin(!got.lost); } } finally { busy = false; }
 }

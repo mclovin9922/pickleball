@@ -25,7 +25,7 @@ export function load(hot) {
 export function save(s) {
   if (!s) return true; if (isStale()) return false;
   if (s.day !== day) { const was = get(''); if (day && was && good(read(''))) set('-back', was); day = s.day; }
-  if (set('', JSON.stringify(s)) && set('-by', mine)) seen = mine;
+  const was = get(''), x = JSON.stringify(s); if (x !== was) set('-dirty', '1'); if (set('', x) && set('-by', mine)) seen = mine;
   return true;
 }
 export const snapshot = (s) => ({ s, by: seen });
@@ -35,3 +35,10 @@ export function bury(x) {
   const all = lives().filter((l) => l.id !== x.id), best = Math.max(0, +get('-best') || 0, ...all.map((l) => l.weeks || 0));
   set('-lives', JSON.stringify([x, ...all].slice(0, 30))); set('-best', Math.max(best, x.weeks)); return best;
 }
+/** This browser's slot, as ui/account.js needs it. `-rev` is the last account save this browser saw, `-dirty` is 0 once ours is up there. */
+export const local = {
+  get, set, life: () => (good(read('')) ? get('') : null), halted: () => isStale(), lives, setLives: (l) => set('-lives', JSON.stringify(l)),
+  adopt: (x) => { set('', x); set('-by', mine); seen = mine; stale = false; day = 0; },
+};
+/** Stops this copy saving, because another device has the newer life. */
+export const halt = () => { stale = true; };
