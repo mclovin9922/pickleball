@@ -39,7 +39,7 @@ export function doScore(s, id, play) {
   const got = play < .3 ? 0 : r2(full * (.4 + .6 * play)); if (!got) { feel(s, -4); note(s, `${x.name}: it fell apart, and you ran.`, 0, 'crime'); return { got }; }
   if (s.saga) s.saga.scores++; owe(s, x.clean ? 'clean' : 'loose', got); note(s, `${x.name}: done. Paid on Monday.`, got, x.clean ? 'good' : 'dirty'); return { got, clean: !!x.clean };
 }
-export const noHit = (s) => { const [, , nerve] = target(s); return barred(s) ? barred(s) : s.saga ? (openContracts(s) ? 'Your contracts are on the chapter page.' : 'Nobody trusts you with that yet.') : s.skill.nerve < nerve - 1e-9 ? `Needs ${nerve} Nerve. You have ${(Math.floor(s.skill.nerve * 10) / 10).toFixed(1)}.` : tasks(s).length ? 'After today’s work.' : s.evening || hoursLeft(s) < 2 ? 'It needs two hours of the evening.' : ''; };
+export const noHit = (s) => { const [, , nerve] = target(s); return barred(s) ? barred(s) : s.saga ? (openContracts(s) ? (s.clock == null ? 'Your contracts are on the chapter page.' : 'Your contracts are at headquarters.') : 'Nobody trusts you with that yet.') : s.skill.nerve < nerve - 1e-9 ? `Needs ${nerve} Nerve. You have ${(Math.floor(s.skill.nerve * 10) / 10).toFixed(1)}.` : tasks(s).length ? 'After today’s work.' : s.evening || hoursLeft(s) < 2 ? 'It needs two hours of the evening.' : ''; };
 export const hitRisk = (s, play = .8) => Math.min(.8, target(s)[3] * heatX(s) * mod(s, 'bust') * (1.8 - play));
 export function doHit(s, play) {
   away(s); const no = noHit(s); if (no) fail(no); const [name, pay] = target(s), risk = hitRisk(s, play); spend(s, 2); warm(s, HIT.heat); learn(s, 'nerve', .5);

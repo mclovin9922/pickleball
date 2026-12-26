@@ -1,7 +1,7 @@
 // The stock: what your operation makes piles up at headquarters until you sell it. Bigger loads pay better, and more people notice. No DOM.
 import * as C from './config.js';
 import { barred, r2, rand, note, away, fail, feel, usd, quality, bustOf } from './life.js';
-import { topDay, cut, stepOf, shielded, fineFor } from './trade.js';
+import { flow, topDay, cut, stepOf, shielded, fineFor } from './trade.js';
 import { caught } from './fate.js';
 import { learn } from './self.js';
 import { opYears } from './law.js';
@@ -21,10 +21,10 @@ export const DEALS = {
 export const SELL = { fail: .35, spoil: .5, full: 7, idle: .25, dump: .5, hour: 60, warm: 40 };
 export const pile = (s, slot) => s.stash?.[slot] || 0;
 /** How many perfect days of work the pile is worth. */
-export const daysOf = (s, slot) => (s.ops[slot] ? pile(s, slot) / topDay(s, slot) : 0);
+export const daysOf = (s, slot) => (s.ops[slot] ? pile(s, slot) / flow(s, slot) : 0);
 /** What a deal takes off the shelf, at street value. The smallest takes what there is, the largest takes everything. */
-export const load = (s, slot, k) => (k === 'ship' ? pile(s, slot) : Math.min(pile(s, slot), DEALS[k].days * topDay(s, slot)));
-export const noDeal = (s, slot, k) => (barred(s) ? barred(s) : s.where ? 'The stock is at home.' : !s.ops[slot] || pile(s, slot) < 1 ? 'Nothing to sell.' : k !== 'corner' && daysOf(s, slot) < DEALS[k].days - .001 ? `Needs ${usd(Math.ceil(DEALS[k].days * topDay(s, slot)))} of stock` : '');
+export const load = (s, slot, k) => (k === 'ship' ? pile(s, slot) : Math.min(pile(s, slot), DEALS[k].days * flow(s, slot)));
+export const noDeal = (s, slot, k) => (barred(s) ? barred(s) : s.where ? 'The stock is at home.' : !s.ops[slot] || pile(s, slot) < 1 ? 'Nothing to sell.' : k !== 'corner' && daysOf(s, slot) < DEALS[k].days - .001 ? `Needs ${usd(Math.ceil(DEALS[k].days * flow(s, slot)))} of stock` : '');
 export const levelOf = (k) => Object.keys(DEALS).indexOf(k);
 /** Tonight's games for a deal. */
 export const gamesOf = (s, k) => DEALS[k].plays[(s.day + (s.sold || 0)) % DEALS[k].plays.length];

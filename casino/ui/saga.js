@@ -16,7 +16,7 @@ import * as Tb from '../engine/table.js';
 import { SPECS, RIVALS, FLAWS, HIDDEN } from '../engine/paths.js';
 import { chart } from './world.js';
 import { who as stranger } from './trade.js';
-import { ROCK } from '../engine/bunker.js';
+import { ROCK, FLOORS as ROCKF } from '../engine/bunker.js';
 import * as Cy from '../engine/city.js';
 import { workArt } from './works.js';
 
@@ -31,6 +31,7 @@ const some = (k) => `<span class="face-sm">${portrait(k, { mood: 55 })}</span>`,
 export function bar(s) {
   const q = s.saga, k = q.knock, n = S.doneCount(s);
   if (q.ch > 5) { const x = q.table; return `<button class="goal" data-act="go" data-v="hq"><span>The Table</span><i><u style="width:${x.mine.length / 13 * 100}%"></u></i><span><b>${x.mine.length} of ${Tb.AIM}</b> countries</span></button>`; }
+  if (s.bunk) { const c = S.digPrice(s); return `<button class="goal" data-act="go" data-v="chapter"><span>Next: ${ROCK[q.ch][0].toLowerCase()}</span><i><u style="width:${Math.min(1, Math.max(0, s.clean) / c) * 100}%"></u></i><span>${s.clean >= c ? '<b>You can dig</b>' : `<b>${nice(c)}</b>`}</span></button>`; }
   const [a, x, b] = k ? ['The offer stands', 100, `<b>${S.notReady(s) || 'Ready to go'}</b>`] : [`Chapter ${q.ch}`, Math.min(1, n / S.NEED) * 100, `<b>${n} of ${S.NEED}</b> goals`];
   return `<button class="goal" data-act="go" data-v="chapter"><span>${a}</span><i><u style="width:${x}%"></u></i><span>${b}</span></button>`;
 }
@@ -57,7 +58,7 @@ const STEPS = {
     if (k.test) return ['<div class="detail"><h3>That is settled</h3><p>' + { job: 'You did what was asked, and did it well.', favor: 'You owe a favor. It will be called in.', sell: 'You made one phone call. You remember the room.', dirt: 'You slid an envelope across the table. It was not opened in front of you.' }[k.test] + '</p></div>', ''];
     return [`<div class="picks">${Object.entries(S.TESTS).map(([id, [n, line]]) => `<button data-act="sagatest" data-v="${id}" ${!ok || no[id] ? 'disabled' : ''}><b>${n}</b><small>${no[id] || line}</small></button>`).join('')}</div>${dim(k.path ? `The job on offer is “${about(S.testGame(s)).title}”. You choose which test to take.` : 'Choose what you want to be first.')}`, ''];
   },
-  city: (s) => [`<p>${Cy.left(s) ? `<b>Pay for ${Cy.left(s)} more${s.saga.ch < 6 ? ' before you can dig deeper' : ''}.</b> ` : '<b>The city has what it needs for now.</b> '}${s.saga.ch < 6 ? 'Nobody digs under a street they have not paid for.' : 'It is your street. It may as well look like it.'}</p><div class="tiles three works6">${Object.entries(Cy.WORKS).map(([k, [n, line]]) => { const no = Cy.noWork(s, k), lv = Cy.levelOf(s, k); return `<button data-act="cityput" data-v="${k}" ${no ? 'disabled' : ''} class="${no === 'Done' ? 'got' : ''}">${workArt(k, lv)}<b>${n}</b><span>${no === 'Done' ? 'Done' : nice(Cy.cost(s))}</span><small>${line}</small></button>`; }).join('')}</div>${dim(`Everything you pay for raises rents and the casino’s limit by ${pc(Cy.LIFT)}. So far: ${pc(Cy.lift(s) - 1)}.`)}`, ''],
+  city: (s) => [`<p>${s.bunk ? (s.saga.ch > 5 ? 'It is your street. It may as well look like it.' : 'It is your street, and it can look like it. The first three things you pay for here each take a tenth off the next dig.') + '</p><p hidden>' : ''}${Cy.left(s) ? `<b>Pay for ${Cy.left(s)} more${s.saga.ch < 6 ? ' before you can dig deeper' : ''}.</b> ` : '<b>The city has what it needs for now.</b> '}${s.saga.ch < 6 ? 'Nobody digs under a street they have not paid for.' : 'It is your street. It may as well look like it.'}</p><div class="tiles three works6">${Object.entries(Cy.WORKS).map(([k, [n, line]]) => { const no = Cy.noWork(s, k), lv = Cy.levelOf(s, k); return `<button data-act="cityput" data-v="${k}" ${no ? 'disabled' : ''} class="${no === 'Done' ? 'got' : ''}">${workArt(k, lv)}<b>${n}</b><span>${no === 'Done' ? 'Done' : nice(Cy.cost(s))}</span><small>${line}</small></button>`; }).join('')}</div>${dim(`Everything you pay for raises rents and the casino’s limit by ${pc(Cy.LIFT)}. So far: ${pc(Cy.lift(s) - 1)}.`)}`, ''],
   house(s) {
     const q = s.saga, k = q.knock, id = q.pick || 'modest', h = S.HQS[id], c = S.hqPrice(s, id), turn = S.turnCost(s), v = S.visitor(s), nx = q.ch + 1, path = q.ch === 1 ? k.path || 'tycoon' : SPECS[k.path] || q.path, max = Math.round(S.AREAS[q.ch].max * h[2] * (path === 'roller' ? 1.5 : 1)), have = s.clean - turn;
     return [`<div class="tiles three">${Object.entries(S.HQS).map(([x, y]) => `<button data-act="sagahq" data-v="${x}" aria-pressed="${q.pick === x}"><b>${y[0]}</b><span>${nice(S.hqPrice(s, x))}</span></button>`).join('')}</div>
@@ -73,7 +74,30 @@ const STEPS = {
     return [`<p>Seven to nine years will go by. What will you do with them?</p><div class="acts grid2">${Object.entries(S.PLANS).map(([k, [n, line]]) => `<button class="pale" data-act="sagaplan" data-v="${k}" aria-pressed="${q.plan === k}"><b>${n}</b><small>${line}</small></button>`).join('')}</div><p><b>Put away ${usd(put)}</b> for the plan to work on.</p><div class="tabs2 n4">${S.STAKES.map((x) => `<button data-act="sagastake" data-v="${x}" aria-pressed="${q.stake === x}">${x ? pc(x) : 'None'}<small>of your cash</small></button>`).join('')}</div>${dim('Chance never takes more than about an eighth of what you have. Bigger losses need a reason.')}`, ''];
   },
 };
+/** In the city: what is under you, what it costs, and everything that has made it cheaper. */
+const NEW = ['', 'Bigger districts, richer casinos, and rackets that need a dock.', 'Gas, false vaults and people who sell secrets by weight.', 'Whole industries. The police start sending cards at Christmas.', 'Things that are not illegal yet, because nobody has heard of them.', 'A door, already open, and a table with a map on it.'];
+const RISE = {
+  dig(s, sel) {
+    const q = s.saga, all = S.turns(s), id = all.includes(sel.road) ? sel.road : all[0], one = q.ch === 1, p = one ? S.PATHS[id] : S.PATHS[SPECS[id]].specs[id], extra = S.turnPrice(s, id), c = S.digPrice(s) + extra, off = Math.round(S.known(s) * 100), no = S.noDig(s, id), fit = one ? S.fits(s) : [], next = Math.min(3, q.stage + 1);
+    return [`<div class="under-next" style="--rock:${ROCK[q.ch][1]}"><div><b>${ROCK[q.ch][0]}</b><span>${NEW[q.ch]}</span></div><div class="price">${off ? `<s>${nice(S.digFull(s))}</s>` : ''}<b>${nice(S.digPrice(s))}</b></div></div>
+      <p>${off ? `<b>${off}% off</b> for what you have done and what you gave the city.` : 'Everything people remember you for, and everything you pay for in the city, takes a tenth off.'}</p>
+      <p><b>${one ? 'What are people starting to call you?' : 'And what kind, exactly?'}</b></p><div class="${one ? 'tiles three nine9' : 'picks'}">${all.map((x) => { const y = one ? S.PATHS[x] : S.PATHS[q.path].specs[x], t = S.turnPrice(s, x), st = x === q.spec ? next : 1; return one ? `<button data-act="digas" data-v="${x}" aria-pressed="${x === id}"><b>${y.name}</b><span>${fit.includes(x) ? 'Sounds like you' : 'If you like'}</span></button>` : `<button data-act="digas" data-v="${x}" aria-pressed="${x === id}"><b>${y.name}${x === q.spec ? ', go deeper' : t ? `, ${nice(t)} more` : ''}</b><small>${y.stages[st - 1].name}. ${y.stages[st - 1].line}</small></button>`; }).join('')}</div>${one ? `<div class="detail"><h3>${p.name}</h3><p>${p.line}</p><p>${p.wake}</p></div>` : ''}`,
+    act('digdown', id, no || `Dig, ${nice(c)}`, !!no, 'main')];
+  },
+  goals: (s) => [`<p>Nobody asks for any of this. People just notice. Each one takes a tenth off the next dig, up to ${pc(S.MOST)} with the city.</p><div class="aims">${S.goals(s).map((g) => `<div class="${g.done ? 'done' : ''}"><div><b>${g.name}</b><p>${g.how}</p>${meter(g.part * 100)}</div><em>${g.done ? '10% off' : pc(g.part)}</em></div>`).join('')}</div>`, ''],
+  city: (s) => STEPS.city(s),
+  top(s) { const q = s.saga, at = q.hq || 'modest'; return [`<div class="split house2"><div class="pic">${hqArt(q.path, q.ch, at)}</div><div class="say"><h3>${S.hqName(s)}</h3><p>${S.HQS[at][3]}</p><p>A better building raises what the casino will take, and what people will do for you.</p></div></div><div class="picks">${Object.entries(S.HQS).map(([k, h]) => { const c = S.topPrice(s, k); return `<button data-act="raisetop" data-v="${k}" ${!c || s.clean < c ? 'disabled' : ''} aria-pressed="${k === at}"><b>${h[0]}${k === at ? '' : c ? `, ${nice(c)}` : ''}</b><small>${h[3]} Casino limit ×${h[2]}.</small></button>`; }).join('')}</div>`, '']; },
+};
+function rise(s, sel) {
+  const q = s.saga, last = q.ch > 5, tabs = [...(last ? [] : [['dig', 'Dig deeper', nice(S.digPrice(s))], ['goals', 'Your name', `${q.done.length} of ${S.goalIds(s).length}`]]), ['city', 'The city', `${Cy.did(s).length} of ${Cy.ENOUGH}`], ...(q.ch > 1 && !last ? [['top', 'On top', S.HQS[q.hq || 'modest'][0]]] : [])], on = tabs.some(([t]) => t === sel.saga) ? sel.saga : tabs[0][0], [body, foot] = RISE[on](s, sel);
+  return [S.AREAS[q.ch - 1].area, (tabs.length > 1 ? row('saga', tabs, on) : '') + body, foot || (last ? act('go', 'hq', 'Go to the Table', false, 'main') : '')];
+}
+/** The floor gives way. One card, and then you are looking at it. */
+export async function landed(s, { ask }, o) {
+  const q = s.saga, r = ROCK[q.ch - 1]; await ask(`<div class="stand gold">${bust(s.who, { ...o, mood: 70 })}</div><h2>${r[0]}</h2><p class="tale">Somebody’s shovel went through at four in the morning. There are ${ROCKF} more floors under you, and you can hear water a long way off.</p><p>Upstairs they have started calling it <b>${S.AREAS[q.ch - 1].area}</b>, and calling you ${q.ch === 2 ? `<b>${S.PATHS[q.path].name.toLowerCase()}</b>` : `<b>${S.PATHS[q.path].specs[q.spec].name.toLowerCase()}</b>`}. ${S.AREAS[q.ch - 1].casino} takes ${usd(S.quarter(s).max)} a round now.</p>`, [['ok', 'Have a look']], 'start');
+}
 export function chapter(s, sel) {
+  if (s.bunk) return rise(s, sel);
   const q = s.saga, k = q.knock, tick = (ok) => (ok ? 'Done' : 'To do'), tabs = k ? [['path', q.ch === 1 ? 'Path' : 'Specialty', tick(k.path)], ['test', 'Test', tick(k.test)], ...(s.city ? [['city', 'The city', Cy.left(s) ? `${Cy.did(s).length} of ${Cy.ENOUGH}` : 'Done']] : []), ['house', s.bunk ? 'Dig' : 'Building', tick(q.pick)], ['who', 'People', `${q.with.length} of ${Math.min(S.canCome(s).length, S.seats(s))}`], ['plan', 'Plan', S.PLANS[q.plan][0]]] : s.city ? [['goals', q.ch > 5 ? 'The end' : 'Goals', q.ch > 5 ? '' : `${S.doneCount(s)} of ${S.NEED}`], ['city', 'The city', Cy.left(s) ? `${Cy.did(s).length} of ${Cy.ENOUGH}` : 'Done']] : [];
   const on = !k && !tabs.length ? 'goals' : tabs.some(([t]) => t === sel.saga) ? sel.saga : tabs[0][0], [body, foot] = on === 'goals' ? goalsTab(s) : STEPS[on](s, sel), no = k && S.notReady(s);
   return [`Chapter ${S.NUM[q.ch]}: ${TITLE[q.ch]}`, `${tabs.length ? row('saga', tabs, on) : ''}${k || on === 'city' ? '' : `<p>${S.seasonOf(s).name}, age ${S.ageOf(s)}. ${S.seasonOf(s).line}</p>`}${body}`, foot || (k ? act('sagaleave', '', no || (L.tasks(s).length ? 'Finish work first' : s.bunk ? 'Start digging' : 'Close the door behind you'), !!no || L.tasks(s).length > 0, 'main') : '')];
@@ -112,7 +136,7 @@ function powersTab(s) {
 function drawer(s, sel) {
   const d = s.saga.dirt, i = Math.min(d.length - 1, Math.max(0, +sel.secret || 0)), x = d[i];
   if (!x) return ['<div class="detail"><h3>Empty</h3><p>Look into a job before you finish it, and what you find out ends up in here.</p><p>A secret can finish a job without a trace, pass a test, ruin a rival, or turn a power around. You can also just sell it.</p></div>', ''];
-  return [`<div class="picks two">${d.map((y, k) => `<button data-act="pick" data-v="secret:${k}" aria-pressed="${k === i}"><b>${y.on}</b></button>`).join('')}</div><div class="detail"><h3>${x.on}</h3><p>${x.t}</p>${dim(`You learned this in chapter ${S.NUM[x.ch]}. Secrets are worth more the longer you keep them.`)}</div>`, act('opsell', i, `Sell it for ${nice(O.worthOf(s, x))}`, false, 'pale')];
+  return [`<div class="picks two">${d.map((y, k) => `<button data-act="pick" data-v="secret:${k}" aria-pressed="${k === i}"><b>${y.on}</b></button>`).join('')}</div><div class="detail"><h3>${x.on}</h3><p>${x.t}</p>${dim(`${s.bunk ? `You learned this when you were in ${ROCK[x.ch - 1][0].toLowerCase()}` : `You learned this in chapter ${S.NUM[x.ch]}`}. Secrets are worth more the longer you keep them.`)}</div>`, act('opsell', i, `Sell it for ${nice(O.worthOf(s, x))}`, false, 'pale')];
 }
 function rivals(s) {
   const q = s.saga, busy = L.tasks(s).length ? 'After work.' : s.evening || L.hoursLeft(s) < 1 ? 'Needs an hour of the evening.' : '';
@@ -123,7 +147,7 @@ function past(s) {
   return [`${o ? `<div class="own tight"><div><b>${o.to || 'Augie Bell'} owns a piece of you</b><span>${usd(o.amount)}</span></div><p>4% a week, collected in person.</p><div class="acts">${act('payowe', '', s.clean >= o.amount ? 'Pay it all' : `Pay ${usd(Math.max(0, Math.floor(s.clean)))}`, s.clean < 1, 'gold')}</div></div>` : ''}
     <div class="own tight"><div><b>Julian Crane</b><span>${q.rival > 0 ? ['', 'A grudge', 'An enemy', 'Out for blood'][Math.min(3, q.rival)] : 'Not interested in you'}</span></div>${q.rival > 0 ? `<p>Most weeks he does something small. Going after him takes an evening: ${pc(S.ruinOdds(s))}.</p><div class="acts">${act('ruinhim', '', 'Ruin him', !!busy || q.seenAt === Math.floor((s.day - 1) / S.SEASON) + 1, 'red')}${act('peace', '', `Buy peace, ${nice(S.peaceCost(s))}`, s.clean < S.peaceCost(s), 'pale')}</div>` : ''}</div>
     ${q.built.length ? `<div class="own tight"><div><b>What you built before</b><span>${nice(q.built.reduce((x, b) => x + b.weekly, 0))} a week</span></div></div>` : ''}
-    <p><b>The people you left.</b> One try each this chapter${busy || !q.behind.length ? '' : `, about ${pc(S.backOdds(s, q.behind[0]))}`}.</p>${q.behind.length ? `<div class="picks two">${q.behind.map((k) => { const x = q.tried.includes(k); return `<button data-act="winback" data-v="${k}" ${x || busy ? 'disabled' : ''}>${face(k)}<span><b>${short(k)}</b>${x ? '<small>Not this chapter</small>' : ''}</span></button>`; }).join('')}</div>` : dim('Nobody is waiting for an apology.')}`, ''];
+    ${s.bunk && !q.behind.length ? '' : `<p><b>The people you left.</b> One try each${s.bunk ? '' : ' this chapter'}${busy || !q.behind.length ? '' : `, about ${pc(S.backOdds(s, q.behind[0]))}`}.</p>${q.behind.length ? `<div class="picks two">${q.behind.map((k) => { const x = q.tried.includes(k); return `<button data-act="winback" data-v="${k}" ${x || busy ? 'disabled' : ''}>${face(k)}<span><b>${short(k)}</b>${x ? '<small>Not again for now</small>' : ''}</span></button>`; }).join('')}</div>` : dim('Nobody is waiting for an apology.')}`}`, ''];
 }
 
 // ---- the Table

@@ -1,5 +1,5 @@
 // The life sim: a plain JSON state plus functions that change it. No DOM, no Math.random.
-import { noRoom, bunkMonday, stockUp } from './bunker.js';
+import { noRoom, bunkMonday, stockUp, roomsDay } from './bunker.js';
 import { rakebackMonday } from './casino.js';
 import { mod, add, drift, newSkill, learn } from './self.js';
 import { newPeople, peopleMonday, sway } from './people.js';
@@ -22,7 +22,7 @@ import * as C from './config.js';
 import { taxShare, incomeBoost, familyNight, mingle, dateCost } from './family.js';
 import { pageMonday, fineWeek } from './page.js';
 import { caught, tell, stressNight, sharkMonday, liquidate, ruin } from './fate.js';
-import { newTrade, shutDown, topDay, cut, hands, shielded, cover, extraRisk, fineFor, arrest, strip } from './trade.js';
+import { newTrade, shutDown, flow, topDay, cut, hands, shielded, cover, extraRisk, fineFor, arrest, strip } from './trade.js';
 import { newBox, hunted, trainerNight, fightDay } from './box.js';
 import { newTurf, turfNight } from './turf.js';
 import { checkPolitics, politicsMonday } from './politics.js';
@@ -90,7 +90,7 @@ export const taxRate = (gross) => C.TAX.find(([top]) => gross <= top)[1];
 /** What the police already think of you, on anything illegal. */
 export const bustOf = (s) => (s.admin?.safe ? 0 : 1) * heatX(s) * mod(s, 'bust') * (s.shade ? .5 : 1) * (s.bay?.gear.includes('scanner') ? .88 : 1) * (hand(s, 'guard') ? .6 + hand(s, 'guard') / 2 : 1);
 /** Monday's raid. Where stock is kept, near-empty shelves are hardly worth the trip and a week's worth is worth all of it. */
-export const bustChance = (s, slot) => (C.OPS[s.ops[slot].tier].bust + s.heat[slot] * C.SLOPPY.heat + extraRisk(s, slot)) * cover(s) * bustOf(s) * (clockOn(s) ? .25 + .75 * Math.min(1, (s.stash?.[slot] || 0) / (7 * topDay(s, slot) * stockUp(s))) : 1);
+export const bustChance = (s, slot) => (C.OPS[s.ops[slot].tier].bust + s.heat[slot] * C.SLOPPY.heat + extraRisk(s, slot)) * cover(s) * bustOf(s) * (clockOn(s) ? .25 + .75 * Math.min(1, (s.stash?.[slot] || 0) / (7 * flow(s, slot) * stockUp(s))) : 1);
 
 /** What still has to be done before bed: any of 'job', 'drug', 'gun'. */
 export function tasks(s) {
@@ -323,6 +323,7 @@ export function sleep(s) {
   for (const slot of ['drug', 'gun']) if (s.ops[slot] && !s.done[slot] && (s.quit || hands(s, slot) !== null)) {
     const o = C.OPS[s.ops[slot].tier], pay = produce(s, slot, Math.max(s.quit ? C.FREEDOM.crew : 0, hands(s, slot) || 0)); note(s, `Your people ${clockOn(s) ? `made ${usd(pay)} of` : 'handled the'} ${o.name.toLowerCase()}.`, clockOn(s) ? 0 : pay, 'dirty');
   }
+  for (const slot of ['drug', 'gun']) { const x = clockOn(s) ? roomsDay(s, slot) : 0; if (x) { s.stash[slot] = r2(s.stash[slot] + x); note(s, `The rooms downstairs made ${usd(x)} of stock.`, 0, 'dirty'); } }
   if (clockOn(s)) { const due = tasks(s), slack = missedWork(s) && job(s) && weekday(s) < 5 && !s.done.job && !(s.career?.track === 'own' && weekday(s) === 2); if (light(s) !== 'day' && s.clock < DAY.danger) feel(s, 2); tally(s, slack ? [...due, 'job'] : due); }
   if (s.clock != null) s.clock = DAY.wake;
   folkEvening(s); trainerNight(s); cool(s); s.meet = null; s.day++; s.done = {}; s.evening = false; s.hours = 0; s.did = []; feel(s, C.HOMES[s.home].mood - drift(s));

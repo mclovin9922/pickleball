@@ -31,7 +31,7 @@ export const newAbroad = () => ({ been: {}, routes: {}, ties: [], tried: {} });
 const size = (id) => C.LANDS[id].str / 16;
 /** Nobody stamps your passport until you are somebody: it takes a specialty, or having quit in a life without chapters. */
 export const canFly = (s) => (!s.fugitive || !!s.bay?.fake) && (s.saga ? !!s.saga.spec : s.quit);
-export const whyNot = (s) => (canFly(s) ? '' : s.fugitive && !s.bay?.fake ? 'He looks at your face, then at a sheet of paper, then at your face. You need another passport first.' : s.saga?.path ? '“Purpose of travel?” You do not have one. Come back when you have chosen a specialty.' : '“Purpose of travel?” You do not have one. Pick a path in life, then a specialty, and ask again.');
+export const whyNot = (s) => (canFly(s) ? '' : s.fugitive && !s.bay?.fake ? 'He looks at your face, then at a sheet of paper, then at your face. You need another passport first.' : s.saga?.path ? '“Purpose of travel?” You do not have one. Come back when you have dug deep enough to know what you are.' : '“Purpose of travel?” You do not have one. Dig down twice, find out what you are, and ask again.');
 export const ticket = (id) => Math.round(C.LANDS[id].str ** 1.6 / 10) * 50;
 export const FLIGHT = 150, LAST = 1470; // minutes in the air, and when the desk shuts
 /** Flies somewhere, or home with 'home'. */

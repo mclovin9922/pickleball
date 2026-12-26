@@ -1,4 +1,5 @@
 // The cheat terminal, for testing: money, people, time and chapters on request. No DOM.
+import { ROCK } from './bunker.js';
 import { WORKS, invest, left as worksLeft, did as worksDone } from './city.js';
 import * as C from './config.js';
 import { r2, note, week } from './life.js';
@@ -47,7 +48,7 @@ export const CHEATS = {
   bent: ['Story', 'Nico calls', (s) => { if (!s.bureau) return 'NO BADGE'; if (s.bureau.bent) { s.bureau.ia = 100; return 'MOLE HUNT ON MONDAY'; } s.saga.queue.push('fk:bend'); return 'THE PHONE IS RINGING'; }],
   budget: ['Money', '+$1M task force', (s) => { if (!s.bureau) return 'NO BADGE'; s.bureau.budget += 1e6; s.bureau.xp += 10; return 'BUDGET +$1M, STANDING +10'; }],
   proof: ['Story', 'Finish the case', (s) => { if (!s.bureau) return 'NO BADGE'; if (!s.bureau.on) take(s, 0); s.bureau.on.ev = 100; s.bureau.on.mix = { seen: 40, said: 40, paper: 40 }; return 'EVIDENCE 100'; }],
-  knock: ['Story', 'Finish the goals', (s) => { const q = s.saga; if (!q || q.ch > 5) return 'NO GOALS LEFT'; if (q.knock) return 'SOMEBODY HAS ALREADY KNOCKED'; const h = q.head; q.head = 3; S.check(s); q.head = h; return 'SOMEBODY IS AT THE DOOR'; }],
+  knock: ['Story', 'Finish the goals', (s) => { const q = s.saga; if (!q || q.ch > 5) return 'NO GOALS LEFT'; if (s.bunk) { q.done = S.goalIds(s); return 'EVERYBODY HAS HEARD OF YOU'; } if (q.knock) return 'SOMEBODY HAS ALREADY KNOCKED'; const h = q.head; q.head = 3; S.check(s); q.head = h; return 'SOMEBODY IS AT THE DOOR'; }],
 };
 /** Runs one and says what happened. */
 export function run(s, id) { const x = CHEATS[id]; if (!x) return 'UNKNOWN COMMAND'; const out = x[2](s); note(s, `Terminal: ${x[1].toLowerCase()}.`, 0, ''); return out; }
@@ -58,6 +59,7 @@ export const canJump = (s) => !!s.saga && s.saga.ch < 6 && !s.saga.jump && !s.of
 export const roads = (s) => (s.saga.ch === 1 ? Object.entries(PATHS).map(([k, x]) => [k, x.name]) : Object.entries(PATHS[s.saga.path].specs).map(([k, x]) => [k, x.name]));
 /** Straight to the next chapter down the road you name, with your favorite, two friends, and the money you had. */
 export function nextChapter(s, road) {
+  if (s.bunk) { if (!roads(s).some(([k]) => k === road)) return 'NO SUCH ROAD'; const had = s.clean, p = SPECS[road] || road; skip(s); if (s.bureau && ['kingpin', 'thief'].includes(p)) resign(s); if (p === 'cop' && s.fork?.pick === 'steal' && s.saga.path !== 'cop') s.fork.pick = 'none'; Object.assign(s, { shark: null, sharkOffer: 0, where: null, clean: 1e13 }); S.digDown(s, road); s.clean = r2(had); return `DOWN TO ${ROCK[s.saga.ch - 1][0].toUpperCase()}`; }
   const q = s.saga, had = s.clean, where = s.where; if (!roads(s).some(([k]) => k === road)) return 'NO SUCH ROAD'; skip(s); const p = SPECS[road] || road; if (s.bureau && ['kingpin', 'thief'].includes(p)) resign(s); if (p === 'cop' && s.fork?.pick === 'steal' && q.path !== 'cop') s.fork.pick = 'none';
   Object.assign(s, { alert: null, tale: null, event: null, offer: null, matter: null, meet: null, raid: null, jailed: [], shark: null, sharkOffer: 0, where: null, evening: false, hours: 0 }); s.box.card = null; s.box.hunt = null; s.done = { job: true, drug: true, gun: true };
   q.queue = []; if (!q.knock) { const h = q.head; q.head = 3; S.check(s); q.head = h; } while (S.scene(s)) S.answerScene(s, 0); s.clean = 1e13; const k = q.knock; k.test = null; if (q.ch === 1) S.choosePath(s, road); else S.chooseSpec(s, road);

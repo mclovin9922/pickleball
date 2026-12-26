@@ -1,6 +1,6 @@
 // The chapters: a calendar with seasons and ages, goals, the knock, the price, the move and the jump. No DOM.
 // Everything here is off unless a life has `s.saga`, which only the chapters page gives it.
-import { lift as cityLift, left as worksLeft } from './city.js';
+import { lift as cityLift, left as worksLeft, ENOUGH } from './city.js';
 import { ROCK, settle as settleBunk } from './bunker.js';
 import * as C from './config.js';
 import { r2, rand, note, need, away, fail, feel, usd, week, weekday, tasks, work, runOp, evening, sleep, eveningCost, hoursLeft, spend, billsNight, netWorth, job, dirtyTotal, owe, settlePot } from './life.js';
@@ -19,7 +19,7 @@ import { PATHS, SPECS, VISITOR, EVENTS, RIVALS } from './paths.js';
 import { SIZE, newOp, newOthers, opMonday, opMorning, effect, unit, stage, stageOf, HOLD, raise, meterOf, learnSecret, RUNG } from './ops.js';
 import { openTable, tableMonday, tableMorning, heirless, ENDINGS } from './table.js';
 import { forkScene, forkMorning, forkLand, side } from './fork.js';
-import { rank as badge, bureauMorning, bureauMonday, bureauLand } from './bureau.js';
+import { rank as badge, bureauMorning, bureauMonday, bureauLand, bureauDeal } from './bureau.js';
 export { PATHS, VISITOR };
 
 // ---- the calendar: 2 weeks a season, 4 seasons a year
@@ -117,8 +117,8 @@ export function skipGoal(s, id) { away(s); if (!canSkip(s)) fail('Once a chapter
 /** Marks goals as they are met. The third brings somebody to the door. */
 export function check(s) {
   const q = s.saga; if (!q || q.jump || q.ch > 5 || s.over || s.jail) return;
-  for (const x of goals(s)) if (!x.done && x.have >= x.of) { q.done.push(x.id); note(s, `Chapter goal: ${x.name.toLowerCase()}.`, 0, 'good'); feel(s, 6); }
-  if (!q.knock && doneCount(s) >= NEED) { q.knock = { day: s.day, path: null, test: null, game: 0, prize: null }; if (untold(s)) q.queue.push('truth'); q.queue.push('knock'); }
+  for (const x of goals(s)) if (!x.done && x.have >= x.of) { q.done.push(x.id); note(s, s.bunk ? `People noticed: ${x.name.toLowerCase()}. The next dig costs a tenth less.` : `Chapter goal: ${x.name.toLowerCase()}.`, 0, 'good'); feel(s, 6); }
+  if (!s.bunk && !q.knock && doneCount(s) >= NEED) { q.knock = { day: s.day, path: null, test: null, game: 0, prize: null }; if (untold(s)) q.queue.push('truth'); q.queue.push('knock'); }
 }
 
 // ---- starting a life
@@ -129,12 +129,13 @@ export function begin(s) {
   const heir = s.gen > 1, kept = heir ? Math.max(0, netWorth(s)) : 0;
   s.saga = { path: null, spec: null, plan: 'grow', stake: .1, with: [], behind: [], tried: [], sold: null, owe: null, rival: 0, queue: ['open'], jump: null, lies: [], wake: null, gone: 0, night: 0, out: 0, ups: 0, scores: 0, closed: 0, spared: 0, link: 0, hit: null, offers: [], season: 0, favor: 0, seenAt: 0, ...more(), ...fresh(s, 1) };
   // an heir starts where everybody does; the fortune is in trust, and each chapter opens some of it
-  if (heir && kept > 250000) { Object.assign(s, { firms: {}, biz: {}, props: [], deals: [], credit: 0, quit: false, things: s.things.slice(0, 2), clean: 25000 }); if (s.market?.pos) s.market.pos = {}; s.saga.trust = Math.round(kept); note(s, `The lawyers opened ${usd(25000)} of it. The rest is in trust, a little for each chapter.`, 0, 'home'); }
+  if (heir && kept > 250000) { Object.assign(s, { firms: {}, biz: {}, props: [], deals: [], credit: 0, quit: false, things: s.things.slice(0, 2), clean: 25000 }); if (s.market?.pos) s.market.pos = {}; s.saga.trust = Math.round(kept); note(s, `The lawyers opened ${usd(25000)} of it. The rest is in trust, a little for every layer of rock.`, 0, 'home'); }
   s.home = 0; s.log = s.log.slice(heir ? -2 : -1); return s;
 }
 /** Lives from before the later chapters: the brownstone becomes a headquarters in Midtown, and a finished chapter two becomes an open door. */
 export function upgradeSaga(s) {
-  const q = s.saga; if (!q || q.op) return; for (const [k, v] of Object.entries(more())) q[k] ??= v; const h = q.house; delete q.house; q.queue = q.queue.filter((x) => !['end', 'warn', 'late'].includes(x));
+  const q = s.saga; if (q && s.clock != null) { if (q.knock) { if (q.knock.test) q.head++; q.knock = null; } q.queue = q.queue.filter((x) => x !== 'knock' && x !== 'truth'); }
+  if (!q || q.op) return; for (const [k, v] of Object.entries(more())) q[k] ??= v; const h = q.house; delete q.house; q.queue = q.queue.filter((x) => !['end', 'warn', 'late'].includes(x));
   if (q.ch === 2) { q.hq = h || 'modest'; if (s.home === 2) s.home = h === 'grand' ? 2 : 1; q.lies = q.lies.map((l) => ({ ...l, ch: Math.min(l.ch, 1) })); if (!PATHS[q.path].start && q.path !== 'kingpin') q.path = 'kingpin'; if (q.ended && !q.knock) q.knock = { day: s.day, path: q.spec, test: 'job', game: 0, prize: null }; if (q.ended) q.knock.test ||= 'job'; } else if (q.knock?.house !== undefined) delete q.knock.house;
   if (q.ch === 1 && h) q.pick = h; if (q.knock?.prize === 'house') q.knock.prize = 'hq'; q.ended = false; q.spec = q.ch < 3 ? null : q.spec;
 }
@@ -146,7 +147,7 @@ export const visitor = (s) => VISITOR[s.saga.ch];
 const some = (s) => PEOPLE[s.saga.with[0]]?.name || 'an old friend';
 export const callCost = (s) => Math.max(2000, Math.round(Math.max(0, s.clean) * .15));
 const SCENES = {
-  open: (s) => ({ title: 'Chapter one', sub: `The Flats, age ${ageOf(s)}`, who: 'me', text: 'Rent is due, nobody knows your name, and the walls are thin enough to hear what everyone thinks about that.', more: 'Do three things people will remember. Then somebody will knock.', c: [['Start', () => '']] }),
+  open: (s) => ({ title: s.bunk ? 'The Flats' : 'Chapter one', sub: s.bunk ? `Age ${ageOf(s)}` : `The Flats, age ${ageOf(s)}`, who: 'me', text: 'Rent is due, nobody knows your name, and the walls are thin enough to hear what everyone thinks about that.', more: s.bunk ? 'Make some money, however you like. There is a hatch in the garage floor, and nobody has asked where it goes.' : 'Do three things people will remember. Then somebody will knock.', c: [['Start', () => '']] }),
   knock: (s) => { const v = visitor(s); return { title: 'A knock at the door', who: 'visitor', text: `${v.first} ${v.line}`, more: `The offer stands until you answer it. Nobody is counting the days but you.`, c: [['Hear them out', () => 'Your chapter page has what they want from you.'], ['Turn it down, rudely', (z) => { z.saga.rival += 2; return 'Julian Crane was waiting in the car outside, and heard all of it. The offer stands. So does Crane.'; }]] }; },
   favor: (s) => ({ title: 'The favor', who: 'augie', text: '“You remember that you owe me one,” says Augie Bell. “I need a car moved tonight. Don’t look in the trunk.”', c: [['Move the car', (z) => { z.heat2 = Math.min(100, z.heat2 + 25); feel(z, -6); learn(z, 'nerve', .5); if (rand(z) < .15) { caught(z, 'Moving a car', 2); return 'Blue lights at the second bridge. They looked in the trunk.'; } return 'You did not look. It knocked once, at the lights.'; }], [`Pay your way out, ${usd(callCost(s))}`, (z) => { const c = callCost(z); need(z, c); z.clean = r2(z.clean - c); note(z, 'Bought back a favor.', -c, 'bad'); return 'He counted it, and looked disappointed.'; }, s.clean < callCost(s)], [`Send ${some(s)} instead`, (z) => { const k = z.saga.with[0]; if (k) sway(z, k, -45); z.saga.rival++; return `${some(z)} did it, came back at dawn, and washed their hands for a long time.`; }]] }),
   exposed: (s) => { const hit = s.saga.path === 'kingpin' && (s.saga.ch === 2 || s.saga.spec === 'hitman'), m = s.saga.ch === 2 && s.saga.path === 'kingpin' ? PATHS.kingpin.meter : meterOf(s), c = r2(Math.max(0, s.clean) * .25);
@@ -220,6 +221,32 @@ export function leave(s) {
   const left = s.bunk ? [] : canCome(s).filter((x) => !q.with.includes(x)); q.behind = [...new Set([...q.behind, ...left])]; q.story.push({ ch: q.ch, age: ageOf(s), path: was, spec: q.ch > 1 ? k.path : null, left: left.map((x) => PEOPLE[x].name), sold: q.sold && PEOPLE[q.sold].name, lent: !!q.owe }); q.left = left; q.sold = null;
   for (const x of left) s.people[x].gone = true; promote(s); keepFaith(s); startJump(s);
 }
+
+// ---- digging deeper: how a life in the city moves on. Nobody knocks and no years go by. You go down when you can pay for it.
+const DIG = [0, 50000, 500000, 5e6, 6e7, 8e8];
+export const OFF = .1, MOST = .7;
+/** How much of the price you have already earned, by what you have done and what you gave the city. */
+export const known = (s) => Math.min(MOST, OFF * (s.saga.done.length + s.saga.head + (s.city ? ENOUGH - worksLeft(s) : 0)));
+export const digPrice = (s) => (s.saga.ch > 5 ? 0 : Math.round(DIG[s.saga.ch] * (1 - known(s)) / 100) * 100);
+export const digFull = (s) => DIG[s.saga.ch] || 0;
+/** What you can become this time, best fit first: any path at first, then what your path leads to. */
+export function turns(s) { const q = s.saga; if (q.ch === 1) { const f = fits(s); return [...f, ...Object.keys(PATHS).filter((k) => !f.includes(k))].filter((k) => !shut(s, k)); } const own = Object.keys(PATHS[q.path].specs); return q.spec && own.includes(q.spec) ? [q.spec, ...own.filter((k) => k !== q.spec)] : own; }
+export const turnPrice = (s, id) => (s.saga.ch < 2 || !id ? 0 : SPECS[id] !== s.saga.path ? SIZE[s.saga.ch] * 4 : s.saga.spec && id !== s.saga.spec ? SIZE[s.saga.ch] * 2 : 0);
+export const noDig = (s, id = turns(s)[0]) => { const q = s.saga, c = digPrice(s) + turnPrice(s, id); return q.ch > 5 ? 'There is nothing under this.' : s.jail ? 'Not from in here.' : s.shark ? 'Not with a loan shark behind you.' : s.clean < c ? `You need ${usd(c)}.` : ''; };
+/** One layer down, the same day. The city gets a grander name, and you get a clearer one. */
+export function digDown(s, id = turns(s)[0]) {
+  away(s); const q = s.saga, was = q.path; if (!s.bunk) fail('Not in this life.'); if (q.ch === 1 ? !PATHS[id] : !SPECS[id]) fail('No such thing.'); if (shut(s, q.ch === 1 ? id : SPECS[id])) fail(shut(s, q.ch === 1 ? id : SPECS[id])); if (q.ch > 1 && SPECS[id] !== was && q.changed) fail('You have already changed your life once.'); const no = noDig(s, id); if (no) fail(no);
+  const c = digPrice(s) + turnPrice(s, id), nx = q.ch + 1; s.clean = r2(s.clean - c); note(s, `Dug down to ${ROCK[q.ch][0].toLowerCase()}.`, -c, 'home');
+  if (stage(s) && q.op.hold) q.built.push({ name: unit(s), weekly: Math.round(q.op.hold * SIZE[q.ch] * HOLD * .5) }); const first = q.ch === 1 || SPECS[id] !== was;
+  if (q.ch === 1) q.path = id; else { if (SPECS[id] !== was) { q.path = SPECS[id]; q.changed = true; q.stage = 1; q.crew = []; for (const b of q.built) b.weekly = Math.round(b.weekly / 2); } else q.stage = !q.spec ? 1 : id === q.spec ? Math.min(3, q.stage + 1) : 1; q.spec = id; }
+  q.story.push({ ch: q.ch, age: ageOf(s), path: was, spec: q.ch > 1 ? id : null, left: [], sold: null, lent: false }); q.hq = q.hq === 'grand' ? 'good' : 'modest'; q.with = Object.keys(s.people).filter((k) => !['crane', 'boss'].includes(k) && !s.people[k].gone).sort((a, b) => s.people[b].trust - s.people[a].trust).slice(0, 2); promote(s); keepFaith(s);
+  if (first) kit(s); if (q.trust > 0) { const x = Math.min(q.trust, SKIP[nx] || 1e9); q.trust = r2(q.trust - x); s.clean = r2(s.clean + x); note(s, 'The lawyers opened a little more of the family trust.', x, 'home'); }
+  for (const o of Object.values(q.others)) { if (rand(s) < .7) o.rung = Math.min(6, Math.max(o.rung + 1, Math.min(nx - 1, o.rung + 1))); o.seen = 0; }
+  q.tried = []; Object.assign(q, fresh(s, nx), { op: newOp(), knock: null, jump: null }); if (first) q.op.hold = 2; if (nx === 6) openTable(s); settleBunk(s); if (s.bureau) { s.bureau.xp += 5; bureauDeal(s); } forkLand(s); feel(s, 15); note(s, `People have started calling this place ${AREAS[nx - 1].area}.`, 0, 'good'); s.stats.best = Math.max(s.stats.best, netWorth(s)); check(s); return nx;
+}
+/** What stands on top can be made finer whenever you like. */
+export const topPrice = (s, id) => { const at = s.saga.hq || 'modest', L0 = Object.keys(HQS); return s.saga.ch < 2 || L0.indexOf(id) <= L0.indexOf(at) ? 0 : Math.round(HQ_PRICE[s.saga.ch] * (HQS[id][1] - (at === 'modest' ? 0 : HQS[at][1]))); };
+export function raiseTop(s, id) { away(s); const c = topPrice(s, id); if (!HQS[id] || !c) fail('You have that, or better.'); need(s, c); s.clean = r2(s.clean - c); s.saga.hq = id; feel(s, 5); note(s, `${hqName(s)}: ${HQS[id][0].toLowerCase()} now.`, -c, 'home'); }
 
 // ---- the jump
 export const SETTINGS = { cell: ['A prison visiting room', 'Bolted chairs, a clock behind wire.'], ward: ['A hospital bed', 'A drip, a window, the good pillow.'], tower: ['A penthouse, late', 'Every light in the city, and nobody to turn them off.'] };
@@ -317,7 +344,7 @@ export function spare(s) { away(s); const h = s.saga.hit || fail('No contract.')
 export function payOwe(s, x) { away(s); const o = s.saga.owe || fail('You owe nothing.'), y = r2(Math.min(x, o.amount, s.clean)); need(s, y); s.clean = r2(s.clean - y); o.amount = r2(o.amount - y); note(s, `Paid ${o.to || 'Augie Bell'}.`, -y, 'loan'); if (o.amount < .01) { s.saga.owe = null; feel(s, 15); note(s, 'The paper was torn up in front of you. You belong to yourself again.', 0, 'good'); } }
 export const backOdds = (s, k) => Math.min(.85, odds(s, 'charm', 4) + (s.saga.plan === 'family' ? .15 : 0));
 /** One try a chapter to win back somebody you left. */
-export function winBack(s, k) { away(s); if (s.saga.ch < 2 || !s.saga.behind.includes(k)) fail('They were never yours to lose.'); if (s.saga.tried.includes(k)) fail('You had your chance this chapter.'); if (tasks(s).length) fail('After work.'); if (s.evening || hoursLeft(s) < 2) fail('It takes two hours of the evening.'); spend(s, 2); s.saga.tried.push(k); const ok = rand(s) < backOdds(s, k); learn(s, 'charm', .3); if (ok) { s.saga.behind = s.saga.behind.filter((x) => x !== k); Object.assign(s.people[k], { gone: false, trust: 40, rang: week(s), asked: 0 }); feel(s, 12); } else feel(s, -6); note(s, ok ? `${PEOPLE[k].name} let you in, eventually.` : `${PEOPLE[k].name} spoke to you through the door.`, 0, ok ? 'good' : 'bad'); return ok; }
+export function winBack(s, k) { away(s); if (s.saga.ch < 2 || !s.saga.behind.includes(k)) fail('They were never yours to lose.'); if (s.saga.tried.includes(k)) fail(s.bunk ? 'You had your chance.' : 'You had your chance this chapter.'); if (tasks(s).length) fail('After work.'); if (s.evening || hoursLeft(s) < 2) fail('It takes two hours of the evening.'); spend(s, 2); s.saga.tried.push(k); const ok = rand(s) < backOdds(s, k); learn(s, 'charm', .3); if (ok) { s.saga.behind = s.saga.behind.filter((x) => x !== k); Object.assign(s.people[k], { gone: false, trust: 40, rang: week(s), asked: 0 }); feel(s, 12); } else feel(s, -6); note(s, ok ? `${PEOPLE[k].name} let you in, eventually.` : `${PEOPLE[k].name} spoke to you through the door.`, 0, ok ? 'good' : 'bad'); return ok; }
 export const peaceCost = (s) => Math.round(Math.max(5000, netWorth(s) * .04) * s.saga.rival / 100) * 100;
 export function makePeace(s) { away(s); if (s.saga.rival < 1) fail('There is no quarrel.'); const c = peaceCost(s); need(s, c); s.clean = r2(s.clean - c); s.saga.rival = 0; note(s, 'Paid Julian Crane to find a new hobby.', -c, 'bad'); }
 export const ruinOdds = (s) => Math.min(.8, odds(s, 'brains', 3 + s.saga.rival));

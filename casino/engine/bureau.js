@@ -2,7 +2,7 @@
 // a name at the top of the board, and a way to go bad. No DOM.
 // A case has evidence, which you want, and nerves, which you do not: at 100 they pack up and go. Evidence comes in three
 // kinds (seen, said, on paper), and charges stick far better with all three.
-import { lift as roomLift, noRoom, roomFor, settle as fitOut } from './bunker.js';
+import { lift as roomLift, roomsWeek, running, noRoom, roomFor, settle as fitOut } from './bunker.js';
 import { r2, rand, note, away, fail, need, feel, usd, owe, spend, hoursLeft, tasks, dirtyTotal, barred, payday } from './life.js';
 import { newMarket } from './market.js';
 import { FREEDOM } from './config.js';
@@ -177,7 +177,7 @@ export function mission(s, i, score) {
 
 // ---- the task force
 export const unitWeekly = (s, k, u = s.bureau.units[k]) => Math.round(UNITS[k].weekly * LEVELS[(u?.level || 1) - 1] * PUSH[u?.push || 'steady'][1] * roomLift(s, k));
-export const forceWeekly = (s) => Object.keys(s.bureau.units).reduce((t, k) => t + unitWeekly(s, k), 0);
+export const forceWeekly = (s) => Object.keys(s.bureau.units).reduce((t, k) => t + unitWeekly(s, k), 0) + roomsWeek(s);
 export const unitCost = (s, k) => { const u = s.bureau.units[k]; return !u ? UNITS[k].cost : LEVELS[u.level] ? Math.round(UNITS[k].cost * 1.5 * u.level) : 0; };
 export const noUnit = (s, k) => (!UNITS[k] ? 'No such unit.' : noRoom(s, roomFor(k)) ? noRoom(s, roomFor(k)) : rank(s) < UNITS[k].rank ? `For a ${RANKS[UNITS[k].rank][0].toLowerCase()}.` : !unitCost(s, k) ? 'As big as it gets.' : s.bureau.budget < unitCost(s, k) ? `The budget is ${usd(unitCost(s, k) - s.bureau.budget)} short.` : '');
 export function fund(s, k) { away(s); b1(s); const no = noUnit(s, k); if (no) fail(no); const b = s.bureau, c = unitCost(s, k); b.budget = r2(b.budget - c); if (b.units[k]) b.units[k].level++; else b.units[k] = { level: 1, push: 'steady' }; note(s, `${UNITS[k].name}: ${b.units[k].level > 1 ? 'more people, and a second kettle' : 'open for business'}.`, 0, 'asset'); }
@@ -229,11 +229,13 @@ export function bureauMorning(s) {
 }
 export function bureauMonday(s) {
   const b = s.bureau; if (!b) return; const all = Object.keys(b.units), take = forceWeekly(s), mine = Math.round(take * shareOf(s));
-  if (take) { b.budget = r2(b.budget + take); b.seized = r2(b.seized + take); s.clean = r2(s.clean + mine); b.xp = r2(b.xp + .15 * all.length); note(s, `Your task force seized ${usd(take)}. Your share.`, mine, 'good'); for (const k of all) ia(s, PUSH[b.units[k].push][2]); }
+  if (take) { b.budget = r2(b.budget + take); b.seized = r2(b.seized + take); s.clean = r2(s.clean + mine); b.xp = r2(b.xp + (.15 * all.length + .08 * running(s).length)); note(s, `Your task force seized ${usd(take)}. Your share.`, mine, 'good'); for (const k of all) ia(s, PUSH[b.units[k].push][2]); }
   if (b.men && rand(s) < .06 * b.men) { b.men--; feel(s, -6); note(s, 'One of your informants has stopped answering.', 0, 'bad'); }
   if (b.bent) { const e = envelope(s); s.dirty.loose = r2(s.dirty.loose + e); b.bent.made = r2(b.bent.made + e); ia(s, 3); note(s, 'An envelope from Nico, under the mat.', e, 'dirty'); }
   if (s.saga && !s.admin?.safe && rand(s) < huntOdds(s)) s.saga.queue.push(b.bent ? 'fk:hunt' : 'fk:ia');
 }
 /** The years between chapters close whatever was open, and carry you up. */
+/** New rock, new names on the board. A case you have open stays open. */
+export const bureauDeal = (s) => { deal(s); offer(s); };
 export function bureauLand(s) { const b = s.bureau; if (!b) return; b.on = null; b.table = null; b.cell = null; b.did = {}; b.jobbed = b.bentDay = 0; b.xp += 5; b.ia = Math.round(b.ia / 2); deal(s); offer(s); }
 export const talk = (s, d) => odds(s, 'charm', d);

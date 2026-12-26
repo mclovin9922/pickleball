@@ -10,7 +10,7 @@ import { opYears } from './law.js';
 export { opYears };
 import { on } from './clock.js';
 import { hand } from './folk.js';
-import { ROOMS, noRoom, lift, settle } from './bunker.js';
+import { ROOMS, noRoom, lift, settle, roomsDay } from './bunker.js';
 
 const T = { ...C.TRADE, ...C.COMPOUND };
 export const newTrade = () => ({ size: 0, grade: 0, auto: 0, run: 0, wall: 0, guard: 0, eyes: 0 });
@@ -23,6 +23,8 @@ export const nextStep = (s, k) => T[k].steps[s.trade[k] + 1];
 export const shielded = (s) => s.trade.run > 0;
 /** The most a day can bring before the runners' cut. Size and quality are for drugs only. */
 export const topDay = (s, slot, tier = s.ops[slot].tier) => Math.round((C.OPS[tier].daily + (slot === 'drug' ? LINE.share * s.lines.reduce((t, k) => t + C.OPS[k].daily, 0) : 0)) * mod(s, 'crime') * helped(s, 'crew') * (s.rush ? 1.3 : 1) * (slot === 'drug' ? stepOf(s, 'size').x * stepOf(s, 'grade').x * (1 + C.TURF.gain * s.turf.own.length) : 1) * lift(s, slot, slot === 'drug' ? 'lab' : 'arms', slot === 'drug' ? 0 : .1));
+/** Everything a day adds to the shelf: your own work, and the rooms that run themselves. */
+export const flow = (s, slot) => topDay(s, slot) + roomsDay(s, slot);
 export const cut = (s) => stepOf(s, 'run').cut;
 export const extraRisk = (s, slot) => (slot === 'drug' ? s.trade.size * T.heat + s.lines.length * LINE.heat : 0);
 export const cover = (s) => stepOf(s, 'run').risk * stepOf(s, 'eyes').bust;
