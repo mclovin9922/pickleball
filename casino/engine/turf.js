@@ -4,13 +4,14 @@ import * as C from './config.js';
 import { barred, seize, r2, rand, note, need, away, fail, feel, usd, week, weekday } from './life.js';
 import { stepOf } from './trade.js';
 import { mod } from './self.js';
+import { guardUp, lawRaid, wreck, kept } from './bunker.js';
 
 const U = C.TURF, ALL = Object.keys(U.districts);
 export const newTurf = () => ({ own: [], moved: 0, grudge: false });
 const odds = (a, b) => Math.max(.03, Math.min(.97, .5 + (a - b) / (a + b || 1) * U.edge));
 /** Guards fight anywhere. Walls only help at home. */
 export const muscle = (s) => Math.round(stepOf(s, 'guard').x * mod(s, 'raid'));
-export const defence = (s) => stepOf(s, 'wall').x + muscle(s);
+export const defence = (s) => (s.bunk ? guardUp(s, mod(s, 'raid')) : stepOf(s, 'wall').x + muscle(s));
 export const mine = (s, id) => s.turf.own.includes(id);
 
 // ---- taking a district
@@ -27,11 +28,11 @@ export function takeTurf(s, id) {
 
 // ---- raids on the compound
 /** The chance of a raid in a week. Nobody bothers with a small operation. */
-export const raidChance = (s) => (!s.ops.drug || s.day < s.fear || s.trade.size < U.from ? 0 : Math.min(.9, (U.raid.base + U.raid.each * s.turf.own.length + (s.turf.grudge ? U.raid.grudge : 0)) * stepOf(s, 'eyes').raid * (hand(s, 'guard') || 1)));
+export const raidChance = (s) => (s.bunk && s.bureau ? (Object.keys(s.bureau.units).length < lawRaid.from || s.day < s.fear ? 0 : (lawRaid.base + lawRaid.each * Object.keys(s.bureau.units).length) * stepOf(s, 'eyes').raid) : !s.ops.drug || s.day < s.fear || s.trade.size < U.from ? 0 : Math.min(.9, (U.raid.base + U.raid.each * s.turf.own.length + (s.turf.grudge ? U.raid.grudge : 0)) * stepOf(s, 'eyes').raid * (hand(s, 'guard') || 1)));
 export const holdOdds = (s) => odds(defence(s), s.raid.str);
 export function turfNight(s) {
   if (s.raid || !weekday(s) || rand(s) >= raidChance(s) / 6) return;
-  const left = ALL.filter((id) => !mine(s, id)), who = left.length ? U.districts[left[Math.floor(rand(s) * left.length)]].crew : U.outsiders, str = Math.round(U.raid.str[s.trade.size] * (.7 + rand(s) * .6));
+  const left = ALL.filter((id) => !mine(s, id)), who = left.length ? U.districts[left[Math.floor(rand(s) * left.length)]].crew : U.outsiders, str = Math.round((s.bunk && s.bureau ? lawRaid.str[Object.keys(s.bureau.units).length] : U.raid.str[s.trade.size]) * (.7 + rand(s) * .6));
   s.turf.grudge = false;
   if (defence(s) >= str * U.raid.walkover) { note(s, `${who} looked at your gate and went home.`, 0, 'good'); return; }
   s.raid = { who, str };
@@ -39,8 +40,10 @@ export function turfNight(s) {
 /** Settles a raid: with a score if you fought it yourself, or by the odds if the guards did. */
 export function settleRaid(s, score = null) {
   const r = s.raid || fail('Nobody is at the gate.'), held = score === null ? rand(s) < holdOdds(s) : score >= U.raid.hold; s.raid = null;
-  if (held) { const got = r.str * U.raid.loot; s.dirty.drug = r2(s.dirty.drug + got); feel(s, 8); note(s, `Held off ${r.who}. They left in a hurry.`, got, 'dirty'); return { held, got }; }
-  const lost = seize(s, 'drug'); feel(s, -12); let gone = null;
+  if (held) { const got = r.str * U.raid.loot; if (s.bureau) s.bureau.budget = r2(s.bureau.budget + got); else s.dirty.drug = r2(s.dirty.drug + got); if (s.bunk) s.bunk.held++; feel(s, 8); note(s, `Held off ${r.who}. They left in a hurry.`, got, s.bureau ? 'good' : 'dirty'); return { held, got }; }
+  if (s.bunk && s.bureau) { const lost = Math.round(s.bureau.budget * .3 * (1 - kept(s))); s.bureau.budget = r2(s.bureau.budget - lost); feel(s, -12); const broke = wreck(s, 2); note(s, `${r.who} got into the bunker${lost ? ` and took ${usd(lost)} of the budget` : ''}.`, -lost, 'bad'); return { held, lost, broke }; }
+  const hid = s.bunk ? [r2(s.dirty.drug * kept(s)), r2((s.stash?.drug || 0) * kept(s))] : null; let lost = seize(s, 'drug'); if (hid) { s.dirty.drug = r2(s.dirty.drug + hid[0]); s.stash.drug = r2(s.stash.drug + hid[1]); lost = Math.max(0, r2(lost - hid[0] - hid[1])); } feel(s, -12); let gone = null;
+  if (s.bunk) { const broke = wreck(s, 2), id = s.turf.own.pop(); note(s, `${r.who} got into the bunker${lost ? ` and took ${usd(lost)}` : ''}.${id ? ` ${U.districts[id].name} went with them.` : ''}`, -lost, 'bad'); return { held, lost, gone: id ? U.districts[id].name : null, turf: !!id, broke }; }
   const id = s.turf.own.pop(); if (id) gone = U.districts[id].name; else if (s.trade.size > 1) { gone = stepOf(s, 'size').name; s.trade.size--; }
   note(s, () => `${r.who} hit the compound${lost ? ` and took ${usd(lost)}` : ''}. You lost ${id ? gone : `the ${gone.toLowerCase()}`}.`, -lost, 'bad'); return { held, lost, gone, turf: !!id };
 }

@@ -1,5 +1,7 @@
 // The chapters: a calendar with seasons and ages, goals, the knock, the price, the move and the jump. No DOM.
 // Everything here is off unless a life has `s.saga`, which only the chapters page gives it.
+import { lift as cityLift, left as worksLeft } from './city.js';
+import { ROCK, settle as settleBunk } from './bunker.js';
 import * as C from './config.js';
 import { r2, rand, note, need, away, fail, feel, usd, week, weekday, tasks, work, runOp, evening, sleep, eveningCost, hoursLeft, spend, billsNight, netWorth, job, dirtyTotal, owe, settlePot } from './life.js';
 import { odds, learn, mod } from './self.js';
@@ -39,15 +41,15 @@ export const purseMod = (s) => (s.saga && seasonAt(s.day) === 2 ? 1.5 : 1);
 export const lived = (s) => week(s) - (s.saga?.gone || 0);
 export const dateAt = (day) => `${SEASONS[seasonAt(day)].name}, age ${ageAt(day)}`;
 
-// ---- where you work: every chapter opens a district, with its own casino and a headquarters of your own
+// ---- where you work: one city, which gets a grander name, a grander casino and a grander headquarters with every chapter
 const ar = (area, casino, max) => ({ area, casino, max });
-export const AREAS = [ar('The Flats', 'Lucky’s', 500), ar('Midtown', 'The Monarch', 2500), ar('Riverside', 'The Palisade', 12500), ar('The Heights', 'Belvedere', 50000), ar('Crown Point', 'The Aurelia', 250000), ar('The island', 'The Long Room', 2000000)];
+export const AREAS = [ar('The Flats', 'Lucky’s', 500), ar('New Flats', 'The Monarch', 2500), ar('Flats City', 'The Palisade', 12500), ar('Grand Flats', 'Belvedere', 50000), ar('Royal Flats', 'The Aurelia', 250000), ar('Imperial Flats', 'The Long Room', 2000000)];
 export const HQS = { modest: ['Modest', 1, 1, 'A door, a desk, and a radiator that knocks.'], good: ['Good', 3.5, 1.6, 'People straighten their ties on the way in.'], grand: ['Grand', 12, 3, 'They bring visitors past it on purpose.'] }; // price, casino limit
 const HQ_PRICE = [0, 0, 10000, 100000, 1000000, 12000000, 200000000];
 /** Which district you are in: the one your headquarters is in. In the open game it is the one you live in. */
 export const areaOf = (s) => (s.saga ? s.saga.ch - 1 : s.home);
 /** The district as this life has it: { area, casino, max }. */
-export function quarter(s) { const i = areaOf(s), q = s.saga; return q ? { ...AREAS[i], max: Math.round(AREAS[i].max * (HQS[q.hq]?.[2] || 1) * (q.path === 'roller' ? 1.5 : 1)) } : C.HOMES[i]; }
+export function quarter(s) { const i = areaOf(s), q = s.saga; return q ? { ...AREAS[i], max: Math.round(AREAS[i].max * (HQS[q.hq]?.[2] || 1) * (q.path === 'roller' ? 1.5 : 1) * cityLift(s)) } : C.HOMES[i]; }
 /** The home you sleep in. In a chapter your headquarters adds to its Motion. */
 export function homeOf(s, i = s.home) { const h = C.HOMES[i], n = s.saga?.hq && i === s.home ? { modest: 6, good: 10, grand: 20 }[s.saga.hq] * (s.saga.ch - 1) : 0; return n ? { ...h, motion: h.motion + n } : h; }
 export const hqName = (s, path = s.saga.path, ch = s.saga.ch) => (ch < 2 ? '' : PATHS[path].hq[ch - 2]);
@@ -205,7 +207,7 @@ export function setStake(s, x) { if (!STAKES.includes(x)) fail('No such amount.'
 /** What still stands between you and the door, or ''. */
 export function notReady(s) {
   const q = s.saga, k = q.knock; if (!k) return 'Nobody has knocked yet.'; if (!k.path) return q.ch === 1 ? 'Choose a path.' : 'Choose a specialty.'; if (!k.test) return 'Pass the test.'; const turn = turnCost(s);
-  if (!q.pick) return 'Choose a building.'; const w = q.with.filter((x) => canCome(s).includes(x)).length, n = Math.min(seats(s), canCome(s).length); if (w < n) return `Choose ${n - w} more to bring.`; if (s.shark) return 'Not with a loan shark behind you.'; if (s.clean < turn + (q.pick === 'modest' ? 0 : hqPrice(s, q.pick))) return `You need ${usd(turn + (q.pick === 'modest' ? 0 : hqPrice(s, q.pick)))}.`; return '';
+  if (s.city && worksLeft(s)) return `Pay for ${worksLeft(s)} more thing${worksLeft(s) > 1 ? 's' : ''} in the city.`; if (!q.pick) return s.bunk ? 'Choose what stands on top.' : 'Choose a building.'; const w = q.with.filter((x) => canCome(s).includes(x)).length, n = Math.min(seats(s), canCome(s).length); if (w < n) return `Choose ${n - w} more to bring.`; if (s.shark) return 'Not with a loan shark behind you.'; if (s.clean < turn + (q.pick === 'modest' && !s.bunk ? 0 : hqPrice(s, q.pick))) return `You need ${usd(turn + (q.pick === 'modest' && !s.bunk ? 0 : hqPrice(s, q.pick)))}.`; return '';
 }
 /** Buys the headquarters and closes the door on this district. Short of the cheapest one, the visitor lends it. */
 export function leave(s) {
@@ -214,8 +216,8 @@ export function leave(s) {
   const c = hqPrice(s, q.pick), pay = Math.min(c, Math.max(0, s.clean)); s.clean = r2(s.clean - pay); if (pay < c) { q.owe = { amount: r2((q.owe?.amount || 0) + (c - pay) * 1.5), to: v.name }; note(s, () => `${v.name} lent the rest. You owe ${usd(q.owe.amount)}, and they own a little of you.`, 0, 'bad'); }
   if (stage(s) && q.op.hold) q.built.push({ name: unit(s), weekly: Math.round(q.op.hold * SIZE[q.ch] * HOLD * .5) });
   if (q.ch === 1) q.path = k.path; else { const p = SPECS[k.path], first = !q.spec; if (p !== was) { q.path = p; q.changed = true; q.stage = 1; q.crew = []; q.renew = true; for (const b of q.built) b.weekly = Math.round(b.weekly / 2); } else q.stage = first ? 1 : Math.min(3, q.stage + 1); q.spec = k.path; }
-  q.hq = q.pick; q.pick = null; note(s, `Took ${hqName(s, q.path, q.ch + 1).replace(/^(A|An|The) /, (m) => m.toLowerCase())} in ${AREAS[q.ch].area}.`, -pay, 'home'); q.head = k.prize === 'head' ? 1 : 0;
-  const left = canCome(s).filter((x) => !q.with.includes(x)); q.behind = [...new Set([...q.behind, ...left])]; q.story.push({ ch: q.ch, age: ageOf(s), path: was, spec: q.ch > 1 ? k.path : null, left: left.map((x) => PEOPLE[x].name), sold: q.sold && PEOPLE[q.sold].name, lent: !!q.owe }); q.left = left; q.sold = null;
+  q.hq = q.pick; q.pick = null; note(s, s.bunk ? `Dug down to the ${ROCK[q.ch][0].toLowerCase().replace(/^the /, '')}, and put ${hqName(s, q.path, q.ch + 1).replace(/^(A|An|The) /, (m) => m.toLowerCase())} on top.` : `Took ${hqName(s, q.path, q.ch + 1).replace(/^(A|An|The) /, (m) => m.toLowerCase())} in ${AREAS[q.ch].area}.`, -pay, 'home'); q.head = k.prize === 'head' ? 1 : 0;
+  const left = s.bunk ? [] : canCome(s).filter((x) => !q.with.includes(x)); q.behind = [...new Set([...q.behind, ...left])]; q.story.push({ ch: q.ch, age: ageOf(s), path: was, spec: q.ch > 1 ? k.path : null, left: left.map((x) => PEOPLE[x].name), sold: q.sold && PEOPLE[q.sold].name, lent: !!q.owe }); q.left = left; q.sold = null;
   for (const x of left) s.people[x].gone = true; promote(s); keepFaith(s); startJump(s);
 }
 
@@ -264,7 +266,7 @@ export function land(s) {
   if (q.trust > 0) { const c = Math.min(q.trust, SKIP[nx] || 1e9); q.trust = r2(q.trust - c); s.clean = r2(s.clean + c); wake.push([`${usd(c)} came to you out of the family trust`, true]); }
   let up = null; for (const [k, o] of Object.entries(q.others)) { o.rung = Math.min(6, Math.max(o.rung + (rand(s) < .7 ? 1 : 0), Math.min(nx - 1, o.rung + 1))); o.feel = Math.round(o.feel * .35); o.seen = 0; if (!up || o.rung > q.others[up].rung) up = k; } if (nx > 2) wake.push([`${RIVALS[up].name} is ${RUNG[q.others[up].rung].toLowerCase().replace('at the table', 'at the Table')} now`, false]);
   for (const m of q.crew) { m.loyal = Math.max(40, Math.min(80, m.loyal)); } q.renew = false; q.link = Math.min(30, q.link); q.tried = [];
-  Object.assign(q, fresh(s, nx), { op: newOp(), head: q.head, left: null, jump: null, wake, season: Math.floor((s.day - 1) / SEASON) }); if (q.favor) q.favor = s.day + 9; s.people.crane.trust = Math.min(s.people.crane.trust, 25); if (first && nx > 1) q.op.hold = 2; if (nx === 6) openTable(s); bureauLand(s); forkLand(s); note(s, `Chapter ${NUM[nx]}. ${AREAS[nx - 1].area}, age ${ageOf(s)}.`, 0, 'good'); s.stats.best = Math.max(s.stats.best, netWorth(s)); return wake;
+  Object.assign(q, fresh(s, nx), { op: newOp(), head: q.head, left: null, jump: null, wake, season: Math.floor((s.day - 1) / SEASON) }); if (q.favor) q.favor = s.day + 9; s.people.crane.trust = Math.min(s.people.crane.trust, 25); if (first && nx > 1) q.op.hold = 2; if (nx === 6) openTable(s); if (s.bunk) { settleBunk(s); wake.push([`The bunker reaches ${ROCK[nx - 1][0].toLowerCase()}, three floors further down`, true]); } bureauLand(s); forkLand(s); note(s, `Chapter ${NUM[nx]}. ${AREAS[nx - 1].area}, age ${ageOf(s)}.`, 0, 'good'); s.stats.best = Math.max(s.stats.best, netWorth(s)); return wake;
 }
 export const NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
 /** The operation your older self left running. */

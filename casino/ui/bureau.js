@@ -1,4 +1,5 @@
 // The bureau on a screen: the case, tonight's missions, the task force, your badge, and a page nobody else can see.
+import { ROOMS, has, roomFor } from '../engine/bunker.js';
 import * as B from '../engine/bureau.js';
 import { usd } from '../engine/life.js';
 
@@ -30,7 +31,7 @@ function force(s, sel) {
   return [`<div class="own tight"><div><b>${nice(b.budget)} budget</b><span>${all ? `Seizes ${nice(all)} a week, ${nice(all * B.shareOf(s))} of it yours` : 'Whatever you seize pays for this'}</span></div></div>
     <div class="tiles firms slim">${Object.entries(B.UNITS).map(([id, q]) => tile('pick', `unit:${id}`, q.name, b.units[id] ? `${nice(B.unitWeekly(s, id))} a week` : r < q.rank ? B.RANKS[q.rank][0] : nice(q.cost), { on: id === k, cls: b.units[id] ? 'got' : r < q.rank ? 'shut' : '' })).join('')}</div>
     <div class="detail"><h3>${u.name}${on ? `, size ${on.level}` : ''}</h3><p>${u.line}</p><p>Seizes <b>${usd(B.unitWeekly(s, k))}</b> a week. You get <b>${usd(Math.round(B.unitWeekly(s, k) * B.shareOf(s)))}</b> of it on Monday, clean, and the budget gets the rest.</p>${u.perk ? `<p>${u.perk}.</p>` : ''}${on ? `<div class="tabs2 three">${Object.entries(B.PUSH).map(([p, [n, m]]) => `<button data-act="pushunit" data-v="${k}:${p}" aria-pressed="${on.push === p}">${n}<small>${Math.round(m * 100)}%</small></button>`).join('')}</div><p class="soft">${on.push === 'hard' ? 'Internal affairs gets a little closer every week.' : on.push === 'quiet' ? 'Internal affairs loses a little interest every week.' : 'Nobody complains. Nobody is thrilled.'}</p>` : ''}</div>`,
-  btn('unitup', k, no ? cap(no.replace(/\.$/, '')) : on ? `Grow it for ${nice(c)} of budget` : `Set it up for ${nice(c)} of budget`, !!no)];
+  s.bunk && !has(s, roomFor(k)) ? btn('dig', roomFor(k), `Build a ${ROOMS[roomFor(k)].name.toLowerCase()} first`) : btn('unitup', k, no ? cap(no.replace(/\.$/, '')) : on ? `Grow it for ${nice(c)} of budget` : `Set it up for ${nice(c)} of budget`, !!no)];
 }
 function badge(s) {
   const b = s.bureau, r = B.rank(s), nx = B.nextRank(s);

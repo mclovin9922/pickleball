@@ -47,6 +47,7 @@ const reel = (x, y, i) => R(x, y, 11, 15, '#f4ecd6') + [O2(x + 5.5, y + 8, 4, '#
 const shelves = (s) => { const n = Q.pile(s, 'drug') + Q.pile(s, 'gun'); return s.ops.drug || s.ops.gun ? [it('stock', 'The stock', n >= 1 ? `${usd(Math.floor(n))} to sell` : 'Empty', ['drug', 'gun'].some((k) => Q.daysOf(s, k) >= 3))] : []; };
 const runs = (s) => (s.fence.called ? [it('runs', 'Prison runs', s.fence.ran === L.week(s) ? 'Done this week' : 'One a week', s.fence.ran !== L.week(s))] : []);
 export const ART = {
+  hatch: () => `<ellipse cy="-4" rx="74" ry="20" fill="#000" opacity=".3"/>` + D('M-64-8L-46-34H46L64-8z', '#4a4e52') + D('M-50-11L-37-29H37L50-11z', '#120d0b') + D('M-30-11l8-18h44l8 18z', '#f3cf86', 'opacity=".5"') + LN('M-14-11v-17M14-11v-17M-14-16h28M-14-23h28', '#8a6a44', 4) + D('M-46-34L-40-104H40L46-34z', '#6a7274') + D('M-36-42l4-52h64l4 52z', '#565e60') + LN('M-12-68h24', '#c39a4e', 6) + TX(0, -78, 13, '#e6dabd', 'STAFF ONLY'),
   stock: (s) => { const d = Math.max(Q.daysOf(s, 'drug'), Q.daysOf(s, 'gun')), n = Q.pile(s, 'drug') + Q.pile(s, 'gun') < 1 ? 0 : Math.max(1, Math.min(9, Math.ceil(d * 9 / 14))); return shade(60) + R(-58, -112, 5, 112, '#3a4246') + R(53, -112, 5, 112, '#3a4246') + many(3, (i) => R(-58, -38 - i * 36, 116, 5, '#56636a')) + many(n, (i) => { const x = -50 + (i % 3) * 34, y = -38 - Math.floor(i / 3) * 36; return R(x, y - 26, 31, 26, i % 2 ? '#7d5a38' : '#8f6a43') + R(x + 12, y - 26, 7, 26, '#c9a56c'); }); },
   runs: () => frame(104, 74, -74, '#33505c') + LN('M-44-134h40v22h-40zM4-134h40v44h-40zM-44-104h40v16h-40z', '#cfe0dc', 1.6) + LN('M-24-84l10-12 14 4 22-18', '#d8604e', 2.4) + O2(20, -110, 4, '#d8604e') + desk(90, '#2a383c', 34),
   door: () => R(-40, -160, 80, 160, '#120d0b') + R(-34, -154, 68, 154, '#33272a') + R(-26, -144, 52, 92, '#1c3440') + D('M-26-52l30-92h14l-30 92z', '#fff', 'opacity=".08"') + O2(-12, -100, 9, '#e3a860', 'opacity=".5"') + R(20, -76, 5, 18, '#c9a24b') + R(-22, -186, 44, 17, '#1f4a35') + TX(0, -172, 14, '#c9f0c4', 'EXIT'),
@@ -111,6 +112,12 @@ Object.assign(ART, Vu.VART, {
 });
 const list = (x) => x.filter(Boolean), it = (id, label, sub, hot, art = id) => ({ id, label, sub: sub || '', hot: !!hot, art });
 /** What is in each building: rows from the back wall to the front. `me` is where you stand. */
+/** With a bunker, the work happens below: what moved down leaves the room above, and the hatch stands in its place. */
+const BELOW = ['bench', 'heist', 'rackets', 'tools', 'fort'];
+function sunk(s, rows) {
+  if (!s.bunk) return rows; const hurt = s.bunk.rooms.some((r) => r.hurt), run = !s.bureau && L.tasks(s).some((x) => x !== 'job'), out = rows.map((r) => (Array.isArray(r) ? r.filter((x) => !BELOW.includes(x?.id)) : r));
+  out.at(-1).push(it('hatch', 'The hatch', hurt ? 'Repairs' : run ? 'Work to do' : 'Underground', hurt || run || !s.bunk.seen)); return out;
+}
 export const ROOMS = {
   casino(s) { const d = Math.floor(L.dirtyTotal(s)); return [list([it('door', 'Street', ''), it('cage', 'Cashier', d ? `${usd(d)} dirty` : 'House rules', d), it('slots', 'Slots')]), [it('house', 'House games', 'Crash and more'), it('book', 'Race book', 'Horses, sport')], [it('roulette', 'Roulette'), 'me', it('cards', 'Card tables', 'Blackjack, war')]]; },
   store(s) {
@@ -135,12 +142,13 @@ export const ROOMS = {
   },
   property(s) { const bad = s.props.some((p) => p.broken); return [list([it('door', 'Street'), it('listings', 'Listings', 'Rentals', !s.props.length && s.clean > 2000), s.props.length && it('keywall', 'Your keys', bad ? 'Repairs' : `${s.props.length} owned`, bad)]), ['me', it('model', 'Homes', 'Move house')]]; },
   hq(s) {
-    if (garage(s)) { const [a, b, c] = ROOMS.crime(s), k = s.saga.knock; return [[a[0], it('visitor', 'Your plan', k ? 'An offer' : 'Goals', k), ...a.slice(1, 3)], [...b.map((x) => (x.id === 'men' ? { ...x, id: 'gang' } : x)), ...a.slice(3)], c]; }
+    if (garage(s)) { const [a, b, c] = ROOMS.crime(s, true), k = s.saga.knock; return [[a[0], it('visitor', 'Your plan', k ? 'An offer' : 'Goals', k), ...a.slice(1, 3)], [...b.map((x) => (x.id === 'men' ? { ...x, id: 'gang' } : x)), ...a.slice(3)], c]; }
     const q = s.saga; if (q.ch === 6) { const t = q.table, a = t.acts; return [[it('door', 'Street'), it('chairs', 'The others', `${Tb.seatsOf(s).filter(Tb.withUs).length} of 6 with you`), it('drawer', 'Locked drawer', `${q.dirt.length} secrets`)], [it('letters', 'Old business', q.owe ? 'You owe' : '', q.owe)], [it('world', 'The map', `${t.mine.length} of 13`, a), 'me', it('throne', 'Your chair', t.won ? 'It is done' : `Health ${Math.round(t.health)}`, t.won)]]; }
     const w = O.stage(s), hit = Sg.openContracts(s), k = q.knock, st = O.stageOf(s), job = q.op.job;
     return [list([it('door', 'Street'), (w || hit) && it('work', hit ? 'Contracts' : 'The work', hit ? (q.hit ? 'One open' : 'Cards') : job ? 'One open' : 'Pick one', hit ? !q.hit && s.day >= s.hitDay : !job && s.day >= q.op.cool), it('visitor', 'Inner office', k ? 'Your offer' : 'Your goals', k)]), list([it('rivals', 'The others', ''), it('letters', 'Old business', q.owe ? 'You owe' : q.rival > 0 ? 'An enemy' : '', q.owe)]), list([it('drawer', 'Locked drawer', q.dirt.length ? `${q.dirt.length} secrets` : 'Empty'), 'me', st >= 2 && it('men', 'The team', `${q.crew.length} of ${O.room(s)}`, q.crew.length < 1), st >= 3 && it('phones', 'Five phones', `${O.withYou(s)} yours`), ...(PAPER ? shelves(s) : []), ...runs(s)])];
   },
 };
+for (const k of ['crime', 'hq']) { const f = ROOMS[k]; ROOMS[k] = (s, raw) => (raw === true ? f(s) : sunk(s, f(s))); }
 export const PAINT = { store: ['#241c26', '#4c3a4a', '#1f1a1e', '#4a3a40'], media: ['#1b3038', '#3f6670', '#23292b', '#4a5456'], pawn: ['#2e241a', '#66502f', '#2a1c14', '#57402c'], casino: ['#2c1216', '#5a1f22', '#3a1416', '#5c2225'], work: ['#26343a', '#4a5c5e', '#23292b', '#3f4644'], crime: ['#1d2528', '#3c484b', '#1c1f20', '#3a3f3f'], bank: ['#16262b', '#35525a', '#2a1c14', '#57402c'], box: ['#2a2320', '#5a4a3f', '#2e2018', '#5a4030'], property: ['#33403f', '#6d7a70', '#2b1b14', '#5a4030'], hq: ['#1a2026', '#3c4a54', '#1c1512', '#46332a'] };
 export const TINT = { kingpin: ['#211a1c', '#4a3034'], tycoon: ['#1d2622', '#45584a'], politician: ['#1c2636', '#445a78'], athlete: ['#2c1c18', '#6a3d30'], celebrity: ['#2a1a2c', '#5e3a5c'], thief: ['#161c22', '#33444c'], roller: ['#2c1614', '#63312a'], cop: ['#1a242c', '#40565f'], explorer: ['#28261a', '#5c573a'] };
 /** A sign or a window on the back wall, over the furniture. */

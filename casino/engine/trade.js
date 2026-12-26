@@ -10,18 +10,19 @@ import { opYears } from './law.js';
 export { opYears };
 import { on } from './clock.js';
 import { hand } from './folk.js';
+import { ROOMS, noRoom, lift, settle } from './bunker.js';
 
 const T = { ...C.TRADE, ...C.COMPOUND };
 export const newTrade = () => ({ size: 0, grade: 0, auto: 0, run: 0, wall: 0, guard: 0, eyes: 0 });
 /** Closes everything illegal for good: jobs, upgrades and districts. Cash already made stays dirty. */
-export function shutDown(s) { Object.assign(s, { ops: { drug: null, gun: null }, heat: { drug: 0, gun: 0 }, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, rackets: {}, lines: [], heist: null, men: [], cop: false, where: null }); s.abroad.routes = {}; s.stash = { drug: 0, gun: 0 }; }
+export function shutDown(s) { Object.assign(s, { ops: { drug: null, gun: null }, heat: { drug: 0, gun: 0 }, trade: s.bunk ? { ...newTrade(), wall: s.trade.wall, guard: s.trade.guard, eyes: s.trade.eyes } : newTrade(), turf: newTurf(), jailed: [], raid: null, rackets: {}, lines: [], heist: null, men: [], cop: false, where: null }); s.abroad.routes = {}; s.stash = { drug: 0, gun: 0 }; if (s.bunk) settle(s); }
 /** A bust that reaches you: everything the operation was built from is seized. The compound is only walls, so it stays. */
 export function strip(s) { const t = s.trade, had = t.size + t.grade + t.auto + t.run + s.lines.length > 0; Object.assign(s.trade, { size: 0, grade: 0, auto: 0, run: 0 }); s.lines = []; return had; }
 export const stepOf = (s, k) => T[k].steps[s.trade[k]];
 export const nextStep = (s, k) => T[k].steps[s.trade[k] + 1];
 export const shielded = (s) => s.trade.run > 0;
 /** The most a day can bring before the runners' cut. Size and quality are for drugs only. */
-export const topDay = (s, slot, tier = s.ops[slot].tier) => Math.round((C.OPS[tier].daily + (slot === 'drug' ? LINE.share * s.lines.reduce((t, k) => t + C.OPS[k].daily, 0) : 0)) * mod(s, 'crime') * helped(s, 'crew') * (s.rush ? 1.3 : 1) * (slot === 'drug' ? stepOf(s, 'size').x * stepOf(s, 'grade').x * (1 + C.TURF.gain * s.turf.own.length) : 1));
+export const topDay = (s, slot, tier = s.ops[slot].tier) => Math.round((C.OPS[tier].daily + (slot === 'drug' ? LINE.share * s.lines.reduce((t, k) => t + C.OPS[k].daily, 0) : 0)) * mod(s, 'crime') * helped(s, 'crew') * (s.rush ? 1.3 : 1) * (slot === 'drug' ? stepOf(s, 'size').x * stepOf(s, 'grade').x * (1 + C.TURF.gain * s.turf.own.length) : 1) * lift(s, slot, slot === 'drug' ? 'lab' : 'arms', slot === 'drug' ? 0 : .1));
 export const cut = (s) => stepOf(s, 'run').cut;
 export const extraRisk = (s, slot) => (slot === 'drug' ? s.trade.size * T.heat + s.lines.length * LINE.heat : 0);
 export const cover = (s) => stepOf(s, 'run').risk * stepOf(s, 'eyes').bust;
@@ -34,7 +35,7 @@ export function hands(s, slot) {
 }
 export const handsFree = (s) => s.trade.auto > 0 && s.trade.run > 0;
 export function improve(s, k) {
-  away(s); if (!T[k]) fail('No such upgrade.'); if (!s.ops.drug && !s.ops.gun) fail('Set up a side job first.');
+  away(s); if (!T[k]) fail('No such upgrade.'); if (!s.ops.drug && !s.ops.gun && !(s.bunk && C.COMPOUND[k])) fail('Set up a side job first.'); { const no = noRoom(s, Object.keys(ROOMS).find((r) => ROOMS[r].key === k)); if (no) fail(no); }
   const n = nextStep(s, k) || fail('There is nothing better.'); need(s, n.cost); s.clean = r2(s.clean - n.cost); s.trade[k]++; note(s, `${T[k].name}: ${n.name.toLowerCase()}.`, -n.cost, 'crime');
 }
 

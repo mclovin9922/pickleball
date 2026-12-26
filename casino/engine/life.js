@@ -1,4 +1,5 @@
 // The life sim: a plain JSON state plus functions that change it. No DOM, no Math.random.
+import { noRoom, bunkMonday, stockUp } from './bunker.js';
 import { rakebackMonday } from './casino.js';
 import { mod, add, drift, newSkill, learn } from './self.js';
 import { newPeople, peopleMonday, sway } from './people.js';
@@ -50,7 +51,7 @@ export function rand(s) {
 }
 
 /** Everything added since the first saves. New lives and old ones both start from here. */
-const newBits = () => ({ tonight: null, id: '', arch: null, traits: [], skill: newSkill(), aim: null, aims: [], aimed: 0, people: newPeople(), career: newCareer(), tale: null, spot: null, later: [], told: {}, flags: {}, lead: 0, shade: 0, rush: 0, heist: null, cool: 0, ahead: null, rackets: {}, lines: [], agent: false, kids: [], cheat: false, known: {}, charge: null, probation: 0, heat2: 0, cop: false, hits: 0, hitDay: 0, fear: 0, men: [], jail: null, fugitive: false, times: 0, escapes: 0, scored: 0, legacy: 0, land: { index: 1, was: 1, lot: null }, saga: null, fork: null, bureau: null });
+const newBits = () => ({ tonight: null, id: '', arch: null, traits: [], skill: newSkill(), aim: null, aims: [], aimed: 0, people: newPeople(), career: newCareer(), tale: null, spot: null, later: [], told: {}, flags: {}, lead: 0, shade: 0, rush: 0, heist: null, cool: 0, ahead: null, rackets: {}, lines: [], agent: false, kids: [], cheat: false, known: {}, charge: null, probation: 0, heat2: 0, cop: false, hits: 0, hitDay: 0, fear: 0, men: [], jail: null, fugitive: false, times: 0, escapes: 0, scored: 0, legacy: 0, land: { index: 1, was: 1, lot: null }, saga: null, fork: null, bureau: null, city: null, bunk: null });
 export function newLife(seed, who = {}) {
   const s = {
     v: 2, seed: seed >>> 0, rng: seed | 0, day: 1, who, clean: 0, roll: 0, quit: false, earned: 0,
@@ -89,7 +90,7 @@ export const taxRate = (gross) => C.TAX.find(([top]) => gross <= top)[1];
 /** What the police already think of you, on anything illegal. */
 export const bustOf = (s) => (s.admin?.safe ? 0 : 1) * heatX(s) * mod(s, 'bust') * (s.shade ? .5 : 1) * (s.bay?.gear.includes('scanner') ? .88 : 1) * (hand(s, 'guard') ? .6 + hand(s, 'guard') / 2 : 1);
 /** Monday's raid. Where stock is kept, near-empty shelves are hardly worth the trip and a week's worth is worth all of it. */
-export const bustChance = (s, slot) => (C.OPS[s.ops[slot].tier].bust + s.heat[slot] * C.SLOPPY.heat + extraRisk(s, slot)) * cover(s) * bustOf(s) * (clockOn(s) ? .25 + .75 * Math.min(1, (s.stash?.[slot] || 0) / (7 * topDay(s, slot))) : 1);
+export const bustChance = (s, slot) => (C.OPS[s.ops[slot].tier].bust + s.heat[slot] * C.SLOPPY.heat + extraRisk(s, slot)) * cover(s) * bustOf(s) * (clockOn(s) ? .25 + .75 * Math.min(1, (s.stash?.[slot] || 0) / (7 * topDay(s, slot) * stockUp(s))) : 1);
 
 /** What still has to be done before bed: any of 'job', 'drug', 'gun'. */
 export function tasks(s) {
@@ -195,7 +196,7 @@ export function moveHome(s, to) {
 
 export function startOp(s, tier) {
   away(s);
-  const o = C.OPS[tier]; if (barred(s)) fail(barred(s));
+  const o = C.OPS[tier]; if (barred(s)) fail(barred(s)); { const no = noRoom(s, o.slot === 'gun' ? 'arms' : 'lab'); if (no) fail(no); }
   if (s.ops[o.slot]?.tier === tier) fail('You already run that one.');
   need(s, o.cost);
   const kept = s.stash[o.slot]; s.stash[o.slot] = 0; if (s.ops[o.slot]) abandonOp(s, o.slot); s.stash[o.slot] = kept; // the shelf stays when the product changes
@@ -340,12 +341,12 @@ export function sleep(s) {
 export function milestone(s) { let hit = null; const n = netWorth(s); while (C.MARKS[s.mark] && n >= C.MARKS[s.mark][0]) hit = C.MARKS[s.mark++]; if (hit) note(s, `Worth ${usd(hit[0])}. ${hit[1]}.`, 0, 'good'); return hit; }
 /** Brings a saved life from an older version up to date. */
 export function upgrade(s) {
-  upgradeSaga(s); settleIn(s);
+  upgradeSaga(s); settleIn(s); s.city ??= null; s.bunk ??= null;
   s.record ??= s.log.filter((l) => /^Busted\.|the police saw it/.test(l.text)).length; // older saves kept no count, so read it from the feed
   for (const [k, v] of Object.entries({ where: null, abroad: newAbroad(), fence: newFence(), bay: newBay(), hill: newHill(), stash: { drug: 0, gun: 0 }, folk: newFolk(), home: 0, stuff: [], things: [], buzz: 0, firms: {}, biz: {}, bizq: null, credit: 0, offer: null, deals: [], mark: 0, partner: null, kid: null, into: null, meet: null, metDay: 0, walked: 0, social: s.day, stress: 0, shark: null, sharkOffer: 0, alert: null, gen: 1, line: [], page: newPage(), box: newBox(), fines: null, hours: s.evening ? C.EVENING_HOURS : 0, did: [], weekly: {}, past: false, pol: null, matter: null, office: false, world: null, table: 0, trade: newTrade(), turf: newTurf(), jailed: [], raid: null, pot: newPot(), era: null, crown: !!s.world?.won, ...newBits() })) s[k] ??= v; s.id ||= `${s.day}-${s.rng}`; s.trade = { ...newTrade(), ...s.trade }; s.apps ??= already(s); s.high ??= { n: 0, w: 0, card: false }; if (s.box.camp) s.box.trainer = true; delete s.box.camp; for (const [k, v] of Object.entries(newBox())) s.box[k] ??= v; if (s.office && (s.ops.drug || s.ops.gun)) shutDown(s); mend(s); flesh(s); return s; }
 function monday(s) {
   rakebackMonday(s); sagaMonday(s);
-  eraMonday(s); if (s.over) return; worldMonday(s); politicsMonday(s); pageMonday(s); empireMonday(s); sharkMonday(s); if (s.over) return;
+  eraMonday(s); if (s.over) return; worldMonday(s); politicsMonday(s); pageMonday(s); empireMonday(s); bunkMonday(s); sharkMonday(s); if (s.over) return;
   for (const slot of ['drug', 'gun']) {
     const op = s.ops[slot]; if (!op) continue;
     const o = C.OPS[op.tier], chance = bustChance(s, slot), hit = rand(s) < chance;

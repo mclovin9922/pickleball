@@ -203,7 +203,7 @@ The walk-up is a room, not a dashboard (`ui/room.js`), and every building on the
 `paper.html` is the chapters game in a cut-paper, stop-motion skin with its own save (`clean-money-paper-life`). `data-paper` on `#app` turns it on; without it nothing changes.
 
 - `ui/kit.js` cuts card: rough edges, grain, printed patterns, shadows. `ui/cast.js` turns a character's look into a paper puppet in profile, three frames for walking. `avatar()` returns these on the paper page.
-- `ui/plan.js` holds the six town layouts: bent roads, rivers, rail, plots. `ui/ground.js` paints what is underfoot. `ui/town.js` puts a life on a layout (vacant lots become what you own), zooms, finds routes and says what you are standing next to. `ui/facades.js` paints the buildings and street furniture once each. Drawings turn into plain images when finished; live canvases made walking slow.
+- One city for the whole game, on one street you walk left and right (`ui/plan.js`). In a line: Capital, Airport, the town, Harbour, Prison; walk off the end of one and you are in the next. `ui/zones.js` and `ui/town.js` draw them. The buildings, lamps, road, park, statue and skyline get grander with every chapter and with what you pay for (`looks()`); `ui/facades.js` paints the buildings and street furniture once each. Drawings turn into plain images when finished; live canvases made walking slow.
 - `ui/decor.js` paints the wall and floor of each room as one sheet. `MORE` in `ui/cast.js` lists every choice in the character maker (`designPaper` in `ui/main.js`); saves without those fields still work.
 - `ui/cut.js` gives the drawn rooms a rough card edge. `paper.css` goes over `style.css`.
 - You walk by tapping, holding or using the arrow keys. Jail and the government road still use the old one-line street.
@@ -250,3 +250,12 @@ At the end of the first week (`engine/fork.js`, played by `ui/alley.js`) you see
 - **Later chapters** each open with Juno, the girl on the scooter, or Latch, whichever side you are on.
 - **Paths:** agents cannot take kingpin or thief, and scooter thieves cannot go undercover. Chapter one's crime goals become case goals for agents.
 - Cheat terminal, Story: `The alley, tonight`, `Badge on or off`, `Finish the case`.
+
+## The bunker and the city (paper version)
+
+Set up by `settle(s)` in `engine/bunker.js`, which is safe to call at any time and gives an older life a room for everything it already runs. `s.bunk` and `s.city` are null in other lives, and every hook then does nothing.
+
+- **Rooms:** ten operations, eight defenses and six utilities (an agent has six operations of their own). Nothing crooked runs without its room: product room for drugs, armoury for guns, planning room for heists, back office, workshop and radio room for rackets, a room each for the bureau's units. Rooms need power, air and crew, and must touch a ladder or another room. Business, rentals and the casino stay on the street, and so does selling.
+- **Rock:** three floors to a chapter, from heavy clay to the old rock. Digging deeper is how a chapter ends: goals, path, test, three things paid for in the city (`engine/city.js`), then the price of the dig. Nobody is left behind, because nobody moves.
+- **City works:** road, lamps, park, house fronts, statue and skyline, once each a chapter. Each adds 2% to rents and the casino limit, and shows on the street.
+- **Raids** are played in the bunker (`raidView` in `ui/bunker.js`). Raiders walk from the hatch to the vault by the shortest way. Defenses they pass count in full, others 35%. Losing breaks two rooms, which make half until mended.

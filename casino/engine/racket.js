@@ -6,6 +6,7 @@ import { caught, tell } from './fate.js';
 import { mod } from './self.js';
 import { YEARS } from './law.js';
 import { heatX, manTake, manRisk, manOf } from './score.js';
+import { lift as roomLift, noRoom, roomFor } from './bunker.js';
 
 const q = (name, line, cost, weekly, risk, pts, fine) => ({ name, line, cost, weekly, risk, pts, fine });
 export const RACKETS = {
@@ -30,11 +31,11 @@ export const slots = (s) => Math.min(11, 1 + Math.floor(points(s) / 2.5));
 export const running = (s) => Object.keys(s.rackets);
 export const levelCost = (s, id) => { const l = s.rackets[id].level; return LEVELS[l] ? Math.round(RACKETS[id].cost * 1.5 * l) : 0; };
 const lift = (s) => mod(s, 'crime') * (s.rush ? 1.3 : 1);
-export const weeklyOf = (s, id, x = s.rackets[id]) => Math.round(RACKETS[id].weekly * LEVELS[(x?.level || 1) - 1] * PUSH[x?.push || 'steady'][1] * lift(s) * manTake(s, id) * (1 + .1 * s.turf.own.length));
+export const weeklyOf = (s, id, x = s.rackets[id]) => Math.round(RACKETS[id].weekly * LEVELS[(x?.level || 1) - 1] * PUSH[x?.push || 'steady'][1] * lift(s) * manTake(s, id) * roomLift(s, id) * (1 + .1 * s.turf.own.length));
 export const weeklyTake = (s) => running(s).reduce((t, id) => t + weeklyOf(s, id), 0);
 export const racketRisk = (s, id, x = s.rackets[id]) => Math.min(.6, RACKETS[id].risk * PUSH[x?.push || 'steady'][2] * cover(s) * manRisk(s, id) * heatX(s) * mod(s, 'bust') * (s.shade ? .5 : 1));
 /** Why a racket cannot be started, or ''. */
-export const noRacket = (s, id) => (barred(s) ? barred(s) : s.rackets[id] ? 'It is running.' : points(s) < RACKETS[id].pts ? `Needs an operation of ${RACKETS[id].pts} steps. You have ${points(s)}.` : running(s).length >= slots(s) ? `You can only watch ${slots(s)} at once. Grow the operation.` : '');
+export const noRacket = (s, id) => (barred(s) ? barred(s) : s.rackets[id] ? 'It is running.' : noRoom(s, roomFor(id)) ? noRoom(s, roomFor(id)) : points(s) < RACKETS[id].pts ? `Needs an operation of ${RACKETS[id].pts} steps. You have ${points(s)}.` : running(s).length >= slots(s) ? `You can only watch ${slots(s)} at once. Grow the operation.` : '');
 export function openRacket(s, id) { away(s); if (!RACKETS[id]) fail('No such racket.'); const no = noRacket(s, id); if (no) fail(no); need(s, RACKETS[id].cost); s.clean = r2(s.clean - RACKETS[id].cost); s.rackets[id] = { level: 1, push: 'steady', since: s.day }; note(s, `Opened: ${RACKETS[id].name.toLowerCase()}.`, -RACKETS[id].cost, 'crime'); }
 export function growRacket(s, id) { away(s); const x = s.rackets[id] || fail('It is not running.'), cost = levelCost(s, id) || fail('It is as big as it gets.'); need(s, cost); s.clean = r2(s.clean - cost); x.level++; note(s, `${RACKETS[id].name}: now at size ${x.level}.`, -cost, 'crime'); }
 export function pushRacket(s, id, how) { if (!s.rackets[id] || !PUSH[how]) fail('No such setting.'); s.rackets[id].push = how; }

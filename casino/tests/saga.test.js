@@ -36,7 +36,7 @@ test('the jump: years, memories, one lie, and the path running when you wake', (
   for (const path of Object.keys(S.PATHS)) for (let seed = 1; seed < 9; seed++) {
     const s = pack(life(seed), path); s.clean = 60000; S.setPlan(s, Object.keys(S.PLANS)[seed % 4]); S.setStake(s, S.STAKES[seed % 4]); S.leave(s); const n = s.saga.jump.list.length; assert.ok(n >= 3 && n <= 5, `${n} memories`); assert.ok(S.memory(s)); assert.throws(() => S.land(s)); assert.throws(() => L.sleep(s));
     let plays = 0, lies = 0; while (S.memory(s)) { const m = S.memory(s); assert.ok(!/[{}]|undefined/.test(m.text + m.c.flat().join('')), m.text); plays += !!m.play; lies += m.src === 'lie'; S.answerMemory(s, seed % m.c.length); } assert.ok(plays >= 1 && plays <= 2 && lies === 1);
-    S.land(s); assert.equal(s.saga.ch, 2); assert.equal(s.home, 0); assert.equal(S.quarter(s).area, 'Midtown'); assert.equal(L.weekday(s), 0); assert.ok(S.ageOf(s) >= 28 && S.ageOf(s) <= 31, `age ${S.ageOf(s)}`); assert.ok(s.clean > 50000 * .6, `kept ${s.clean}`); assert.ok(S.lived(s) < 5); assert.equal(S.goals(s).length, 5); assert.ok(S.goals(s).every((g) => Number.isFinite(g.have)));
+    S.land(s); assert.equal(s.saga.ch, 2); assert.equal(s.home, 0); assert.equal(S.quarter(s).area, 'New Flats'); assert.equal(L.weekday(s), 0); assert.ok(S.ageOf(s) >= 28 && S.ageOf(s) <= 31, `age ${S.ageOf(s)}`); assert.ok(s.clean > 50000 * .6, `kept ${s.clean}`); assert.ok(S.lived(s) < 5); assert.equal(S.goals(s).length, 5); assert.ok(S.goals(s).every((g) => Number.isFinite(g.have)));
     assert.ok(Number.isFinite(L.netWorth(s))); while (S.scene(s)) S.answerScene(s, 0); JSON.parse(JSON.stringify(s));
   }
 });
@@ -49,9 +49,9 @@ test('contracts: planning lowers the risk, an alibi keeps the names apart, and t
   s.rng = 3; s.saga.link = 99; let out = S.doContract(s, 1); if (!out.life) { assert.ok(out.got > 0); assert.deepEqual(s.saga.queue, ['exposed']); S.answerScene(s, 0); assert.ok(s.charge); }
 });
 test('letting them go counts, pays nothing and annoys Crane', () => { const s = pack(life()); S.leave(s); dream(s); s.saga.queue = []; const d = L.dirtyTotal(s), r = s.saga.rival; s.done = { job: true, drug: true }; S.takeContract(s, S.board(s)[0].id); S.prepare(s, 'watch'); s.day++; s.evening = false; s.hours = 0; S.spare(s); assert.equal(s.saga.closed, 1); assert.equal(L.dirtyTotal(s), d); assert.equal(s.saga.rival, r + 1); });
-test('chapter two asks for a specialty, a test and a building, then carries on in Riverside', () => {
+test('chapter two asks for a specialty, a test and a building, then carries on in the same city', () => {
   const s = pack(life()); S.leave(s); dream(s); s.saga.queue = []; s.saga.head = 3; S.check(s); s.saga.head = 0; S.answerScene(s, 0); S.chooseSpec(s, 'hitman'); S.testFavor(s); S.pickHq(s, 'modest'); for (const k of S.canCome(s).slice(0, 2)) if (!s.saga.with.includes(k)) S.bring(s, k); s.done = { job: true, drug: true }; S.leave(s); dream(s);
-  assert.equal(s.saga.ch, 3); assert.equal(s.saga.stage, 1); assert.equal(S.quarter(s).area, 'Riverside'); assert.ok(S.ageOf(s) >= 35);
+  assert.equal(s.saga.ch, 3); assert.equal(s.saga.stage, 1); assert.equal(S.quarter(s).area, 'Flats City'); assert.ok(S.ageOf(s) >= 35);
 });
 test('a day inside is a season: ten years is forty days, and you come out older', () => {
   const s = life(); s.clean = 5000; s.record = 3; Lw.book(s, 'Testing', 10); s.rng = 11; Pr.jail(s, { name: 'Testing' }, 10); s.charge = null; const a = S.ageOf(s); let n = 0; while (s.jail && n < 60) { s.jail.good = 40; Pr.lightsOut(s); n++; } assert.equal(n, 40); assert.equal(S.ageOf(s) - a, 10); assert.ok(S.lived(s) <= 2);

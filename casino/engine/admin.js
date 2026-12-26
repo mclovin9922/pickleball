@@ -1,4 +1,5 @@
 // The cheat terminal, for testing: money, people, time and chapters on request. No DOM.
+import { WORKS, invest, left as worksLeft, did as worksDone } from './city.js';
 import * as C from './config.js';
 import { r2, note, week } from './life.js';
 import { newMarket } from './market.js';
@@ -60,6 +61,6 @@ export function nextChapter(s, road) {
   const q = s.saga, had = s.clean, where = s.where; if (!roads(s).some(([k]) => k === road)) return 'NO SUCH ROAD'; skip(s); const p = SPECS[road] || road; if (s.bureau && ['kingpin', 'thief'].includes(p)) resign(s); if (p === 'cop' && s.fork?.pick === 'steal' && q.path !== 'cop') s.fork.pick = 'none';
   Object.assign(s, { alert: null, tale: null, event: null, offer: null, matter: null, meet: null, raid: null, jailed: [], shark: null, sharkOffer: 0, where: null, evening: false, hours: 0 }); s.box.card = null; s.box.hunt = null; s.done = { job: true, drug: true, gun: true };
   q.queue = []; if (!q.knock) { const h = q.head; q.head = 3; S.check(s); q.head = h; } while (S.scene(s)) S.answerScene(s, 0); s.clean = 1e13; const k = q.knock; k.test = null; if (q.ch === 1) S.choosePath(s, road); else S.chooseSpec(s, road);
-  S.testJob(s, 1); S.pickHq(s, 'modest'); for (const x of S.canCome(s)) if (!q.with.includes(x) && q.with.length < S.seats(s)) S.bring(s, x);
+  S.testJob(s, 1); S.pickHq(s, 'modest'); if (s.city) for (const w of Object.keys(WORKS)) if (worksLeft(s) && !worksDone(s).includes(w)) invest(s, w); for (const x of S.canCome(s)) if (!q.with.includes(x) && q.with.length < S.seats(s)) S.bring(s, x);
   const no = S.notReady(s); if (no) { s.clean = had; s.where = where; return no.toUpperCase(); } S.leave(s); while (S.memory(s)) S.answerMemory(s, 0); S.land(s); s.clean = r2(had); return `CHAPTER ${s.saga.ch}`;
 }

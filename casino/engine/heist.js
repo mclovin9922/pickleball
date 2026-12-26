@@ -1,4 +1,5 @@
 // One big job at a time: pick it, plan it over days, bring people you know, then do it by hand. No DOM.
+import { noRoom, lift } from './bunker.js';
 import { until } from './clock.js';
 import { barred, owe, r2, rand, note, need, away, fail, feel, usd, hoursLeft, hoursMax, spend, tasks } from './life.js';
 import { caught } from './fate.js';
@@ -20,7 +21,7 @@ export const CREW = { teddy: ['Driver', .07], rosa: ['Insider', .08], cricket: [
 export const RULE = { trust: 50, cut: .1, crew: 3, clean: .8, messy: .55, share: .6 };
 export const canPlan = (s, id) => s.skill.nerve >= HEISTS[id].nerve - 1e-9;
 export function plan(s, id) {
-  away(s); if (!HEISTS[id]) fail('No such job.'); if (barred(s)) fail(barred(s)); if (s.heist) fail('One job at a time.'); if (!canPlan(s, id)) fail(`You need ${HEISTS[id].nerve} Nerve for that.`);
+  away(s); if (!HEISTS[id]) fail('No such job.'); { const no = noRoom(s, 'plan'); if (no) fail(no); } if (barred(s)) fail(barred(s)); if (s.heist) fail('One job at a time.'); if (!canPlan(s, id)) fail(`You need ${HEISTS[id].nerve} Nerve for that.`);
   s.heist = { id, did: { scout: s.lead || 0 }, crew: [], day: 0 }; s.lead = 0; note(s, `Started planning: ${HEISTS[id].name}.`, 0, 'crime');
 }
 export function dropPlan(s) { if (!s.heist) fail('Nothing planned.'); s.heist = null; note(s, 'Burned the plans. Another time.', 0, 'crime'); }
@@ -44,7 +45,7 @@ export const canGo = (s) => !!s.heist && (s.heist.did.scout || 0) > 0 && (s.heis
 export const verdict = (s, score) => .55 * score + ready(s) - (s.heat2 || 0) / 1000;
 export function pull(s, score) {
   away(s); if (!canGo(s)) fail('You are not ready.'); const j = s.heist, x = HEISTS[j.id], v = verdict(s, score), rat = j.crew.find((k) => rats(s, k)), end = v >= RULE.clean && !rat ? 'clean' : v >= RULE.messy ? 'messy' : 'caught';
-  const got = end === 'caught' ? 0 : r2(x.take * share(s) * (end === 'clean' ? 1 : RULE.share)), fine = Math.round(x.take * .08);
+  const got = end === 'caught' ? 0 : r2(x.take * lift(s, '', 'plan', .05) * share(s) * (end === 'clean' ? 1 : RULE.share)), fine = Math.round(x.take * .08);
   s.heist = null; s.evening = true; s.hours = hoursMax(s); until(s, 1470); learn(s, 'nerve', end === 'caught' ? .3 : .9); s.stats.heists = (s.stats.heists || 0) + (got ? 1 : 0);
   for (const k of j.crew) sway(s, k, end === 'caught' ? -25 : 10);
   if (got) { owe(s, 'loose', got); feel(s, 20); if (end === 'messy') s.stress = Math.min(95, s.stress + 15 * mod(s, 'stress')); note(s, `${x.name}: ${end === 'clean' ? 'in and out, and nobody knows' : 'alarms, broken glass, and some of the money'}. The cut comes on Monday.`, got, 'dirty'); }

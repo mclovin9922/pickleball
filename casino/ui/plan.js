@@ -1,96 +1,64 @@
-// Where everything in each town stands, and how to walk between any two points of it. Six towns, one per chapter, none of
-// them on a grid: roads are bent lines, buildings settle beside them, and what is left over becomes yards and greens.
-// Nothing here draws, so the tests can walk every town.
-export const W = 3400, H = 2560, TOP = 330; // a person is about 118 tall; above TOP is sky and the backs of other streets
+// One street in every town, from one end to the other: buildings side by side along a pavement, a road in front of them, and
+// whatever the place looks at on the far side of it. The towns and districts are one long line, left to right.
+// Nothing here draws, so the tests can walk every street.
 import { zone } from './zones.js';
+/** The road through your life, from marble to concrete. Walking off one end of a street puts you on the next. */
+export const LINE = ['capital', 'airport', 'town', 'harbour', 'prison'];
 const rng = (n) => () => { n |= 0; n = n + 0x6d2b79f5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const road = (w, ...p) => ({ w, p, kind: 'road' }), lane = (...p) => ({ w: 56, p, kind: 'lane' }), path = (...p) => ({ w: 30, p, kind: 'path' });
-const ring = (x, y, a, b) => Array.from({ length: 21 }, (_, i) => [x + Math.cos(i * .31416) * a, y + Math.sin(i * .31416) * b]);
 
-/* Places are [road, x, about which height] and stand on the upper side of that road. Greens and squares are ovals. */
+/* What stands where, left to right. B is a big plot, h a house, G a green (G* a paved one), ~ a river, _ a gap. More plots join on
+   at both ends until there are `big` of them. It is one city for the whole game: every chapter the same street, longer and grander. */
+const STREET = 'church B police B doctor G B media B property B store _ bank B work home _ casino diner B box hq B pawn _ B crime ~ laundry B pell';
+const age = (name, tint, big, swap = (x) => x) => ({ name, sort: 'river', tint, big, row: STREET.split(' ').map(swap).filter(Boolean).join(' ') });
 export const TOWNS = [
-  { name: 'The Flats', sort: 'port', tint: '#8a8060', // a harbour town the river cuts in two
-    water: [{ w: 230, p: [[3460, 470], [3060, 700], [2790, 1040], [2740, 1420], [2420, 1790], [2230, 2120], [2190, 2620]] }], rail: [[-60, 470], [700, 520], [1500, 440], [2300, 400], [3460, 420]],
-    roads: { main: road(96, [-60, 1270], [500, 1190], [1000, 1300], [1500, 1260], [2000, 1130], [2500, 1080], [3000, 1230], [3460, 1300]), high: road(80, [540, 1200], [640, 930], [1000, 780], [1500, 800], [1980, 760], [2180, 900], [2230, 1100]), low: road(84, [1040, 1300], [960, 1560], [1150, 1840], [1600, 1960], [1950, 1840], [2020, 1500], [1900, 1160]), west: lane([-60, 1960], [420, 1850], [780, 1960], [1150, 1840]), docks: road(84, [3000, 1230], [3080, 1560], [2900, 1960], [2960, 2620]), up: road(84, [1980, 760], [1995, 560], [1960, 250]), south: lane([1600, 1960], [1540, 2280], [900, 2420], [300, 2300], [-60, 2380]), cut: path([1500, 800], [1420, 1040], [1500, 1260]), cut2: path([420, 1850], [360, 1520], [480, 1200]) },
-    greens: [[1500, 1590, 250, 150]], at: { home: ['main', 1180], casino: ['main', 1590], work: ['main', 1900], hq: ['main', 240], bank: ['main', 3180], box: ['low', 1430, 1920], property: ['high', 1720], police: ['high', 1120], church: ['high', 860], pell: ['high', 1420], diner: ['low', 1740, 1920], laundry: ['main', 700], pawn: ['main', 2300], doctor: ['west', 240] } },
-  { name: 'Midtown', sort: 'city', tint: '#86866e', // a circle with everything pouring into it
-    roads: { ring: { ...road(92, ...ring(1700, 1390, 360, 215)), loop: true }, west: road(92, [-60, 1240], [500, 1200], [950, 1300], [1345, 1400]), east: road(92, [2055, 1390], [2450, 1260], [2950, 1310], [3460, 1210]), north: road(84, [-60, 760], [600, 820], [1250, 740], [1900, 800], [2500, 700], [3460, 780]), ne: road(80, [1990, 1262], [2230, 1010], [2330, 730]), sw: road(80, [1440, 1540], [1150, 1840], [620, 2120], [420, 2620]), se: road(80, [1940, 1550], [2150, 1880], [2560, 2140], [2640, 2620]), south: road(84, [-60, 1880], [500, 1830], [1150, 1840], [1700, 1990], [2150, 1880], [2800, 1800], [3460, 1900]), up: road(80, [2330, 730], [2350, 520], [2320, 250]), low: lane([540, 2230], [1100, 2370], [1700, 2310], [2300, 2400], [2610, 2300]), nw: path([1080, 760], [1010, 1040], [950, 1300]) },
-    greens: [[1700, 1390, 225, 105, 'fountain']], at: { home: ['west', 1130], casino: ['ring', 1700, 1170], work: ['east', 2360], hq: ['east', 2720], bank: ['west', 700], crime: ['low', 1000], box: ['south', 900], property: ['north', 1580], police: ['north', 900], church: ['south', 1560], pell: ['south', 1850], diner: ['east', 3080], laundry: ['south', 2560], pawn: ['west', 260], doctor: ['north', 2700] } },
-  { name: 'Riverside', sort: 'river', tint: '#7f8a63', // two quays and the water between them
-    water: [{ w: 270, p: [[-80, 1640], [500, 1500], [1100, 1590], [1700, 1500], [2300, 1330], [2900, 1420], [3480, 1330]] }],
-    roads: { quay: road(92, [-60, 1370], [500, 1240], [1100, 1330], [1700, 1240], [2300, 1070], [2900, 1160], [3460, 1080]), south: road(88, [-60, 2260], [600, 2170], [1300, 2260], [2000, 2120], [2700, 2010], [3460, 2090]), hill: road(80, [-60, 760], [600, 850], [1200, 720], [1800, 760], [2300, 640], [3460, 700]), b1: road(80, [980, 1320], [1020, 1580], [940, 1900], [980, 2210]), b2: road(80, [2520, 1090], [2500, 1360], [2580, 1700], [2520, 2040]), up: road(74, [1500, 745], [1590, 1000], [1560, 1270]), tow: lane([980, 1880], [1600, 1770], [2570, 1680], [3460, 1660]), end: road(80, [700, 2180], [620, 2440], [640, 2620]), north: road(80, [2300, 640], [2320, 470], [2290, 250]), e: path([2800, 670], [2860, 900], [2800, 1140]), w: path([330, 810], [400, 1010], [360, 1270]) },
-    greens: [[1800, 1980, 200, 70]], at: { home: ['quay', 1330], casino: ['quay', 1840], work: ['quay', 2140], hq: ['quay', 780], bank: ['quay', 2790], crime: ['south', 300], box: ['south', 1300], property: ['hill', 1750], police: ['hill', 900], church: ['hill', 1240], pell: ['south', 2240], diner: ['south', 2800], laundry: ['quay', 200], pawn: ['quay', 3160], doctor: ['hill', 2500] } },
-  { name: 'The Heights', sort: 'hill', tint: '#7a8a5c', // one road that cannot make up its mind, up the side of a hill
-    roads: { climb: road(92, [-60, 2330], [900, 2240], [1900, 2330], [2800, 2260], [3120, 2080], [2880, 1880], [2000, 1830], [1200, 1870], [520, 1770], [300, 1560], [560, 1370], [1300, 1330], [2100, 1390], [2850, 1300], [3090, 1090], [2820, 900], [2000, 850], [1200, 880], [620, 790], [420, 600], [700, 470]), exit: road(80, [3110, 2080], [3460, 2000]), top: lane([2990, 690], [3200, 640], [3460, 640]), up: road(80, [2820, 900], [2990, 690], [2965, 480], [3000, 250]), down: road(80, [1900, 2330], [1935, 2480], [1900, 2620]), s1: path([1000, 850], [1080, 1080], [1010, 1350]), s2: path([1900, 1390], [1960, 1610], [1900, 1840]), s3: path([1300, 1870], [1240, 2060], [1330, 2280]), s4: path([2350, 870], [2300, 1100], [2360, 1370]) },
-    greens: [[1560, 1580, 200, 80], [2700, 1600, 170, 80]], at: { home: ['climb', 1580, 1340], casino: ['climb', 2080, 1390], work: ['climb', 1180, 1340], hq: ['climb', 1640, 860], bank: ['climb', 2660, 1330], crime: ['climb', 640, 2260], box: ['climb', 1620, 1850], property: ['climb', 820, 1360], police: ['climb', 2140, 1840], church: ['climb', 1980, 850], pell: ['climb', 1060, 1850], diner: ['climb', 2300, 2300], laundry: ['climb', 1080, 2260], pawn: ['climb', 1660, 2310], doctor: ['climb', 1300, 870] } },
-  { name: 'Crown Point', sort: 'bay', tint: '#8b8a62', // boulevards that follow the sea
-    water: [{ area: [[-80, 2280], [600, 2350], [1250, 2300], [1900, 2110], [2480, 1780], [2850, 1380], [3010, 960], [3010, 300], [3500, 300], [3500, 2700], [-80, 2700]] }],
-    roads: { coast: road(96, [-60, 2120], [600, 2190], [1230, 2140], [1840, 1960], [2360, 1660], [2700, 1290], [2850, 900], [2850, 300]), mid: road(92, [-60, 1580], [560, 1640], [1150, 1560], [1700, 1360], [2130, 1080], [2340, 720], [2380, 300]), old: road(80, [-60, 1060], [450, 1090], [900, 990], [1330, 800], [1700, 520], [1760, 300]), r1: road(76, [380, 1085], [330, 1380], [420, 1620], [400, 2170]), r2: road(76, [1130, 890], [1280, 1230], [1480, 1440], [1620, 1720], [1700, 2010]), r3: lane([1700, 520], [2000, 760], [2230, 940], [2780, 1140]), bridge: road(84, [2780, 1140], [3080, 1165], [3460, 1120]), down: road(84, [1160, 2150], [1200, 2380], [1170, 2620]), pier: lane([1500, 2070], [1590, 2300], [1650, 2470]), p1: path([780, 1030], [820, 1330], [780, 1620]), back: lane([460, 1090], [500, 800], [860, 620], [1240, 850]), bay: lane([2350, 660], [2600, 700], [2850, 640]) },
-    greens: [[2010, 1530, 150, 80, 'fountain']], at: { home: ['mid', 1000], casino: ['mid', 1360], work: ['mid', 700], hq: ['mid', 1830], bank: ['mid', 180], crime: ['coast', 190], box: ['coast', 640], property: ['old', 700], police: ['old', 240], church: ['old', 1010], pell: ['old', 500], diner: ['coast', 1240], laundry: ['coast', 940], pawn: ['coast', 1980], doctor: ['old', 1290] } },
-  { name: 'The island', sort: 'isle', tint: '#8f9468', // one road round, and you own both ends of it
-    land: [[330, 1400], [400, 980], [720, 660], [1200, 470], [1800, 420], [2400, 520], [2900, 760], [3130, 1180], [3090, 1640], [2800, 2020], [2300, 2270], [1650, 2350], [1000, 2280], [560, 1960]],
-    roads: { loop: { ...road(88, [640, 1430], [720, 1060], [1080, 830], [1650, 790], [2250, 860], [2700, 1080], [2820, 1430], [2620, 1770], [2150, 2010], [1600, 2080], [1050, 1980], [720, 1740], [640, 1430]), loop: true }, cross: road(84, [645, 1400], [1150, 1370], [1700, 1450], [2250, 1370], [2815, 1430]), n: road(74, [1650, 790], [1730, 1100], [1700, 1450]), s: lane([1700, 1450], [1640, 1750], [1600, 2080]), west: road(84, [640, 1430], [300, 1455], [-60, 1430]), east: road(84, [2820, 1430], [3130, 1455], [3460, 1420]), up: road(84, [1650, 790], [1640, 540], [1660, 170]), down: road(84, [1600, 2080], [1620, 2330], [1600, 2620]), sand: path([2620, 1770], [2790, 1900], [2700, 2040]), w: lane([1000, 1375], [980, 1650], [1160, 1990]), e: lane([2380, 1375], [2330, 1100], [2360, 890]), far: lane([2150, 2010], [2500, 2100], [2780, 1960]) },
-    greens: [[2150, 1640, 190, 100, 'fountain'], [1360, 1640, 130, 70]], at: { home: ['cross', 1150], casino: ['cross', 2100], work: ['cross', 1430], hq: ['loop', 1400, 800], bank: ['loop', 2060, 830], crime: ['loop', 940, 1920], box: ['loop', 1330, 2040], property: ['cross', 2460], police: ['loop', 1120, 830], church: ['cross', 870], pell: ['loop', 2400, 920], diner: ['loop', 1900, 2060], laundry: ['cross', 1900], pawn: ['loop', 2320, 1960], doctor: ['loop', 860, 960] } },
+  age('The Flats', '#8a8060', 19, (x) => (x === 'crime' ? '' : x)), age('New Flats', '#86866e', 21), age('Flats City', '#7f8a63', 23, (x) => (x === 'G' ? 'G*' : x)),
+  age('Grand Flats', '#7a8a5c', 24, (x) => (x === 'G' ? 'G*' : x)), age('Royal Flats', '#7a8f5a', 25, (x) => (x === 'G' ? 'G*' : x)), age('Imperial Flats', '#6f8f58', 26, (x) => (x === 'G' ? 'G*' : x)),
 ];
-const WIDE = { home: 224, casino: 290, work: 212, hq: 256, lot: 212, bank: 236, crime: 194, box: 226, property: 200, police: 206, church: 172, pell: 220, diner: 206, laundry: 178, pawn: 186, doctor: 186, store: 226, media: 226, terminal: 420, hangar: 250, canteen: 200, visitors: 210, bail: 190, hotel: 230, freight: 240, hall: 230, villas: 200, tavern: 210, market: 210, cityhall: 330, courthouse: 300, gala: 280, precinct: 250, club: 230, docks: 300, blackmkt: 250, fishmkt: 270, marina: 280, lighthouse: 170 };
+const WIDE = { home: 224, casino: 290, work: 212, hq: 256, lot: 212, bank: 236, crime: 194, box: 226, property: 200, police: 206, church: 172, pell: 220, diner: 206, laundry: 178, pawn: 186, doctor: 186, store: 226, media: 226, terminal: 420, hangar: 250, canteen: 200, visitors: 210, bail: 190, hotel: 230, freight: 240, hall: 230, villas: 200, tavern: 210, market: 210, cityhall: 330, courthouse: 300, gala: 280, precinct: 250, club: 230, docks: 300, blackmkt: 250, fishmkt: 270, marina: 280, lighthouse: 170, gaol: 760 };
 
 /** A bent line through the points, one point about every 22 units. */
 export function bend(p) {
   const out = []; for (let i = 0; i < p.length - 1; i++) { const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], d = p[i + 2] || c, n = Math.max(2, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / 22)); for (let k = 0; k < n; k++) { const t = k / n, f = (j) => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t); out.push([f(0), f(1)]); } }
   out.push(p.at(-1)); return out;
 }
-const inside = (q, x, y) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > y) !== (q[j][1] > y) && x < (q[j][0] - q[i][0]) * (y - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c; };
 /** Buckets of points, so "how far is the nearest road" is quick to ask thousands of times. */
 const near = (lines, S = 160) => { const m = new Map(); for (const l of lines) for (const [x, y] of l.line) { const k = Math.floor(x / S) + ',' + Math.floor(y / S); (m.get(k) || m.set(k, []).get(k)).push([x, y, l]); } return (x, y, pad) => { const a = Math.floor(x / S), b = Math.floor(y / S); let best = null, d = 1e9; for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (const [u, v, l] of m.get(i + ',' + j) || []) { const q = Math.hypot(u - x, v - y) - l.w / 2; if (q < d) { d = q; best = l; } } return d < pad ? best : null; }; };
 
 const made = [];
-/** One town, worked out once: { roads, water, spots, slots, bits, ... }. */
+/** Longer rows get their extra plots at both ends in turn, with a house now and then. */
+const fill = (T, n) => { const row = T.row.split(' '), r = rng(n * 31 + 7); let i = 0; for (let k = row.filter((x) => x === 'B').length; k < T.big; k++, i++) { const add = i % 3 === 2 ? ['h', 'B'] : ['B']; if (i % 2) row.push(...add); else row.unshift(...add.reverse()); } if (r() < 2 && !T.bare) { row.push('h'); row.unshift('h'); } return row; };
+/** One street, worked out once: { roads, water, spots, slots, gaps, ... }. A person is about 118 tall. */
 export function plan(n) {
-  const Z = typeof n === 'string' ? zone(n) : null, slot = n; if (made[slot]) return made[slot]; if (!Z) { n = Math.max(0, Math.min(5, n)); if (made[n]) return made[n]; } else n = Z.n;
-  const T = Z || TOWNS[n], W = T.W || 3400, H = T.H || 2560, r = rng(n * 97 + 5), roads = Object.entries(T.roads).map(([id, q]) => ({ ...q, id, line: bend(q.p) })), water = (T.water || []).map((q) => (q.area ? { area: bend([...q.area]) } : { ...q, line: bend(q.p) })), land = T.land && bend([...T.land, T.land[0]]), rail = T.rail && bend(T.rail);
-  const onRoad = near(roads), onWater1 = near(water.filter((q) => q.line)), onRail = rail ? near([{ line: rail, w: 50 }]) : () => null;
-  const wet = (x, y, pad = 0) => !!onWater1(x, y, pad) || water.some((q) => q.area && inside(q.area, x, y - pad)) || !!land && !(inside(land, x, y) && (!pad || inside(land, x + pad, y) && inside(land, x - pad, y) && inside(land, x, y + pad)));
-  const greens = T.greens || [], onGreen = (x, y, pad = 0) => greens.find(([a, b, u, v]) => ((x - a) / (u + pad)) ** 2 + ((y - b) / (v + pad)) ** 2 < 1);
-  const kerb = (q) => (q.kind === 'road' ? 40 : 14), taken = [];
-  // the foot of a building of width w on the upper side of a road: clear of the pavement along its whole front
-  const foot = (q, x, w, hint) => { const on = q.line.filter(([u, v]) => Math.abs(u - x) <= w / 2 + 12 && (hint === undefined || Math.abs(v - hint) < 210)); return on.length ? Math.round(Math.min(...on.map((p) => p[1])) - q.w / 2 - kerb(q) - 4) : null; };
-  // hides: how much of what is behind it a building covers. Nothing may cover a road or somebody else's door.
-  const free = (x, y, w, h) => { if (wet(x, y + 36, 20) || onRail(x, y + 36, 4) || x - w / 2 < 30 || x + w / 2 > W - 30 || y - h < TOP - 120 || y > H - 30) return false; for (const t of taken) if (Math.abs(t.x - x) < (t.w + w) / 2 + 6 && (y > t.y ? y - h * .8 < t.y + 26 : t.y - t.h * .8 < y + 26)) return false; for (let u = x - w / 2; u <= x + w / 2 + 1; u += w / 5) for (let v = y + 8; v > y - h * .82; v -= 26) { if (onRoad(u, v, v > y - 60 ? 12 : 4) || onGreen(u, v, 6)) return false; if (v > y - 90 && wet(u, v, 24)) return false; if (onRail(u, v, 4)) return false; } return true; };
-  const spots = {}; for (const [id, [x, y, w, h]] of Object.entries(T.fixed || {})) { spots[id] = { x, y, w }; taken.push({ x, y, w, h, id }); }
-  for (const [id, [on, x0, hint]] of Object.entries(T.at)) { const q = roads.find((k) => k.id === on), w = WIDE[id], h = id === 'casino' ? 300 : 250; let x = x0, y = foot(q, x, w, hint); const y0 = y, bad = () => { if (y === null || Math.abs(y - y0) > 260 || x - w / 2 < 40 || x + w / 2 > W - 40) return true; for (let u = x - w / 2; u <= x + w / 2; u += w / 4) if (wet(u, y - 20, 8) || onRoad(u, y - 20, 4) || onRoad(u, y - 80, 0)) return true; return taken.some((t) => Math.abs(t.x - x) < (t.w + w) / 2 - 12 && (y > t.y ? y - h * .8 < t.y + 20 : t.y - t.h * .8 < y + 20)); }; for (let i = 1; i < 80 && bad(); i++) { x = x0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 20; y = foot(q, x, w, hint); } if (bad()) { x = x0; y = y0; } spots[id] = { x, y, w }; taken.push({ x, y, w, h, id }); }
-  // everybody else moves in along the roads, the biggest plots first
-  if (T.home) spots.home = spots[T.home];
-  const slots = [], tryAt = (x, y, w, h, big) => { if (free(x, y, w, h)) { const t = { x: Math.round(x), y: Math.round(y), w, h }; taken.push(t); slots.push({ ...t, big }); } };
-  for (const [w, h, step, big] of [[226, 250, 90, 1], [190, 245, 44, 1], [168, 225, 30, 1], [140, 230, 38, 0]]) if (!T.bare) for (const q of roads) if (q.kind !== 'path') for (let i = 3; i < q.line.length - 2; i += Math.max(1, Math.round(step / 22))) {
-    if (big && slots.length > (T.few ? 7 : 19)) break; const [x, y] = q.line[i], [u, v] = q.line[i + 1], steep = Math.abs(v - y) > Math.abs(u - x) * 1.1, gap = q.w / 2 + kerb(q) + 8; if (y < TOP + 40) continue;
-    if (steep) { tryAt(x - gap - w / 2, y, w, h, big); tryAt(x + gap + w / 2, y, w, h, big); } else { const f = foot(q, x, w, y); if (f !== null) tryAt(x, f, w, h, big); tryAt(x, y + gap + h * .86, w, h, big); }
+  const Z = typeof n === 'string' ? zone(n) : null, key = Z ? n : Math.max(0, Math.min(5, n | 0)); if (made[key]) return made[key];
+  const T = Z || TOWNS[key], no = Z ? Z.n : key, r = rng(no * 97 + 5), sea = !!T.sea && T.shore !== 0, H = 668, TOP = T.TOP || 360, B = T.B || (sea ? 420 : 450), w = sea ? 76 : 100, RY = B + 44 + w / 2;
+  const spots = {}, slots = [], taken = [], greens = [], gaps = [], rivers = [], row = fill(T, no); let x = (T.exits ? T.exits.left : 1) ? 250 : 120;
+  for (const k of row) {
+    if (k === '_') { gaps.push({ x: x + 95, w: 190 }); x += 190; continue; } if (k === '~') { rivers.push(x + 120); x += 240; continue; }
+    if (k[0] === 'G') { greens.push([x + 205, B - 34, 176, 42, ...(k[1] ? ['fountain'] : [])]); x += 410; continue; }
+    const id = WIDE[k] ? k : null, big = k === 'B', wide = id ? WIDE[k] : big ? [226, 190, 176][Math.floor(r() * 3)] : 140, q = { x: Math.round(x + wide / 2), y: k === 'gaol' ? B - 62 : B, w: wide }; x += wide + 14 + Math.round(r() * 16);
+    if (id) { spots[id] = q; taken.push({ ...q, h: 250, id }); } else { const t = { ...q, h: big ? 245 : 225, big: big ? 1 : 0 }; slots.push(t); taken.push(t); }
   }
-  const mid = spots.home, far = (a) => Math.hypot(a.x - mid.x, a.y - mid.y); slots.sort((a, b) => b.big - a.big || far(a) - far(b));
-  // ground nobody built on
-  const open = (x, y, pad = 30) => x > 40 && x < W - 40 && y > TOP + 50 && y < H - 20 && !(T.fence && y < T.fence + 40) && !onRoad(x, y, pad) && !wet(x, y, pad) && !onRail(x, y, 24) && !taken.some((t) => Math.abs(t.x - x) < t.w / 2 + pad && y < t.y + 20 && y > t.y - 80);
-  const seen = (x, y) => !taken.some((t) => Math.abs(t.x - x) < t.w / 2 - 6 && y < t.y && y > t.y - t.h * .8);
-  // S: how fine the ground is felt. 1 a road, 2 open ground, 0 nowhere to stand
-  const S = 20,  cols = Math.ceil(W / S), rows = Math.ceil(H / S), grid = new Uint8Array(cols * rows);
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const x = i * S + S / 2, y = j * S + S / 2; let k = 0; if (x > 24 && x < W - 24 && y > TOP + 24 && y < H - 14) { const q = onRoad(x, y, 34); k = q && onRoad(x, y, wet(x, y, 8) ? -4 : q.kind === 'road' ? 34 : 6) ? 1 : wet(x, y, 14) ? 0 : 2; if (k && greens.some((g) => g[4] && ((x - g[0]) / 80) ** 2 + ((y - g[1]) / 34) ** 2 < 1)) k = 0; if (k && taken.some((t) => Math.abs(t.x - x) < t.w / 2 && y > t.y - 74 && y < t.y + 4)) k = 0; if (T.fence && y < T.fence + 12) k = 0; } grid[j * cols + i] = k; }
-  // keep only what you can reach from your own door
-  const from = (() => { const i = Math.floor(mid.x / S), j = Math.floor((mid.y + 34) / S); return j * cols + i; })(), ok = new Uint8Array(grid.length), q = [from]; ok[from] = 1; while (q.length) { const c = q.pop(), i = c % cols; for (const [d, e] of [[-1, i > 0], [1, i < cols - 1], [-cols, true], [cols, true]]) { const m = c + d; if (e && m >= 0 && m < grid.length && grid[m] && !ok[m]) { ok[m] = 1; q.push(m); } } } for (let i = 0; i < grid.length; i++) if (!ok[i]) grid[i] = 0;
-  for (let i = slots.length - 1; i >= 0; i--) { const p = slots[i], a = settle({ S, cols, rows, grid, spots }, { x: p.x, y: p.y + 34 }); if (Math.hypot(a.x - p.x, a.y - p.y - 34) > 50) { slots.splice(i, 1); taken.splice(taken.findIndex((t) => t.x === p.x && t.y === p.y), 1); } } // a door you cannot get to is no use
-  if (!Z) for (const id of ['store', 'media']) { const main = ['home', 'casino', 'work', 'hq', 'bank', 'crime', 'box', 'property', 'pawn', 'store'].map((k) => spots[k]).filter(Boolean), i = slots.findIndex((q) => q.big && main.every((m) => Math.abs(m.x - q.x) > 330 || Math.abs(m.y - q.y) > 120)), q = slots.splice(Math.max(0, i), 1)[0]; q.id = id; taken.find((t) => t.x === q.x && t.y === q.y).id = id; spots[id] = { x: q.x, y: q.y, w: 226 }; } // the two everybody needs get the best plots left, with room for their names
-  const P = { ...T, n, W, H, roads, water, land, rail, greens, spots, slots, taken, onRoad, wet, open, seen, onGreen, grid, cols, rows, S, r }; P.ways = ways(P); return made[slot] = P;
+  const W = Math.round(x + ((T.exits ? T.exits.right : 1) ? 230 : 100)), line = (y, k) => bend([[-60, y], [W * .33, y], [W * .66, y], [W + 60, y]]).map(([u, v]) => [u, v + (k ? Math.sin(u / 260) * k : 0)]);
+  const roads = [{ id: 'main', kind: 'road', w, line: line(RY) }, ...(T.runway ? [{ id: 'runway', kind: 'lane', quiet: true, w: 58, line: line(T.runway) }] : [])];
+  const water = rivers.map((u, i) => ({ w: 150 + i, p: [], line: bend([[u - 14, TOP - 40], [u + 12, B], [u - 8, RY], [u + 10, H + 50]]) })); if (sea) { const Y = B + w + 100, area = []; for (let u = -80; u <= W + 80; u += 90) area.push([u, Y + Math.sin(u / 170) * 5]); water.push({ area: [...area, [W + 80, H + 80], [-80, H + 80]], y: Y }); }
+  if (T.home && T.home !== 'home') spots.home = spots[T.home]; const mid = spots.home, far = (a) => Math.abs(a.x - mid.x); slots.sort((a, b) => b.big - a.big || far(a) - far(b));
+  const onRoad = near(roads), wet = (u, v, pad = 0) => water.some((q) => (q.area ? v - 5 > q.y - pad : q.line.some(([a, b]) => Math.abs(a - u) < q.w / 2 + pad && Math.abs(b - v) < 16)));
+  const greenAt = (u, v, pad = 0) => greens.find(([a, b, c, d]) => ((u - a) / (c + pad)) ** 2 + ((v - b) / (d + pad)) ** 2 < 1);
+  // ground nobody built on, all of it between the backs of the houses and the pavement
+  const open = (u, v, pad = 30) => u > 40 && u < W - 40 && v > TOP + 6 && v < B + 4 && !wet(u, v, pad) && !(T.fence && v < T.fence + 40) && !taken.some((t) => Math.abs(t.x - u) < t.w / 2 + pad);
+  const seen = (u, v) => !taken.some((t) => Math.abs(t.x - u) < t.w / 2 - 6 && v < t.y && v > t.y - t.h * .8);
+  // S: how fine the ground is felt. The pavement is the only place to stand, and it is all one piece
+  const S = 20, cols = Math.ceil(W / S), rows = Math.ceil(H / S), grid = new Uint8Array(cols * rows); for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const u = i * S + 10, v = j * S + 10; if (u > 24 && u < W - 24 && v >= B + 30 && v < B + 70) grid[j * cols + i] = 1; }
+  const P = { ...T, n: no, W, H, TOP, B, RY, roads, water, rail: T.rail && !sea ? line(TOP + 34, 6) : null, greens, gaps, spots, slots, taken, onRoad, wet, open, seen, onGreen: greenAt, grid, cols, rows, S, r }; P.ways = ways(P); return made[key] = P;
 }
-/** What is at the end of each road out of town. The districts name their own. */
-export const OUT = { left: 'airport', right: 'prison', up: 'capital', down: 'harbour' };
-const EDGE_AT = { left: (P) => 40, right: (P) => P.W - 40, up: () => TOP + 46, down: (P) => P.H - 36 };
-/** Where each road runs off the map: { side, to, x, y, w }. The widest road over an edge is the way out. */
-function ways(P) {
-  return Object.entries(P.exits || OUT).map(([side, to]) => {
-    const flat = side === 'left' || side === 'right', off = ([x, y]) => (side === 'left' ? x < 0 : side === 'right' ? x > P.W : side === 'up' ? y < TOP : y > P.H), end = EDGE_AT[side](P);
-    const q = P.roads.filter((r) => r.kind === 'road' && [r.line[0], r.line.at(-1)].some(off)).sort((a, b) => b.w - a.w)[0], l = q && (off(q.line[0]) ? q.line : [...q.line].reverse()), at = l ? l.reduce((a, b) => (Math.abs(b[flat ? 0 : 1] - end) < Math.abs(a[flat ? 0 : 1] - end) ? b : a)) : [P.W / 2, P.H / 2];
-    return { side, to, w: q?.w || 80, ...settle(P, flat ? { x: end, y: at[1] } : { x: at[0], y: end }), edge: !!q };
-  });
-}
+/** What is past each end of a street. The districts name their own. */
+export const OUT = { left: 'airport', right: 'harbour' };
+/** Where the street runs out: { side, to, x, y, w }. */
+function ways(P) { return Object.entries(P.exits || OUT).map(([side, to]) => ({ side, to, w: P.roads[0].w, ...settle(P, { x: side === 'left' ? 40 : P.W - 40, y: P.B + 50 }), edge: true })); }
+/** The streets between here and there, in order. */
+export function way(from, to) { const a = LINE.indexOf(from || 'town'), b = LINE.indexOf(to || 'town'); if (a < 0 || b < 0) return []; const out = []; for (let i = a; i !== b;) out.push(LINE[i += Math.sign(b - a)]); return out; }
 /** A few steps in from the end of a road. */
-export const INWARD = { left: [90, 0], right: [-90, 0], up: [0, 70], down: [0, -80] };
+export const INWARD = { left: [90, 0], right: [-90, 0] };
 const cell = (P, x, y) => { const i = Math.floor(x / P.S), j = Math.floor(y / P.S); return i < 0 || j < 0 || i >= P.cols || j >= P.rows ? 0 : P.grid[j * P.cols + i]; };
 export const canStand = (P, x, y) => cell(P, x, y) > 0;
 /** Pulls any point to the nearest place a person can stand. */

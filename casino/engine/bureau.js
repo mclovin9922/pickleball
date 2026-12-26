@@ -2,6 +2,7 @@
 // a name at the top of the board, and a way to go bad. No DOM.
 // A case has evidence, which you want, and nerves, which you do not: at 100 they pack up and go. Evidence comes in three
 // kinds (seen, said, on paper), and charges stick far better with all three.
+import { lift as roomLift, noRoom, roomFor, settle as fitOut } from './bunker.js';
 import { r2, rand, note, away, fail, need, feel, usd, owe, spend, hoursLeft, tasks, dirtyTotal, barred, payday } from './life.js';
 import { newMarket } from './market.js';
 import { FREEDOM } from './config.js';
@@ -96,18 +97,18 @@ export function join(s) {
   if (s.bureau) fail('You already carry one.'); if (s.office) fail(barred(s)); const cash = r2((dirtyTotal(s) + s.pot.drug + s.pot.gun + s.pot.loose) / 2);
   Object.assign(s, { ops: { drug: null, gun: null }, stash: { drug: 0, gun: 0 }, rackets: {}, lines: [], heist: null, men: [], cop: false, jailed: [], raid: null, record: 0, heat2: 0, heat: { drug: 0, gun: 0 }, probation: 0, fugitive: false, dirty: { drug: 0, gun: 0, loose: 0 } });
   s.pot = { ...s.pot, drug: 0, gun: 0, loose: 0 }; s.turf.own = []; if (s.abroad?.routes) s.abroad.routes = {}; if (s.bay) s.bay.crates = 0; for (const f of Object.values(s.biz)) f.wash = 0;
-  if (s.roll && !s.quit) lose(s); s.roll = 0; s.done.job = true;
+  if (s.roll && !s.quit) lose(s); s.roll = 0; s.done.job = true; if (s.bunk) Object.assign(s.trade, { size: 0, grade: 0, auto: 0, run: 0 });
   s.bureau = { since: s.day, xp: 0, ia: 0, closed: 0, rings: 0, seized: 0, on: null, leads: [], did: {}, tip: 0, juno: false, table: null, ...blank() }; offer(s); if (s.fork) { s.fork.done = true; s.fork.asked = true; } deal(s); const k = s.saga?.knock; if (k && ['kingpin', 'thief'].includes(k.path)) Object.assign(k, { path: null, test: null });
-  if (cash >= 1) { s.clean = r2(s.clean + cash); note(s, 'Handed it all in. Half came back clean.', cash, 'good'); } for (const k of ['crime', 'work']) if (!s.apps.includes(k)) s.apps.push(k); feel(s, 8); note(s, 'Sworn in, in your own kitchen.', 0, 'good');
+  if (cash >= 1) { s.clean = r2(s.clean + cash); note(s, 'Handed it all in. Half came back clean.', cash, 'good'); } for (const k of ['crime', 'work']) if (!s.apps.includes(k)) s.apps.push(k); feel(s, 8); note(s, 'Sworn in, in your own kitchen.', 0, 'good'); if (s.bunk) fitOut(s);
 }
-export function resign(s, why = 'Handed in the badge.') { b1(s); payday(s); s.bureau = null; s.done.job = true; note(s, why, 0, 'bad'); }
+export function resign(s, why = 'Handed in the badge.') { b1(s); payday(s); s.bureau = null; s.done.job = true; if (s.bunk) fitOut(s); note(s, why, 0, 'bad'); }
 export function demote(s) { const b = b1(s); if (rank(s) > 0) b.down = (b.down || 0) + 1; b.ia = 25; feel(s, -10); note(s, 'Lost a rank. It was a short meeting.', 0, 'bad'); }
 
 // ---- cases
 const start = (s) => (rank(s) >= 5 ? 1 : 0);
 function deal(s) { const b = s.bureau, ids = CASES.map((_, i) => i).filter((i) => i !== b.on?.k); b.leads = []; while (b.leads.length < 3) b.leads.push({ k: ids.splice(Math.floor(rand(s) * ids.length), 1)[0], size: start(s), x: r2(.8 + rand(s) * .5), t: Math.floor(rand(s) * TRAITS.length) }); }
 export const traitOf = (c) => TRAITS[c.t || 0];
-export const worth = (s, c) => Math.round(X(s) * WORTH[c.size] * c.x * traitOf(c).worth * (s.bureau.units?.fraud ? 1.15 : 1) / 100) * 100;
+export const worth = (s, c) => Math.round(X(s) * WORTH[c.size] * c.x * traitOf(c).worth * (s.bureau.units?.fraud ? 1.15 : 1) * (s.bunk?.rooms.some((r) => r.k === 'cells') ? roomLift(s, 'cells', 'cells', .05) * 1.05 : 1) / 100) * 100;
 export function take(s, i) { away(s); const b = b1(s), l = b.leads[i] || fail('No such case.'); if (b.on) fail('One case at a time.'); b.on = { ...l, ev: 0, wind: 0, mix: { seen: 0, said: 0, paper: 0 } }; add(b.on, 'said', b.tip); b.tip = 0; b.did = {}; deal(s); note(s, `Opened a file: ${CASES[l.k].name.toLowerCase()}.`, 0, 'home'); }
 export function drop(s) { const b = b1(s); if (!b.on) fail('Nothing is open.'); note(s, `Closed the file on ${CASES[b.on.k].name.toLowerCase()}. For now.`, 0, ''); b.on = null; deal(s); }
 /** Puts evidence on a case. Past 100 the extra still counts towards its kind. */
@@ -175,10 +176,10 @@ export function mission(s, i, score) {
 }
 
 // ---- the task force
-export const unitWeekly = (s, k, u = s.bureau.units[k]) => Math.round(UNITS[k].weekly * LEVELS[(u?.level || 1) - 1] * PUSH[u?.push || 'steady'][1]);
+export const unitWeekly = (s, k, u = s.bureau.units[k]) => Math.round(UNITS[k].weekly * LEVELS[(u?.level || 1) - 1] * PUSH[u?.push || 'steady'][1] * roomLift(s, k));
 export const forceWeekly = (s) => Object.keys(s.bureau.units).reduce((t, k) => t + unitWeekly(s, k), 0);
 export const unitCost = (s, k) => { const u = s.bureau.units[k]; return !u ? UNITS[k].cost : LEVELS[u.level] ? Math.round(UNITS[k].cost * 1.5 * u.level) : 0; };
-export const noUnit = (s, k) => (!UNITS[k] ? 'No such unit.' : rank(s) < UNITS[k].rank ? `For a ${RANKS[UNITS[k].rank][0].toLowerCase()}.` : !unitCost(s, k) ? 'As big as it gets.' : s.bureau.budget < unitCost(s, k) ? `The budget is ${usd(unitCost(s, k) - s.bureau.budget)} short.` : '');
+export const noUnit = (s, k) => (!UNITS[k] ? 'No such unit.' : noRoom(s, roomFor(k)) ? noRoom(s, roomFor(k)) : rank(s) < UNITS[k].rank ? `For a ${RANKS[UNITS[k].rank][0].toLowerCase()}.` : !unitCost(s, k) ? 'As big as it gets.' : s.bureau.budget < unitCost(s, k) ? `The budget is ${usd(unitCost(s, k) - s.bureau.budget)} short.` : '');
 export function fund(s, k) { away(s); b1(s); const no = noUnit(s, k); if (no) fail(no); const b = s.bureau, c = unitCost(s, k); b.budget = r2(b.budget - c); if (b.units[k]) b.units[k].level++; else b.units[k] = { level: 1, push: 'steady' }; note(s, `${UNITS[k].name}: ${b.units[k].level > 1 ? 'more people, and a second kettle' : 'open for business'}.`, 0, 'asset'); }
 export function pushUnit(s, k, p) { b1(s); if (!s.bureau.units[k] || !PUSH[p]) fail('No.'); s.bureau.units[k].push = p; }
 
