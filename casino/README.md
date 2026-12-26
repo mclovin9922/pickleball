@@ -246,7 +246,7 @@ At the end of the first week (`engine/fork.js`, played by `ui/alley.js`) you see
 - **It is a job:** joining means quitting. The field office pays a salary by the shift, which grows with seven ranks; from Special agent, your team covers some shifts. $100,000 clean and Field agent opens stocks and companies without handing in the badge. A moped with a light is the answer to the scooter (25%, 40% with a bigger engine).
 - **Missions:** three a night to pick one from, paid at once. Arrests, missions and interviews fill a trail to the most wanted name; at 100, four hard games and about $14,000 in chapter one, plus lasting Motion.
 - **Task force:** nine units bought with what you seize, each seizing more every week. 15 to 25% of it is yours, clean.
-- **Going bad:** Nico calls after a couple of cases. Favours and a weekly envelope pay dirty, and each brings the mole hunt closer. Caught, it is 15 years; you can also blame somebody, run, or pay to get out early.
+- **Going bad:** Nico calls after a couple of cases. Favours and a weekly envelope pay dirty, and each brings the mole hunt closer. Gaps between favours cost less and quiet nights cool it, and below 25 nobody looks, so a careful mole lasts for months. Caught, it is 15 years; you can also blame somebody, run, or pay to get out early.
 - **Later chapters** each open with Juno, the girl on the scooter, or Latch, whichever side you are on.
 - **Paths:** agents cannot take kingpin or thief, and scooter thieves cannot go undercover. Chapter one's crime goals become case goals for agents.
 - Cheat terminal, Story: `The alley, tonight`, `Badge on or off`, `Finish the case`.

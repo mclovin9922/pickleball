@@ -116,7 +116,7 @@ input,select{background:#fffaf0;border-color:#bda988}
 @media(max-height:520px){.cine .cap{min-height:0;grid-template-columns:1fr auto;align-items:center;padding-block:10px}.cine .go2{width:auto;min-width:250px}.cine .cap p{font-size:17px;text-align:left}}
 @media(prefers-reduced-motion:reduce){.cine *,.cine{animation:none!important;transition:none!important}}
 /* the case board */
-.cbar{display:flex;justify-content:space-between;margin:8px 0 0!important}.case .mood{position:relative;height:10px}.case .mood u{position:absolute;top:-3px;bottom:-3px;width:3px;background:#1d1815;border-radius:1px}.ways button{min-height:58px}
+.cbar{display:flex;justify-content:space-between;margin:8px 0 0!important}.case .mood,.own .mood:has(u){position:relative;height:10px}.case .mood u,.own .mood:has(i) u{position:absolute;top:-3px;bottom:-3px;width:3px;background:#1d1815;border-radius:1px}.ways button{min-height:58px}
 .mood.mixed{display:flex;overflow:visible}.mood.mixed i{flex:none;height:100%;border-radius:0;transition:none}.mood.mixed i:first-child{border-radius:5px 0 0 5px}.keys{display:flex;gap:14px;margin:5px 0 0!important;font-size:14px;color:var(--soft)}.keys i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}.keys .ok{color:var(--text);font-weight:700}
 .wanted button{margin-top:8px;width:100%}.tabs2.fed small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:560px){.tabs2.fed button{font-size:15px;padding:4px 1px;min-width:0}.tabs2.fed small{display:block!important;font-size:11.5px}.body:has(.fed) .ways button{min-height:50px;padding:4px 3px}.body:has(.fed) .ways span{font-size:12px}}

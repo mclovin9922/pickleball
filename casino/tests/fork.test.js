@@ -71,6 +71,10 @@ test('an agent can go bad: dirty money, a mole hunt, and fifteen years', () => {
   const z = structuredClone(s), y = structuredClone(s); S.answerScene(s, 1); assert.ok(s.bureau && s.bureau.ia === 5 && s.mood < 80); S.answerScene(z, 2); assert.ok(!z.bureau && z.fugitive); let n = 0, w; do { w = structuredClone(y); w.seed = (y.seed || 0) + n; for (let k = 0; k < n; k++) B.roll(w); S.answerScene(w, 0); } while (w.bureau && n++ < 60); assert.ok(!w.bureau && w.charge?.years === 15 && L.dirtyTotal(w) === 0);
   y.clean = 1e6; B.straighten(y); assert.equal(y.bureau.bent, null);
 });
+test('a careful mole lasts and a greedy one does not', () => {
+  const weeks = (every, seed) => { const s = agent(seed); B.bend(s); for (let d = 1; d <= 170; d++) { s.day++; s.clock = 1080; B.bureauMorning(s); s.hours = 0; s.evening = false; s.done = { job: true }; if (d % every === 0) B.bendWork(s, 'call', .85); if (d % 7 === 0) { s.saga.queue = []; B.bureauMonday(s); if (s.saga.queue.includes('fk:hunt')) return d / 7; } } return 25; };
+  const mean = (e) => [1, 2, 3, 4, 5, 6, 7, 8].reduce((t, x) => t + weeks(e, x), 0) / 8, a = mean(4), z = mean(1); assert.ok(a > 12, `careful ${a}`); assert.ok(z < 5, `greedy ${z}`);
+});
 test('a badge from before all this is brought up to date', () => {
   const s = agent(); s.bureau = { since: 1, xp: 5, ia: 0, closed: 1, rings: 0, seized: 0, on: { k: 1, size: 0, x: 1, ev: 60, wind: 10 }, leads: [{ k: 0, size: 0, x: 1 }, { k: 2, size: 0, x: 1 }, { k: 3, size: 0, x: 1 }], did: {}, tip: 0, juno: false, table: null }; s.roll = 12; L.upgrade(s); assert.equal(s.roll, 0); assert.ok(B.canRaid(s) && B.holds(s) > .4); assert.equal(s.bureau.jobs.length, 3); B.bureauMonday(s); B.bureauMorning(s); L.work;
 });

@@ -42,9 +42,9 @@ function badge(s) {
 }
 function nico(s, sel) {
   const b = s.bureau, k = B.BENT[sel.bend] ? sel.bend : 'call', q = B.BENT[k], no = B.noBend(s, k), pay = B.bendPay(s, k);
-  return [`<div class="own tight"><div><b>The mole hunt</b><span>${Math.round(B.huntOdds(s) * 100)}% that they come on Monday</span></div>${bar(b.ia, 'strain')}</div>
+  return [`<div class="own tight"><div><b>The mole hunt</b><span>${b.ia <= B.SAFE ? 'Nobody is looking' : `${Math.round(B.huntOdds(s) * 100)}% that they come on Monday`}</span></div>${bar(b.ia, 'strain', B.SAFE)}</div>
     <div class="tiles firms slim">${Object.entries(B.BENT).map(([id, x]) => tile('pick', `bend:${id}`, x.name, id === 'plant' ? '60 evidence' : id === 'file' && !b.on ? 'No case open' : nice(B.bendPay(s, id)), { on: id === k })).join('')}</div>
-    <div class="detail"><h3>${q.name}</h3><p>${q.line}</p><p>${k === 'plant' ? 'No money in it. The case is yours, and so is the lie.' : `<b>${usd(pay)}</b> dirty, tonight.`} The hunt gets about ${Math.round(q.ia * (s.bureau.units.cyber ? .5 : 1))} closer, less if you do it well.</p><p class="soft">If they find you: ${B.YEARS} years, the badge, and every envelope.</p></div>
+    <div class="detail"><h3>${q.name}</h3><p>${q.line}</p><p>${k === 'plant' ? 'No money in it. The case is yours, and so is the lie.' : `<b>${usd(pay)}</b> dirty, tonight.`} The hunt gets about ${Math.round(B.bendHeat(s, k) * (b.units.cyber ? .5 : 1))} closer, less if you do it well. ${B.gap(s) >= 4 ? 'You have been quiet, so it counts for less.' : 'Wait a few nights and it counts for less.'}</p><p class="soft">If they find you: ${B.YEARS} years, the badge, and every envelope.</p></div>
     <div class="list"><div><span>Under the mat, every Monday</span><b>${usd(B.envelope(s))}</b></div><div><span>He has paid you</span><b>${nice(b.bent.made)}</b></div></div>`,
   `${btn('bend', k, no ? cap(no.replace(/\.$/, '')) : 'Do it tonight', !!no, 'red')}${btn('straight', '', `Get out, ${nice(B.outCost(s))}`, s.clean < B.outCost(s), 'pale')}`];
 }

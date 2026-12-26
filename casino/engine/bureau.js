@@ -207,26 +207,30 @@ export const bendPay = (s, k) => (k === 'file' ? (s.bureau.on ? Math.round(worth
 export function bend(s) { const b = b1(s); if (b.bent) fail('You are already his.'); b.bent = { since: s.day, made: 0 }; b.asked = true; feel(s, -8); note(s, 'You took Nico’s number, and then you called it.', 0, 'crime'); }
 export const noBend = (s, k) => { const b = s.bureau, q = BENT[k]; return !b?.bent ? 'He has not called.' : b.bentDay === s.day ? 'One a night.' : tasks(s).length ? 'After work.' : s.evening || hoursLeft(s) < 1 ? 'No hours left.' : q.needs && !b.on ? 'Open a case first.' : ''; };
 export function bendWork(s, k, score = 1) {
-  away(s); const q = BENT[k] || fail('Not even Nico does that.'), no = noBend(s, k); if (no) fail(no); const b = s.bureau, x = Math.max(0, Math.min(1, score)), pay = Math.round(bendPay(s, k) * (k === 'file' ? 1 : .4 + .6 * x)); spend(s, 1); b.bentDay = s.day; ia(s, Math.round(q.ia * (1.5 - .7 * x)));
+  away(s); const q = BENT[k] || fail('Not even Nico does that.'), no = noBend(s, k); if (no) fail(no); const b = s.bureau, x = Math.max(0, Math.min(1, score)), pay = Math.round(bendPay(s, k) * (k === 'file' ? 1 : .4 + .6 * x)), heat = bendHeat(s, k); spend(s, 1); b.bentDay = s.day; ia(s, Math.round(heat * (1.5 - .7 * x)));
   if (k === 'file') { b.on = null; deal(s); } if (k === 'plant') { if (x < PASS) { note(s, 'Somebody saw you carrying it in.', 0, 'bad'); return { pay: 0, ok: false }; } add(b.on, 'paper', 60); note(s, 'It fits perfectly. That is what worries you.', 0, 'crime'); return { pay: 0, ok: true }; }
   s.dirty.loose = r2(s.dirty.loose + pay); b.bent.made = r2(b.bent.made + pay); feel(s, -2); note(s, `${q.name}, for Nico.`, pay, 'dirty'); return { pay, ok: x >= PASS };
 }
+/** Nights since the last favour. Leaving gaps is what keeps a mole alive: the first after four nights costs half of what one a night does. */
+export const gap = (s) => (s.bureau.bentDay ? s.day - s.bureau.bentDay : 9);
+export const GAPS = [1.3, 1.3, 1, .8, .6], COOL = 1.5, SAFE = 25;
+export const bendHeat = (s, k) => BENT[k].ia * GAPS[Math.min(4, Math.max(0, gap(s)))];
 export const outCost = (s) => Math.round(X(s) * 3);
 /** He lets you go, for a price. What you did stays on the shelf where you left it. */
 export function straighten(s) { away(s); const b = b1(s), c = outCost(s); if (!b.bent) fail('You are clean.'); need(s, c); s.clean = r2(s.clean - c); b.bent = null; b.bentDay = 0; feel(s, 6); note(s, 'Paid Nico to forget your number. He has a very good memory.', -c, 'bill'); }
 /** The chance on a Monday that somebody comes to ask. */
-export const huntOdds = (s) => { const b = s.bureau; return b.ia >= 100 ? 1 : b.ia / (b.bent ? 130 : 220); };
+export const huntOdds = (s) => { const b = s.bureau; return !b.bent ? (b.ia >= 100 ? 1 : b.ia / 220) : b.ia <= SAFE ? 0 : ((b.ia - SAFE) / (100 - SAFE)) ** 1.5; };
 
 // ---- time
 export function bureauMorning(s) {
-  const b = s.bureau; if (!b) return; if (b.table) b.table = null; b.cell = null; offer(s); const c = b.on, n = (rank(s) >= 2 ? 5 : 0) + (b.units.street ? 3 : 0) + b.men * 2; if (c) { c.wind = Math.max(0, c.wind - 7); if (n) add(c, 'said', n); }
+  const b = s.bureau; if (!b) return; if (b.table) b.table = null; b.cell = null; offer(s); if (b.bent && b.bentDay !== s.day - 1) ia(s, -COOL); const c = b.on, n = (rank(s) >= 2 ? 5 : 0) + (b.units.street ? 3 : 0) + b.men * 2; if (c) { c.wind = Math.max(0, c.wind - 7); if (n) add(c, 'said', n); }
   if (!b.asked && !b.bent && s.saga && b.closed >= 2 && s.day - b.since >= 6) { b.asked = true; s.saga.queue.push('fk:bend'); }
 }
 export function bureauMonday(s) {
   const b = s.bureau; if (!b) return; const all = Object.keys(b.units), take = forceWeekly(s), mine = Math.round(take * shareOf(s));
   if (take) { b.budget = r2(b.budget + take); b.seized = r2(b.seized + take); s.clean = r2(s.clean + mine); b.xp = r2(b.xp + .15 * all.length); note(s, `Your task force seized ${usd(take)}. Your share.`, mine, 'good'); for (const k of all) ia(s, PUSH[b.units[k].push][2]); }
   if (b.men && rand(s) < .06 * b.men) { b.men--; feel(s, -6); note(s, 'One of your informants has stopped answering.', 0, 'bad'); }
-  if (b.bent) { const e = envelope(s); s.dirty.loose = r2(s.dirty.loose + e); b.bent.made = r2(b.bent.made + e); ia(s, 5); note(s, 'An envelope from Nico, under the mat.', e, 'dirty'); }
+  if (b.bent) { const e = envelope(s); s.dirty.loose = r2(s.dirty.loose + e); b.bent.made = r2(b.bent.made + e); ia(s, 3); note(s, 'An envelope from Nico, under the mat.', e, 'dirty'); }
   if (s.saga && !s.admin?.safe && rand(s) < huntOdds(s)) s.saga.queue.push(b.bent ? 'fk:hunt' : 'fk:ia');
 }
 /** The years between chapters close whatever was open, and carry you up. */
