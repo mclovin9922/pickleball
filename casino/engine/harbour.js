@@ -1,5 +1,5 @@
 // The Harbour, south of town: boats in the night, the market that is not there by day, and the lighthouse. No DOM.
-import { r2, rand, note, away, need, fail, feel, usd, dirtyTotal, hoursLeft, spend, week } from './life.js';
+import { barred, r2, rand, note, away, need, fail, feel, usd, dirtyTotal, hoursLeft, spend, week } from './life.js';
 import { spendCash } from './score.js';
 import { areaOf } from './saga.js';
 import { CURIOS, infoOf, going, round, curios, TRADE_IN } from './goods.js';
@@ -31,7 +31,7 @@ export const boatCost = (s, n) => BOATS[n].cost * Math.max(1, scaleOf(s) / 5);
 export const shipCost = (s, k) => SHIPS[k].cost * scaleOf(s);
 export const shipWorth = (s, k) => Math.round(SHIPS[k].worth * scaleOf(s));
 export const shipRisk = (s, k, play = .8) => (s.admin?.safe ? 0 : Math.min(.6, SHIPS[k].risk * (1 + s.heat2 / 100) * mod(s, 'bust') * (B(s).boat ? BOATS[B(s).boat].safe : 1) * (B(s).gear.includes('lamp') ? .7 : 1) * (B(s).tip === s.day ? .5 : 1) * (1.6 - .9 * play)));
-export const noShip = (s, k) => (s.office ? 'Not in this job.' : B(s).day === s.day ? 'One boat a night. It has been.' : B(s).runs < SHIPS[k].runs ? `They do not know you yet. Land ${SHIPS[k].runs - B(s).runs} more.` : s.clean < shipCost(s, k) ? `Needs ${usd(shipCost(s, k))}.` : '');
+export const noShip = (s, k) => (barred(s) ? barred(s) : B(s).day === s.day ? 'One boat a night. It has been.' : B(s).runs < SHIPS[k].runs ? `They do not know you yet. Land ${SHIPS[k].runs - B(s).runs} more.` : s.clean < shipCost(s, k) ? `Needs ${usd(shipCost(s, k))}.` : '');
 /** Brings a load ashore. Bad play lands less of it; getting caught costs you the load and a day in court. */
 export function land(s, k, play) {
   away(s); const x = SHIPS[k] || fail('No such boat.'), no = noShip(s, k), b = B(s); if (no) fail(no); const cost = shipCost(s, k), risk = shipRisk(s, k, play); need(s, cost); s.clean = r2(s.clean - cost); b.day = s.day; pass(s, 60); s.heat2 = Math.min(100, r2(s.heat2 + x.risk * 40)); learn(s, 'nerve', .15);

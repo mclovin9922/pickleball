@@ -16,6 +16,8 @@ import { MEMORIES, LIES, LIE_IDS } from './memories.js';
 import { PATHS, SPECS, VISITOR, EVENTS, RIVALS } from './paths.js';
 import { SIZE, newOp, newOthers, opMonday, opMorning, effect, unit, stage, stageOf, HOLD, raise, meterOf, learnSecret, RUNG } from './ops.js';
 import { openTable, tableMonday, tableMorning, heirless, ENDINGS } from './table.js';
+import { forkScene, forkMorning, forkLand, side } from './fork.js';
+import { bureauMorning, bureauMonday, bureauLand } from './bureau.js';
 export { PATHS, VISITOR };
 
 // ---- the calendar: 2 weeks a season, 4 seasons a year
@@ -51,10 +53,12 @@ export function homeOf(s, i = s.home) { const h = C.HOMES[i], n = s.saga?.hq && 
 export const hqName = (s, path = s.saga.path, ch = s.saga.ch) => (ch < 2 ? '' : PATHS[path].hq[ch - 2]);
 
 // ---- the paths
+/** Paths that night in the first week closed to you: nobody can deal with a badge on, or join the police off a stolen scooter. */
+export const shut = (s, id) => (s.bureau ? ['kingpin', 'thief'].includes(id) && 'Not with a badge.' : id === 'cop' && side(s) === 'crime' && s.saga.path !== 'cop' ? 'They have a drawing of you, on a scooter.' : '') || '';
 /** How well each path fits what you have done so far. The visitor only offers the best three. */
 export function fits(s) {
   const n = { kingpin: 2 + Object.keys(s.rackets).length * 2 + (s.ops.drug ? 2 : 0) + s.turf.own.length * 2, tycoon: s.props.length * 2 + (s.firms.truck ? 4 : 0) + (job(s) ? s.career.rank : 0), athlete: s.box.w * 2 + s.box.tier * 2, celebrity: Math.min(8, s.page.followers / 120) + level(s), thief: (s.stats.heists || 0) * 5 + (s.saga.scores || 0), roller: Math.min(9, (s.saga.night || 0) / 1500), politician: Object.values(s.people).filter((p) => p.trust >= 60).length * 1.6 + s.skill.charm / 4, cop: (s.people.voss.gone ? 0 : s.people.voss.trust / 14) + s.skill.nerve / 4, explorer: (s.skill.brains + s.skill.hands) / 3 + Math.min(3, (s.stats.evenings || 0) / 20) };
-  const top = Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 3); if (!top.includes('kingpin')) top[2] = 'kingpin'; return top;
+  const law = !!s.bureau, top = Object.keys(n).filter((k) => !shut(s, k)).sort((a, b) => n[b] - n[a]).slice(0, 3), must = law ? 'cop' : 'kingpin'; if (!top.includes(must)) top[2] = must; return top;
 }
 /** Any other path can be had for the price of an introduction. */
 export const INTRO = 5000;
@@ -71,6 +75,8 @@ const GOALS = {
   heist: g('Pull off a heist', 'Side jobs, then Heist. Plan it, crew it, go.', (s) => (s.stats.heists || 0) - base(s, 'heists'), 1),
   seen: g('Become a Regular', 'Motion, from things worth looking at.', (s) => level(s), 2),
   worth: g('Be worth $500,000', 'Everything owned, less all owed.', (s) => Math.max(0, netWorth(s)), 500000),
+  cases: g('Close three cases', 'The bureau, any evening. Build a case, then knock.', (s) => s.bureau?.closed || 0, 3),
+  ring: g('Bring down a ring', 'Let a case run until it leads somewhere bigger.', (s) => s.bureau?.rings || 0, 1),
   hits: g('Close two contracts', 'Plan it. Keep your names apart.', (s) => s.saga.closed, 2),
   turf: g('Hold two districts', 'Side jobs, then Turf.', (s) => s.turf.own.length, 2),
   three: g('Run three rackets at once', 'A bigger operation lets you watch more.', (s) => Object.keys(s.rackets).length, 3),
@@ -98,7 +104,7 @@ const GOALS = {
 const WORTH = [0, 0, 500000, 3000000, 40000000, 600000000], HOLDS = [0, 0, 5, 9, 11, 13];
 const special = (s, id) => (id === 'worth' ? { ...GOALS.worth, name: `Be worth ${usd(WORTH[s.saga.ch])}`, of: WORTH[s.saga.ch] } : id === 'hold' ? { name: `Control ${HOLDS[s.saga.ch]} ${unit(s)}`, how: 'Every finished job adds some.', at: (z) => z.saga.op.hold, of: HOLDS[s.saga.ch] } : GOALS[id]);
 const SETS = { kingpin: ['hits', 'turf', 'three'], tycoon: ['lets', 'profit', 'rich'], athlete: ['tier', 'wins', 'kos'], celebrity: ['fans', 'deal', 'star'], thief: ['jobs', 'heists', 'steady'], roller: ['barred', 'night', 'nights'] };
-export const goalIds = (s) => (s.saga.ch === 1 ? ['senior', 'racket', 'fights', 'trust', 'heist'] : s.saga.ch > 5 ? [] : s.saga.ch === 2 ? [...(SETS[s.saga.path] || ['work', 'hold', 'peer']), s.saga.path === 'celebrity' ? 'trust' : 'seen', 'worth'] : ['work', 'hold', ['quiet', 'team', 'powers'][stageOf(s) - 1], 'peer', 'worth']);
+export const goalIds = (s) => (s.saga.ch === 1 ? s.bureau ? ['senior', 'cases', 'fights', 'trust', 'ring'] : ['senior', 'racket', 'fights', 'trust', 'heist'] : s.saga.ch > 5 ? [] : s.saga.ch === 2 ? [...(SETS[s.saga.path] || ['work', 'hold', 'peer']), s.saga.path === 'celebrity' ? 'trust' : 'seen', 'worth'] : ['work', 'hold', ['quiet', 'team', 'powers'][stageOf(s) - 1], 'peer', 'worth']);
 export const goals = (s) => goalIds(s).map((id) => { const x = special(s, id), done = s.saga.done.includes(id), at = done ? x.of : Math.min(x.of, Math.max(0, x.at(s))); return { id, ...x, have: at, done, part: at / x.of }; });
 export const NEED = 3, SKIP = [0, 25000, 300000, 2500000, 30000000, 400000000];
 export const doneCount = (s) => s.saga.done.length + s.saga.head;
@@ -156,12 +162,12 @@ function pay(s, kind, hit) {
   o.laid = s.day + 14; o.job = null; feel(s, -20); s.stress = Math.min(90, s.stress + 15); note(s, 'Laid up for two weeks.', 0, 'bad'); return 'The ceiling has forty-one tiles. One is loose.';
 }
 const evScene = (k) => { const [, p, i] = k.split(':'), e = EVENTS[p][+i]; return { title: e.title, who: 'me', text: e.text, c: e.c.map(([label, said, eff]) => [label, (z) => { effect(z, eff); return said; }]) }; };
-export const scene = (s) => { const k = s.saga?.queue[0]; return !k ? null : k.startsWith('ev:') ? evScene(k) : k in ENDINGS ? ENDINGS[k](s) : SCENES[k](s); };
+export const scene = (s) => { const k = s.saga?.queue[0]; return !k ? null : k.startsWith('fk:') ? forkScene(s, k) : k.startsWith('ev:') ? evScene(k) : k in ENDINGS ? ENDINGS[k](s) : SCENES[k](s); };
 export function answerScene(s, i) { const x = scene(s) || fail('Nobody is there.'), c = x.c[i] || fail('No such answer.'); if (c[2]) fail('You cannot pay that.'); const r = c[1](s); s.saga.queue.shift(); return r; }
 
 // ---- the price: one test, your choice
-export function choosePath(s, id) { away(s); const k = s.saga.knock || fail('Nobody has asked.'); if (s.saga.ch !== 1 || !PATHS[id]) fail('That is not on offer.'); if (k.test) fail('That is settled.'); if (!fits(s).includes(id) && !(k.intro ||= []).includes(id)) { need(s, INTRO); s.clean = r2(s.clean - INTRO); k.intro.push(id); note(s, `An introduction: ${PATHS[id].name.toLowerCase()}.`, -INTRO, 'home'); } k.path = id; }
-export function chooseSpec(s, id) { away(s); const k = s.saga.knock || fail('Nobody has asked.'); if (s.saga.ch < 2 || !SPECS[id]) fail('No such thing.'); if (k.test) fail('That is settled.'); if (SPECS[id] !== s.saga.path && s.saga.changed) fail('You have already changed your life once.'); k.path = id; }
+export function choosePath(s, id) { away(s); const k = s.saga.knock || fail('Nobody has asked.'); if (s.saga.ch !== 1 || !PATHS[id]) fail('That is not on offer.'); if (shut(s, id)) fail(shut(s, id)); if (k.test) fail('That is settled.'); if (!fits(s).includes(id) && !(k.intro ||= []).includes(id)) { need(s, INTRO); s.clean = r2(s.clean - INTRO); k.intro.push(id); note(s, `An introduction: ${PATHS[id].name.toLowerCase()}.`, -INTRO, 'home'); } k.path = id; }
+export function chooseSpec(s, id) { away(s); const k = s.saga.knock || fail('Nobody has asked.'); if (s.saga.ch < 2 || !SPECS[id]) fail('No such thing.'); if (shut(s, SPECS[id])) fail(shut(s, SPECS[id])); if (k.test) fail('That is settled.'); if (SPECS[id] !== s.saga.path && s.saga.changed) fail('You have already changed your life once.'); k.path = id; }
 /** What it costs to become something else at a knock. Going deeper is free. */
 export const turnCost = (s, id = s.saga.knock?.path) => (!id || s.saga.ch < 2 ? 0 : SPECS[id] !== s.saga.path ? SIZE[s.saga.ch] * 4 : s.saga.spec && id !== s.saga.spec ? SIZE[s.saga.ch] * 2 : 0);
 export const TESTS = {
@@ -257,7 +263,7 @@ export function land(s) {
   if (q.trust > 0) { const c = Math.min(q.trust, SKIP[nx] || 1e9); q.trust = r2(q.trust - c); s.clean = r2(s.clean + c); wake.push([`${usd(c)} came to you out of the family trust`, true]); }
   let up = null; for (const [k, o] of Object.entries(q.others)) { o.rung = Math.min(6, Math.max(o.rung + (rand(s) < .7 ? 1 : 0), Math.min(nx - 1, o.rung + 1))); o.feel = Math.round(o.feel * .35); o.seen = 0; if (!up || o.rung > q.others[up].rung) up = k; } if (nx > 2) wake.push([`${RIVALS[up].name} is ${RUNG[q.others[up].rung].toLowerCase().replace('at the table', 'at the Table')} now`, false]);
   for (const m of q.crew) { m.loyal = Math.max(40, Math.min(80, m.loyal)); } q.renew = false; q.link = Math.min(30, q.link); q.tried = [];
-  Object.assign(q, fresh(s, nx), { op: newOp(), head: q.head, left: null, jump: null, wake, season: Math.floor((s.day - 1) / SEASON) }); if (q.favor) q.favor = s.day + 9; s.people.crane.trust = Math.min(s.people.crane.trust, 25); if (first && nx > 1) q.op.hold = 2; if (nx === 6) openTable(s); note(s, `Chapter ${NUM[nx]}. ${AREAS[nx - 1].area}, age ${ageOf(s)}.`, 0, 'good'); s.stats.best = Math.max(s.stats.best, netWorth(s)); return wake;
+  Object.assign(q, fresh(s, nx), { op: newOp(), head: q.head, left: null, jump: null, wake, season: Math.floor((s.day - 1) / SEASON) }); if (q.favor) q.favor = s.day + 9; s.people.crane.trust = Math.min(s.people.crane.trust, 25); if (first && nx > 1) q.op.hold = 2; if (nx === 6) openTable(s); bureauLand(s); forkLand(s); note(s, `Chapter ${NUM[nx]}. ${AREAS[nx - 1].area}, age ${ageOf(s)}.`, 0, 'good'); s.stats.best = Math.max(s.stats.best, netWorth(s)); return wake;
 }
 export const NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
 /** The operation your older self left running. */
@@ -318,7 +324,7 @@ export function ruinHim(s) { away(s); if (s.saga.rival < 1) fail('There is no qu
 // ---- time
 /** Once a week in a chapter: the enemy, the debt, the tax letter. */
 export function sagaMonday(s) {
-  const q = s.saga; if (!q) return; if (openContracts(s)) q.link = Math.max(0, q.link - 4); opMonday(s); tableMonday(s);
+  const q = s.saga; if (!q) return; if (openContracts(s)) q.link = Math.max(0, q.link - 4); opMonday(s); tableMonday(s); if (!s.jail) bureauMonday(s);
   if (q.owe) { const pay = r2(Math.min(q.owe.amount * .04, Math.max(0, s.clean) * .15)); s.clean = r2(s.clean - pay); if (pay >= .01) note(s, `Interest, collected by ${q.owe.to || 'Augie Bell'} in person.`, -pay, 'loan'); }
   if (seasonAt(s.day) === 2 && Math.floor((s.day - 1) / 7) % 2 === 0 && s.clean > 10000) { const t = r2((s.clean - 10000) * .06); s.clean = r2(s.clean - t); note(s, 'Fall taxes.', -t, 'bill'); }
   if (q.ch >= 2 && q.rival > 0 && rand(s) < Math.min(.45, .13 * q.rival)) {
@@ -331,7 +337,7 @@ export function sagaMonday(s) {
 /** Every morning: a new season, favors called in. */
 export function sagaMorning(s) {
   const q = s.saga; if (!q || s.over) return; const n = Math.floor((s.day - 1) / SEASON); if (n !== q.season) { q.season = n; note(s, `${seasonOf(s).name}. ${seasonOf(s).line}`, 0, 'home'); }
-  if (s.jail) return; check(s);
+  if (s.jail) return; bureauMorning(s); forkMorning(s); check(s);
   if (q.ch >= 2 && q.favor && s.day >= q.favor) { q.favor = 0; q.queue.push('favor'); }
   opMorning(s); tableMorning(s);
 }

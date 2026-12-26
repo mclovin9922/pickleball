@@ -6,6 +6,7 @@ import { APPS } from './apps.js';
 import { FOLK } from './folk.js';
 import * as S from './saga.js';
 import { PATHS, SPECS } from './paths.js';
+import { join, resign, take } from './bureau.js';
 
 export const CODE = '7714';
 const on = (s, k) => !!s.admin?.[k], flip = (s, k, a, b) => { s.admin = { ...s.admin, [k]: !on(s, k) }; return on(s, k) ? a : b; }, cash = (s, x) => { s.clean = r2(s.clean + x); };
@@ -40,6 +41,9 @@ export const CHEATS = {
   high: ['Unlock', 'High limits', (s) => { s.high.card = true; return 'ROPE LIFTED'; }],
   quill: ['Unlock', 'Prison jobs', (s) => { s.fence.met = s.fence.called = true; s.fence.trust = 100; s.fence.ran = 0; return 'MARLOW TRUSTS YOU 100'; }],
   market: ['Unlock', 'Stock market', (s) => { if (!s.market) newMarket(s); return 'MARKET OPEN'; }],
+  alley: ['Story', 'The alley, tonight', (s) => { if (!s.saga || s.clock == null) return 'NOT IN THIS VERSION'; if (s.jail) return 'YOU ARE INSIDE'; s.fork = null; s.bureau = null; s.flags.scoot = 0; s.saga.queue = s.saga.queue.filter((k) => !k.startsWith('fk:')); if (['kingpin', 'thief'].includes(s.saga.path)) return 'NOT ON THIS PATH'; s.where = null; s.day = Math.max(7, s.day); s.clock = 1262; return 'GO OUTSIDE'; }],
+  badge: ['Story', 'Badge on or off', (s) => { if (!s.saga) return 'NOT IN THIS VERSION'; if (s.bureau) { resign(s); return 'BADGE HANDED IN'; } if (['kingpin', 'thief'].includes(s.saga.path)) return 'NOT ON THIS PATH'; join(s); return 'SWORN IN'; }],
+  proof: ['Story', 'Finish the case', (s) => { if (!s.bureau) return 'NO BADGE'; if (!s.bureau.on) take(s, 0); s.bureau.on.ev = 100; return 'EVIDENCE 100'; }],
   knock: ['Story', 'Finish the goals', (s) => { const q = s.saga; if (!q || q.ch > 5) return 'NO GOALS LEFT'; if (q.knock) return 'SOMEBODY HAS ALREADY KNOCKED'; const h = q.head; q.head = 3; S.check(s); q.head = h; return 'SOMEBODY IS AT THE DOOR'; }],
 };
 /** Runs one and says what happened. */
@@ -51,7 +55,7 @@ export const canJump = (s) => !!s.saga && s.saga.ch < 6 && !s.saga.jump && !s.of
 export const roads = (s) => (s.saga.ch === 1 ? Object.entries(PATHS).map(([k, x]) => [k, x.name]) : Object.entries(PATHS[s.saga.path].specs).map(([k, x]) => [k, x.name]));
 /** Straight to the next chapter down the road you name, with your favorite, two friends, and the money you had. */
 export function nextChapter(s, road) {
-  const q = s.saga, had = s.clean, where = s.where; if (!roads(s).some(([k]) => k === road)) return 'NO SUCH ROAD'; skip(s);
+  const q = s.saga, had = s.clean, where = s.where; if (!roads(s).some(([k]) => k === road)) return 'NO SUCH ROAD'; skip(s); const p = SPECS[road] || road; if (s.bureau && ['kingpin', 'thief'].includes(p)) resign(s); if (p === 'cop' && s.fork?.pick === 'steal' && q.path !== 'cop') s.fork.pick = 'none';
   Object.assign(s, { alert: null, tale: null, event: null, offer: null, matter: null, meet: null, raid: null, jailed: [], shark: null, sharkOffer: 0, where: null, evening: false, hours: 0 }); s.box.card = null; s.box.hunt = null; s.done = { job: true, drug: true, gun: true };
   q.queue = []; if (!q.knock) { const h = q.head; q.head = 3; S.check(s); q.head = h; } while (S.scene(s)) S.answerScene(s, 0); s.clean = 1e13; const k = q.knock; k.test = null; if (q.ch === 1) S.choosePath(s, road); else S.chooseSpec(s, road);
   S.testJob(s, 1); S.pickHq(s, 'modest'); for (const x of S.canCome(s)) if (!q.with.includes(x) && q.with.length < S.seats(s)) S.bring(s, x);

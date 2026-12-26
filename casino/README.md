@@ -235,3 +235,14 @@ Cities keep a fixed layout until the player runs the country; then the home city
 - **The stock** (`engine/stash.js`), in lives with a clock: wages are paid every Friday, but drugs and guns pile up at headquarters until you sell them. Four sizes of deal, from the corner (street price) to the whole shipment (80% over), each with more risk, a longer sentence and longer games. Go yourself, or send a runner for a cut. An almost empty shelf hardly draws Monday's raid; a week's worth draws all of it.
 - People (`engine/cast.js`, `engine/folk.js`, `ui/folk.js`): 82 named people, five in each home town and four in each country. One in five is somewhere else each week. Talking earns trust and a number; some buy stock, and nine are police who sting half the time until they trust you 50 of 100. One favorite a chapter becomes a trustee (`s.folk.team`), who runs one job from `JOBS` and is kept at full trust by `keepFaith`.
 - Cheat terminal (`engine/admin.js`, `ui/terminal.js`): phone, Settings, Code. The code is `CODE` in `engine/admin.js`; anybody who can read the page's files can find it.
+
+## Two paths: the walk home
+
+At the end of the first week (`engine/fork.js`, played by `ui/alley.js`) you see a mugging on the way home. It starts by itself if you are out after 9 PM, or when you go to bed.
+
+- **Tackle him:** the police commend you, and the next morning Special Agent Amory offers you a badge. Say no and the offer stays in Contacts.
+- **Take the scooter:** you get about town 25% faster, the police have a drawing of you, and the mugger, Nico Latch, wants to work with you (crime pays 10% more).
+- **The badge** (`engine/bureau.js`): hands over everything crooked, half the dirty cash comes back clean, and crime is closed while you carry it. Cases are built by the hour in the evening; 60 evidence buys a warrant, and at 100 nerves they run. A raid is one to three quick games. You keep 15% of what you seize and a weekly retainer. Pocketing cash raises Internal Affairs. A conviction or resigning ends it for good.
+- **Later chapters** each open with Juno, the girl on the scooter, or Latch, whichever side you are on.
+- **Paths:** agents cannot take kingpin or thief, and scooter thieves cannot go undercover. Chapter one's crime goals become case goals for agents.
+- Cheat terminal, Story: `The alley, tonight`, `Badge on or off`, `Finish the case`.

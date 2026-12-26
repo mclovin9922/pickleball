@@ -1,4 +1,5 @@
 // The chapters on screen: goals, the visitor's offer, contracts, unfinished business, and the jump.
+import { FACES } from '../engine/fork.js';
 import { comingRow } from './folk.js';
 import * as C from '../engine/config.js';
 import * as L from '../engine/life.js';
@@ -183,7 +184,7 @@ export async function jump(s, { ask, save, esc }) {
 }
 /** Somebody at the door, or on the phone. */
 export async function visit(s, { ask, save, esc, look }) {
-  const x = S.scene(s), w = { me: s.who, old: older(s), visitor: S.visitor(s)?.look, augie: S.VISITOR[1].look, crane: PEOPLE.crane.look, voss: PEOPLE.voss.look }[x.who];
+  const x = S.scene(s), w = { me: s.who, old: older(s), visitor: S.visitor(s)?.look, augie: S.VISITOR[1].look, crane: PEOPLE.crane.look, voss: PEOPLE.voss.look, ...FACES }[x.who];
   const v = await ask(`<div class="stand ${x.who === 'me' ? 'gold' : 'night-in'}">${bust(w, x.who === 'me' ? look({ mood: 55 }) : { mood: x.who === 'old' ? 25 : 55, suit: x.who === 'crane' })}</div><h2>${x.title}</h2>${x.sub ? `<p><b>${x.sub}</b></p>` : ''}<p class="tale">${esc(x.text)}</p>${x.more ? `<p>${esc(x.more)}</p>` : ''}`, x.c.map((c, i) => [i, esc(c[0]), i ? 'pale' : '', c[2]]), 'start answer');
   const said = S.answerScene(s, +v); save(); if (said) await ask(`<p class="tale">${esc(said)}</p>`, [['ok', 'Continue']], 'start');
 }

@@ -10,7 +10,7 @@ const life = () => { const s = S.begin(L.newLife(5, { ...who })); s.saga.queue =
 
 test('the code is four digits and every command runs on a fresh life', () => {
   assert.match(A.CODE, /^\d{4}$/); for (const id in A.CHEATS) { const s = life(); assert.ok(A.run(s, id).length > 3, id); assert.ok(Number.isFinite(L.netWorth(s)), id); JSON.parse(JSON.stringify(s)); }
-  const s = life(); for (const id in A.CHEATS) A.run(s, id); assert.equal(s.saga.knock?.day, 1); assert.ok(s.market && s.apps.length > 5);
+  const s = life(); for (const id in A.CHEATS) A.run(s, id); assert.equal(s.saga.knock?.day, s.day); assert.ok(s.market && s.apps.length > 5);
 });
 test('the switches do what they say, and switch off again', () => {
   const s = life(); A.run(s, 'safe'); assert.equal(L.bustOf(s), 0); caught(s, 'Test', 5); assert.equal(s.charge ?? null, null); assert.equal(s.record, 0); A.run(s, 'safe'); assert.ok(L.bustOf(s) > 0); caught(s, 'Test', 5); assert.ok(s.charge);

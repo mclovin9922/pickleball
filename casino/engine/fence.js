@@ -1,5 +1,5 @@
 // The prison at the end of the road, seen from the outside: a man at the fence, a number, and one run a week. No DOM.
-import { r2, note, away, fail, feel, week, owe, usd, tasks } from './life.js';
+import { barred, r2, note, away, fail, feel, week, owe, usd, tasks } from './life.js';
 import { caught } from './fate.js';
 import { mod, learn } from './self.js';
 import { areaOf } from './saga.js';
@@ -49,13 +49,13 @@ export const jobs = (s) => [...Object.keys(RUNS), ...contracts(s)];
 export const term = (y) => (y === 'life' ? 'life' : `${y} years`);
 export const met = (s) => s.fence.met > 0, open = (s) => s.fence.called > 0;
 export function meet(s) { away(s); if (s.where !== 'prison') fail('He is at the fence, out at the prison.'); if (!s.fence.met) { s.fence.met = s.day; note(s, 'A man behind the prison fence gave you a number.', 0, 'crime'); } }
-export function call(s) { away(s); if (!met(s)) fail('You do not have the number.'); if (open(s)) fail('He said not to call twice.'); s.fence.called = s.day; note(s, 'Called the number. There is work at headquarters now.', 0, 'crime'); }
+export function call(s) { away(s); if (!met(s)) fail('You do not have the number.'); if (open(s)) fail('He said not to call twice.'); if (s.bureau) fail(barred(s)); s.fence.called = s.day; note(s, 'Called the number. There is work at headquarters now.', 0, 'crime'); }
 /** The shipment pays by what is in it, everything else by the part of town you work from. */
 export const runPay = (s, id) => (id === 'load' ? Math.round(stock(s) * STOCK.price / 50) * 50 : Math.round(PAY[areaOf(s)] * job(s, id).x * mod(s, 'crime') / 50) * 50);
 export const kit = (s, id) => Math.round(runPay(s, id) * KIT * (INMATES[id] ? .5 : id === 'load' ? .4 : 1) / 10) * 10;
 /** Why this job is not for you at all yet, before anything about this week. */
 export const locked = (s, id) => (trust(s) < job(s, id).needs ? `Needs ${job(s, id).needs} trust` : id !== 'load' ? '' : !s.ops.drug ? 'Needs a drug operation' : s.trade.size < STOCK.from ? 'Needs a lock-up or bigger' : daysOf(s, 'drug') < STOCK.least ? `Needs ${usd(topDay(s, 'drug') * STOCK.least)} of stock` : '');
-export const noRun = (s, id) => (!open(s) ? 'Call the number first.' : s.office ? 'Not in this job.' : s.fence.ran === week(s) ? 'One run a week. The guards count.' : INMATES[id] && !contracts(s).includes(id) ? 'That one has been moved.' : locked(s, id) || (tasks(s).length ? 'After today’s work.' : s.clean < kit(s, id) ? `The kit costs ${usd(kit(s, id))}.` : ''));
+export const noRun = (s, id) => (!open(s) ? 'Call the number first.' : barred(s) ? barred(s) : s.fence.ran === week(s) ? 'One run a week. The guards count.' : INMATES[id] && !contracts(s).includes(id) ? 'That one has been moved.' : locked(s, id) || (tasks(s).length ? 'After today’s work.' : s.clean < kit(s, id) ? `The kit costs ${usd(kit(s, id))}.` : ''));
 /** Commits to this week's run, so there is no walking out of one that is going badly. Returns what it pays. */
 export function begin(s, id) { away(s); const no = noRun(s, id); if (no) fail(no); const c = kit(s, id), pay = runPay(s, id); s.fence.ran = week(s); s.fence.pay = pay; s.clean = r2(s.clean - c); if (id === 'load') s.stash.drug = r2(pile(s, 'drug') - stock(s)); note(s, `${job(s, id).name}: the kit.`, -c, 'crime'); return pay; }
 const trusts = (s, n) => { s.fence.trust = Math.max(0, Math.min(100, trust(s) + n)); };

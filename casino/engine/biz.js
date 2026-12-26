@@ -2,7 +2,7 @@
 // Everything is counted in W, a company's plain weekly profit. At the starting settings one location makes exactly 1 W:
 // sales 4, goods 1.6, wages .8, rent .4, marketing .2.
 import * as C from './config.js';
-import { r2, usd, rand, note, need, away, fail, week } from './life.js';
+import { barred, r2, usd, rand, note, need, away, fail, week } from './life.js';
 import { law } from './politics.js';
 
 /** How a company sells. Each can be changed every four weeks. */
@@ -81,7 +81,7 @@ function projectWeek(s, id) {
   if (p.k === 'name') { b.rep = Math.min(100, b.rep + 12); return `${n}: people like you again.`; } if (p.k === 'lean') { b.lean = (b.lean || 0) + 1; return `${n}: leaner by 3%.`; }
   const x = rand(s); if (x < .6) { b.trend = 1.4; b.rep = Math.min(100, b.rep + 8); return `${n}: the launch is a hit.`; } if (x < .86) { b.trend = r2(Math.min(1.4, b.trend + .12)); return `${n}: the launch did fine.`; } b.rep = Math.max(0, b.rep - 8); b.trend = .8; return `${n}: the launch flopped.`;
 }
-export function setWash(s, id, n) { owned(s, id); if (!(n >= 0 && n < 4)) fail('No such setting.'); if (s.office && n) fail('Not in this job.'); bizOf(s, id).wash = n; }
+export function setWash(s, id, n) { owned(s, id); if (!(n >= 0 && n < 4)) fail('No such setting.'); if (barred(s) && n) fail(barred(s)); bizOf(s, id).wash = n; }
 
 // ---- decisions: one at a time, waiting until the next Monday
 export const askCost = (s, side) => { const q = s.bizq; return q ? Math.round(C.FIRMS[q.id].weekly * (s.firms[q.id] || 0) * (1 + Z.up.cap * bizOf(s, q.id).up.cap) * Z.asks[q.key][side][1]) : 0; };

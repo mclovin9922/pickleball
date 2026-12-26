@@ -1,5 +1,6 @@
 // The phone in your pocket. Small things happen on it: posting, texting, ordering, looking somewhere up. Anything bigger
 // it opens for you, and anything you have to be there for, it takes you to. Returns what to do next: ['open', panel], ['go', place] or null.
+import { canAsk } from '../engine/fork.js';
 import * as C from '../engine/config.js';
 import * as L from '../engine/life.js';
 import * as G from '../engine/page.js';
@@ -27,7 +28,7 @@ const ICONS = {
 /** How many things on the phone want looking at. */
 const eventLine = (s) => { const f = fixture(s), d = daysTo(s); return s.sport?.day === s.day ? `${esc(s.sport.won)} won tonight.` : `<b>${f.name}</b> ${d ? `in ${d} day${d > 1 ? 's' : ''}` : 'is tonight, on every screen in the casino'}: ${f.sides.map((x) => esc(x.name)).join(f.sides.length > 2 ? ', ' : ' against ')}.`; };
 export const badges = (s) => Object.fromEntries(Object.entries(counts(s)).map(([k, x]) => [k, Ap.has(s, k) ? x : 0]));
-const counts = (s) => ({ people: (s.fence.met && !s.fence.called ? 1 : 0) + Object.keys(s.abroad.trouble || {}).length, social: So.fresh(s), dating: Dt.shut(s) ? 0 : Dt.book(s).list.filter((m) => Dt.texts(s, m) && m.day !== s.day).length, pay: L.billsNight(s) ? 1 : 0, rentals: s.props.filter((p) => p.broken).length, firms: s.bizq ? 1 : 0, goals: s.saga?.knock ? 1 : 0, crime: L.tasks(s).filter((t) => t !== 'job').length });
+const counts = (s) => ({ people: (s.fence.met && !s.fence.called && !s.bureau ? 1 : 0) + (canAsk(s) ? 1 : 0) + Object.keys(s.abroad.trouble || {}).length, social: So.fresh(s), dating: Dt.shut(s) ? 0 : Dt.book(s).list.filter((m) => Dt.texts(s, m) && m.day !== s.day).length, pay: L.billsNight(s) ? 1 : 0, rentals: s.props.filter((p) => p.broken).length, firms: s.bizq ? 1 : 0, goals: s.saga?.knock ? 1 : 0, crime: L.tasks(s).filter((t) => t !== 'job').length });
 export const unread = (s) => { const b = badges(s); return b.people + b.pay + b.rentals + b.firms + b.goals + b.social; };
 
 export async function phone(x, app = 'home') {
@@ -36,7 +37,7 @@ export async function phone(x, app = 'home') {
   const face = (w, m = 60) => `<span class="face-sm">${portrait(w, { mood: m })}</span>`, bubble = (t, me) => `<p class="txt ${me ? 'mine' : ''}">${esc(t)}</p>`;
   const S = {
     home() {
-      const b = badges(s), apps = [['map', 'Map'], ['social', 'Loudr'], ['people', 'Contacts'], ['dating', 'Kindling'], ['pay', 'Bank'], ['rentals', 'Rentals'], ['stocks', 'Stocks'], ['firms', 'Business'], ['work', L.job(s) ? 'Work' : 'Jobs'], ['crime', 'Side jobs'], ['shop', 'Delivery'], ['family', 'Family'], ['goals', s.saga ? 'Goals' : 'Goal'], ['news', 'News'], ['me', 'You'], ['settings', 'Settings']];
+      const b = badges(s), apps = [['map', 'Map'], ['social', 'Loudr'], ['people', 'Contacts'], ['dating', 'Kindling'], ['pay', 'Bank'], ['rentals', 'Rentals'], ['stocks', 'Stocks'], ['firms', 'Business'], ['work', L.job(s) ? 'Work' : 'Jobs'], ['crime', s.bureau ? 'Bureau' : 'Side jobs'], ['shop', 'Delivery'], ['family', 'Family'], ['goals', s.saga ? 'Goals' : 'Goal'], ['news', 'News'], ['me', 'You'], ['settings', 'Settings']];
       return ['', `<div class="pclock"><b>${Ck.on(s) ? Ck.clockOf(s.clock) : C.DAYS[L.weekday(s)]}</b><span>${C.DAYS[L.weekday(s)]}${x.date ? `, ${x.date}` : ''}</span></div><div class="apps">${apps.map(([k, t]) => `<button data-p="${Ap.has(s, k) ? 'app' : 'get'}" data-v="${k}" class="${Ap.has(s, k) ? '' : 'absent'}" ${Ap.has(s, k) ? '' : `aria-label="${t}, not on your phone yet"`}>${I(ICONS[k][1], ICONS[k][0])}<b>${t}</b>${b[k] ? `<i aria-label="${b[k]} new">${b[k]}</i>` : ''}</button>`).join('')}</div>`];
     },
     get() {

@@ -1,5 +1,5 @@
 // Every other door in town: the shops, the bar, the church, the houses, and the places with your name on them.
-import { r2, rand, note, away, fail, need, feel, spend, hoursLeft, tasks, week, dirtyTotal, usd } from './life.js';
+import { barred, r2, rand, note, away, fail, need, feel, spend, hoursLeft, tasks, week, dirtyTotal, usd } from './life.js';
 import * as C from './config.js';
 import { areaOf } from './saga.js';
 import { sway, known } from './people.js';
@@ -116,7 +116,7 @@ export const STEAL = { hard: 4, cash: [25, 95], fine: 120 };
 export const stealOdds = (s) => odds(s, 'nerve', STEAL.hard);
 /** Goes through the drawers while nobody is in. */
 export function rummage(s, n) {
-  away(s); const h = household(s, n); if (!h.empty || h.done) fail('Not now.'); if (today(s).filter((x) => /^rob/.test(x)).length >= 2) fail('Two in a day is how people get a nickname.'); today(s).push('house' + n, 'rob' + n);
+  away(s); if (s.bureau) fail(barred(s)); const h = household(s, n); if (!h.empty || h.done) fail('Not now.'); if (today(s).filter((x) => /^rob/.test(x)).length >= 2) fail('Two in a day is how people get a nickname.'); today(s).push('house' + n, 'rob' + n);
   if (rand(s) < stealOdds(s)) { const x = Math.round((STEAL.cash[0] + rand(s) * (STEAL.cash[1] - STEAL.cash[0])) * SCALE[areaOf(s)]); s.dirty.loose = r2(s.dirty.loose + x); feel(s, -3); learn(s, 'nerve', .1); note(s, 'Went through a stranger’s kitchen drawers.', x, 'dirty'); return { ok: true, x, line: 'It was in the tea tin. It is always in the tea tin.' }; }
   const x = STEAL.fine * SCALE[areaOf(s)]; s.court += x; feel(s, -8); note(s, 'A neighbour saw you in the wrong kitchen. The fine lands on Sunday.', 0, 'bad'); return { ok: false, x, line: 'The front door opens. She is holding shopping. You are holding her spoons.' };
 }

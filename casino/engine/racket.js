@@ -1,6 +1,6 @@
 // The empire beyond drugs: rackets that run side by side, extra product lines, and washing money through your own companies. No DOM.
 import * as C from './config.js';
-import { r2, rand, note, need, away, fail, feel, usd } from './life.js';
+import { barred, r2, rand, note, need, away, fail, feel, usd } from './life.js';
 import { shielded, stepOf, cover } from './trade.js';
 import { caught, tell } from './fate.js';
 import { mod } from './self.js';
@@ -34,7 +34,7 @@ export const weeklyOf = (s, id, x = s.rackets[id]) => Math.round(RACKETS[id].wee
 export const weeklyTake = (s) => running(s).reduce((t, id) => t + weeklyOf(s, id), 0);
 export const racketRisk = (s, id, x = s.rackets[id]) => Math.min(.6, RACKETS[id].risk * PUSH[x?.push || 'steady'][2] * cover(s) * manRisk(s, id) * heatX(s) * mod(s, 'bust') * (s.shade ? .5 : 1));
 /** Why a racket cannot be started, or ''. */
-export const noRacket = (s, id) => (s.office ? 'Not in this job.' : s.rackets[id] ? 'It is running.' : points(s) < RACKETS[id].pts ? `Needs an operation of ${RACKETS[id].pts} steps. You have ${points(s)}.` : running(s).length >= slots(s) ? `You can only watch ${slots(s)} at once. Grow the operation.` : '');
+export const noRacket = (s, id) => (barred(s) ? barred(s) : s.rackets[id] ? 'It is running.' : points(s) < RACKETS[id].pts ? `Needs an operation of ${RACKETS[id].pts} steps. You have ${points(s)}.` : running(s).length >= slots(s) ? `You can only watch ${slots(s)} at once. Grow the operation.` : '');
 export function openRacket(s, id) { away(s); if (!RACKETS[id]) fail('No such racket.'); const no = noRacket(s, id); if (no) fail(no); need(s, RACKETS[id].cost); s.clean = r2(s.clean - RACKETS[id].cost); s.rackets[id] = { level: 1, push: 'steady', since: s.day }; note(s, `Opened: ${RACKETS[id].name.toLowerCase()}.`, -RACKETS[id].cost, 'crime'); }
 export function growRacket(s, id) { away(s); const x = s.rackets[id] || fail('It is not running.'), cost = levelCost(s, id) || fail('It is as big as it gets.'); need(s, cost); s.clean = r2(s.clean - cost); x.level++; note(s, `${RACKETS[id].name}: now at size ${x.level}.`, -cost, 'crime'); }
 export function pushRacket(s, id, how) { if (!s.rackets[id] || !PUSH[how]) fail('No such setting.'); s.rackets[id].push = how; }
@@ -54,7 +54,7 @@ export function racketMonday(s) {
 export const LINE = { share: .6, heat: .008, from: 2 };
 export const lineRoom = (s) => Math.max(0, s.trade.size - LINE.from + 1);
 export const canLine = (s, tier) => !!s.ops.drug && s.ops.drug.tier !== tier && C.OPS[tier].slot === 'drug' && !s.lines.includes(tier) && s.lines.length < lineRoom(s);
-export function addLine(s, tier) { away(s); if (s.office) fail('Not in this job.'); if (!canLine(s, tier)) fail(lineRoom(s) ? 'No room for another line.' : 'A second product needs a lock-up.'); need(s, C.OPS[tier].cost); s.clean = r2(s.clean - C.OPS[tier].cost); s.lines.push(tier); note(s, `Added ${C.OPS[tier].name.toLowerCase()} as a second line.`, -C.OPS[tier].cost, 'crime'); }
+export function addLine(s, tier) { away(s); if (barred(s)) fail(barred(s)); if (!canLine(s, tier)) fail(lineRoom(s) ? 'No room for another line.' : 'A second product needs a lock-up.'); need(s, C.OPS[tier].cost); s.clean = r2(s.clean - C.OPS[tier].cost); s.lines.push(tier); note(s, `Added ${C.OPS[tier].name.toLowerCase()} as a second line.`, -C.OPS[tier].cost, 'crime'); }
 export function dropLine(s, tier) { s.lines = s.lines.filter((x) => x !== tier); }
 
 // ---- washing money through companies

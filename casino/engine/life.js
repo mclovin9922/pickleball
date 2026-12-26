@@ -48,7 +48,7 @@ export function rand(s) {
 }
 
 /** Everything added since the first saves. New lives and old ones both start from here. */
-const newBits = () => ({ tonight: null, id: '', arch: null, traits: [], skill: newSkill(), aim: null, aims: [], aimed: 0, people: newPeople(), career: newCareer(), tale: null, spot: null, later: [], told: {}, flags: {}, lead: 0, shade: 0, rush: 0, heist: null, cool: 0, ahead: null, rackets: {}, lines: [], agent: false, kids: [], cheat: false, known: {}, charge: null, probation: 0, heat2: 0, cop: false, hits: 0, hitDay: 0, fear: 0, men: [], jail: null, fugitive: false, times: 0, escapes: 0, scored: 0, legacy: 0, land: { index: 1, was: 1, lot: null }, saga: null });
+const newBits = () => ({ tonight: null, id: '', arch: null, traits: [], skill: newSkill(), aim: null, aims: [], aimed: 0, people: newPeople(), career: newCareer(), tale: null, spot: null, later: [], told: {}, flags: {}, lead: 0, shade: 0, rush: 0, heist: null, cool: 0, ahead: null, rackets: {}, lines: [], agent: false, kids: [], cheat: false, known: {}, charge: null, probation: 0, heat2: 0, cop: false, hits: 0, hitDay: 0, fear: 0, men: [], jail: null, fugitive: false, times: 0, escapes: 0, scored: 0, legacy: 0, land: { index: 1, was: 1, lot: null }, saga: null, fork: null, bureau: null });
 export function newLife(seed, who = {}) {
   const s = {
     v: 2, seed: seed >>> 0, rng: seed | 0, day: 1, who, clean: 0, roll: 0, quit: false, earned: 0,
@@ -122,6 +122,8 @@ export const billsNight = (s) => weekday(s) === 6 && billsTotal(s) > 0;
 
 export const fail = (msg) => { throw new Error(msg); };
 export const need = (s, amount) => { if (!(amount > 0)) fail('Enter an amount above zero.'); if (amount > s.clean) fail(`That needs ${usd(amount)} in clean cash.`); };
+/** Why nothing crooked is open to you, or ''. */
+export const barred = (s) => (s.office ? 'Not in this job.' : s.bureau ? 'Not with a badge.' : '');
 export const away = (s) => { if (s.over) fail('This life is over.'); if (s.casino.inside) fail('Leave the casino first.'); if (s.jail) fail('Not from in here.'); if (s.charge) fail('You are due in court.'); };
 export const feel = (s, d) => { s.mood = Math.max(0, Math.min(100, s.mood + d)); };
 
@@ -191,7 +193,7 @@ export function moveHome(s, to) {
 
 export function startOp(s, tier) {
   away(s);
-  const o = C.OPS[tier]; if (s.office) fail('Not in this job.');
+  const o = C.OPS[tier]; if (barred(s)) fail(barred(s));
   if (s.ops[o.slot]?.tier === tier) fail('You already run that one.');
   need(s, o.cost);
   const kept = s.stash[o.slot]; s.stash[o.slot] = 0; if (s.ops[o.slot]) abandonOp(s, o.slot); s.stash[o.slot] = kept; // the shelf stays when the product changes

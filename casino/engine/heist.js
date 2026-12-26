@@ -1,6 +1,6 @@
 // One big job at a time: pick it, plan it over days, bring people you know, then do it by hand. No DOM.
 import { until } from './clock.js';
-import { owe, r2, rand, note, need, away, fail, feel, usd, hoursLeft, hoursMax, spend, tasks } from './life.js';
+import { barred, owe, r2, rand, note, need, away, fail, feel, usd, hoursLeft, hoursMax, spend, tasks } from './life.js';
 import { caught } from './fate.js';
 import { YEARS } from './law.js';
 import { add, learn, odds, mod } from './self.js';
@@ -20,7 +20,7 @@ export const CREW = { teddy: ['Driver', .07], rosa: ['Insider', .08], cricket: [
 export const RULE = { trust: 50, cut: .1, crew: 3, clean: .8, messy: .55, share: .6 };
 export const canPlan = (s, id) => s.skill.nerve >= HEISTS[id].nerve - 1e-9;
 export function plan(s, id) {
-  away(s); if (!HEISTS[id]) fail('No such job.'); if (s.office) fail('Not in this job.'); if (s.heist) fail('One job at a time.'); if (!canPlan(s, id)) fail(`You need ${HEISTS[id].nerve} Nerve for that.`);
+  away(s); if (!HEISTS[id]) fail('No such job.'); if (barred(s)) fail(barred(s)); if (s.heist) fail('One job at a time.'); if (!canPlan(s, id)) fail(`You need ${HEISTS[id].nerve} Nerve for that.`);
   s.heist = { id, did: { scout: s.lead || 0 }, crew: [], day: 0 }; s.lead = 0; note(s, `Started planning: ${HEISTS[id].name}.`, 0, 'crime');
 }
 export function dropPlan(s) { if (!s.heist) fail('Nothing planned.'); s.heist = null; note(s, 'Burned the plans. Another time.', 0, 'crime'); }

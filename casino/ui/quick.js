@@ -5,6 +5,7 @@ import { ITEM, svg } from './worksite.js';
 const N9 = [...Array(9).keys()];
 /** title, how, what to grab, what to leave */
 export const GRAB = {
+  proof: ['Bag the evidence', 'Grab the pages before they burn. Leave the sparks.', 'paper', 'spark'],
   plates: ['Clear the pass', 'Grab the plates. Leave the knives.', 'plate', 'knife'], glasses: ['Clear the bar', 'Grab the glasses. Leave the knives.', 'glass', 'knife'],
   boxes: ['Unload the truck', 'Grab the boxes. Leave the bricks.', 'box', 'brick'], papers: ['Paper everywhere', 'Grab the pages. Leave the coffee.', 'paper', 'coffee'],
   letters: ['Windy round', 'Grab the letters. Leave the bricks.', 'letter', 'brick'], treats: ['Drop it, boy', 'Grab the chocolate before the dogs do. Leave the biscuits.', 'choc', 'treat'],
@@ -46,12 +47,12 @@ export const PUMP = {
 /** title, how, your colour, what is in the way */
 export const DRIVE = {
   van: ['Beat the traffic', 'Change lanes and touch nothing.', '#8a4a2a', 'car'], bus: ['Keep to time', 'Change lanes and touch nothing.', '#0b5563', 'car'], tow: ['Road test', 'Change lanes and touch nothing.', '#c4962f', 'car'], cart: ['Trolley run', 'Change aisles and touch nothing.', '#7f9a9c', 'box'],
-  gurney: ['Clear the corridor', 'Change sides and touch nothing.', '#e9e0cd', 'box'], boat: ['No lights', 'Change course and touch nothing.', '#4a3a2c', 'rock'], taxi: ['Taxi to the runway', 'Change lanes and touch nothing.', '#dfe5e6', 'cone'], getaway: ['Lose them', 'Change lanes and touch nothing.', '#16191d', 'cop'],
+  gurney: ['Clear the corridor', 'Change sides and touch nothing.', '#e9e0cd', 'box'], boat: ['No lights', 'Change course and touch nothing.', '#4a3a2c', 'rock'], taxi: ['Taxi to the runway', 'Change lanes and touch nothing.', '#dfe5e6', 'cone'], tail: ['Two cars back', 'Change lanes and touch nothing.', '#33424c', 'car'], chase: ['After them', 'Change lanes and touch nothing.', '#1f3a5a', 'car'], getaway: ['Lose them', 'Change lanes and touch nothing.', '#16191d', 'cop'],
 };
 /** title, how, how heavy it is, how wide the gaps are */
 export const DRONE = { phone: ['Over the wall', 'Hold to climb, let go to drop. Miss the towers and the lights.', 1, .2], parcel: ['The heavy parcel', 'Hold to climb, let go to drop. It is heavier than it looks.', 1.3, .17] };
 /** title, how, how many lights, how fast they swing */
-export const SNEAK = { yard: ['Across the yard', 'Hold to run, let go to stop. Do not be in a light.', 3, 1.95], quay: ['Along the quay', 'Hold to run, let go to stop. Stay out of the light.', 3, 2.1], out: ['Under the lights', 'Hold to run, let go to stop. There are two of you now.', 4, 2.4] };
+export const SNEAK = { under: ['Behind the club', 'Hold to walk, let go to stop. Do not be seen going in.', 3, 2.0], yard: ['Across the yard', 'Hold to run, let go to stop. Do not be in a light.', 3, 1.95], quay: ['Along the quay', 'Hold to run, let go to stop. Stay out of the light.', 3, 2.1], out: ['Under the lights', 'Hold to run, let go to stop. There are two of you now.', 4, 2.4] };
 /** title, how, what the number is */
 export const CODE = {
   door: ['Door codes', 'Copy each code, fast.', 'Door'], pin: ['Ring it up', 'Copy each number, fast.', 'Item'], dose: ['Enter the doses', 'Copy each number, fast.', 'Chart'], docket: ['Log the dockets', 'Copy each number, fast.', 'Docket'], part: ['Order the parts', 'Copy each number, fast.', 'Part'],

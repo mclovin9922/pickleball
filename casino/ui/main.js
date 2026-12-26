@@ -8,6 +8,10 @@ import * as E from '../engine/empire.js';
 import { wheel } from './art.js';
 import * as X from '../engine/box.js';
 import { gym, poster, foeArt, guardArt, recordOf } from './box.js';
+import * as Fk from '../engine/fork.js';
+import * as Bu from '../engine/bureau.js';
+import { bureau, van, line as caseLine } from './bureau.js';
+import { alley, sideScoot } from './alley.js';
 import { street, homeArt, worldWidth, PLACE, placeOf, FEET, H } from './street.js';
 import { avatar, portrait, figure, bust, pet, modernise, LOOK, MORE, paperThumb, fullLook, NAMES, randomLook } from './avatar.js';
 import { play, about, rig } from './games.js';
@@ -147,6 +151,8 @@ function outdoors(x) { if (x !== undefined) me = x; else if (inside2()) me = Pat
 function thought() {
   if (s.jail) return jailThought(s); if (s.fugitive && s.day % 2) return 'Hat down. Do not look at the cameras.';
   const t = L.tasks(s), due = L.billsTotal(s), j = L.job(s);
+  if (Fk.due(s) && !t.length) return 'The long way home tonight, I think.';
+  if (s.bureau?.on && Bu.canRaid(s) && !t.length && !s.evening) return 'I have enough for a warrant. Tonight, then.';
   if (s.stress >= 75) return 'My chest is tight. I have to slow down.';
   if (s.shark) return `${usd(Math.ceil(s.shark.owe))} to the shark in ${s.shark.due - s.day} days. Think.`;
   if (s.spot && !t.length && (s.day % 2 || s.evening)) return 'Someone is waiting down the street.';
@@ -216,7 +222,7 @@ function paintTown(box) {
   const kin = (w, x, k, o) => `<g transform="translate(${x} 0) scale(${k})">${avatar(w, o)}</g>`, off = !L.tasks(s).length, w = Tn.strangerAt(s), u = (v) => `calc(${v.toFixed(1)}px*var(--z))`;
   box.innerHTML = `<div class="town-map ${sky()}" style="--z:${zoom}">${Tn.town(s, sky(), L.tasks(s))}
     ${w ? `<svg class="walker-at" viewBox="-60 -240 120 250" style="left:${u(w.x - 41)};top:${u(w.y - 166)};width:${u(83)};height:${u(172)};z-index:${10 + Math.round(w.y)}"><a data-act="spot" data-v="" role="button" tabindex="0" aria-label="${St.spotName(s)}">${/dog/.test(s.spot.id) ? `<g transform="scale(1.3)">${pet('dog')}</g>` : avatar(who(s.day + 4), { mood: 60 })}<g class="pin" transform="translate(0 ${/dog/.test(s.spot.id) ? -80 : -208})"><circle r="21" fill="#e0b03c" stroke="#fff3d8" stroke-width="2.500"/><path d="M-3.500-13h7l-1.500 15h-4zM-3 6h6v6h-6z" fill="#241813"/></g></a></svg>` : ''}
-    <svg id="walker" viewBox="-120 -200 240 210" style="width:${u(166)};height:${u(145)}"><g id="me">${off && s.partner ? kin(s.partner.look, -50, .96, { walk: 1, mood: 40 + s.partner.bond / 2 }) : ''}${off && s.kid ? kin(s.kid.look, -88, .5, { walk: 1, mood: 70, child: true }) : ''}<ellipse rx="30" ry="6" opacity=".25"/>${s.pet ? `<g transform="translate(58 0)">${pet(s.pet)}</g>` : ''}<g id="flip">${avatar(s.who, look({ walk: 1, job: L.tasks(s).includes('job') ? L.job(s) : null }))}</g></g></svg>${Tn.labels(s)}</div><b class="you" aria-hidden="true">You</b>${Tn.raining(s) ? '<div class="rain"></div>' : ''}
+    <svg id="walker" viewBox="-120 -200 240 210" style="width:${u(166)};height:${u(145)}"><g id="me">${off && s.partner ? kin(s.partner.look, -50, .96, { walk: 1, mood: 40 + s.partner.bond / 2 }) : ''}${off && s.kid ? kin(s.kid.look, -88, .5, { walk: 1, mood: 70, child: true }) : ''}<ellipse rx="30" ry="6" opacity=".25"/>${s.pet ? `<g transform="translate(58 0)">${pet(s.pet)}</g>` : ''}<g id="flip">${avatar(s.who, look({ walk: 1, job: L.tasks(s).includes('job') ? L.job(s) : null }))}${s.flags.scoot && !s.where ? `<g transform="translate(2 3) scale(.92)">${sideScoot}</g>` : ''}</g></g></svg>${Tn.labels(s)}</div><b class="you" aria-hidden="true">You</b>${Tn.raining(s) ? '<div class="rain"></div>' : ''}
     <p class="bubble">${thought()}</p><div class="quick">${btn('home1', '', Ab.abroad(s) ? 'Hotel' : 'Home')}${btn('mapview', '', s.where ? 'Whole map' : 'Whole town')}</div><div class="quick lens">${`<button data-act="lens" data-v="in" aria-label="Move closer">+</button><button data-act="lens" data-v="out" aria-label="Stand further back">−</button>`}</div>`;
   standBack(view, false); Tn.hang(box);
 }
@@ -275,7 +281,7 @@ function frameTown() {
 const face1 = (dx) => { if (Math.abs(dx) > 1) $('#flip')?.setAttribute('transform', dx < 0 ? 'scale(-1 1)' : ''); };
 async function walkTown(to) {
   to = Tn.settle(s, to); if (typeof me === 'number') me = P0('home'); if (calm() || !$('#walker')) { me = to; return frameTown(); }
-  const g = $('#me'), all = Tn.route(s, me, to), len = all.reduce(([t, a], b) => [t + Math.hypot(b.x - a.x, b.y - a.y), b], [0, me])[0], speed = Math.max(430, len / 1.8) * (s.flags.kicks ? 1.25 : 1); g.classList.add('walk');
+  const g = $('#me'), all = Tn.route(s, me, to), len = all.reduce(([t, a], b) => [t + Math.hypot(b.x - a.x, b.y - a.y), b], [0, me])[0], speed = Math.max(430, len / 1.8) * pace(); g.classList.add('walk');
   for (const p of all) { const a = me, d = Math.hypot(p.x - a.x, p.y - a.y), t0 = performance.now(), ms = d / speed * 1000; face1(p.x - a.x); if (ms > 4) await new Promise((ok) => { let done = false; const end = () => { if (!done) { done = true; ok(); } }, f = () => { if (done) return; const k = Math.min(1, (performance.now() - t0) / ms); me = { x: a.x + (p.x - a.x) * k, y: a.y + (p.y - a.y) * k }; frameTown(); k < 1 ? requestAnimationFrame(f) : end(); }; f(); setTimeout(end, ms + 400); }); me = p; }
   g.classList.remove('walk'); me = to; frameTown();
 }
@@ -295,7 +301,7 @@ async function strollTown() {
   if (busy || !hold || !$('#walker') || modal.innerHTML) return; busy = true; swallow = hold.x !== undefined; const g = $('#me'), box = $('.scene'); let last = performance.now(), gone = 0, walked = false, exit = null;
   await new Promise((ok) => { const f = (now) => { if (!hold || !g.isConnected && !$('#me')) return ok(); const el = $('#me'), dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
     let dx = hold.dx || 0, dy = hold.dy || 0; if (hold.x !== undefined) { const r = box.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle($('.town-map')).transform); dx = hold.x - r.left - m.e - me.x * zoom; dy = hold.y - r.top - m.f - (me.y - 50) * zoom; if (Math.hypot(dx, dy) < (far ? 8 : 26)) dx = dy = 0; else { if (Math.abs(dx) < Math.abs(dy) * .35) dx = 0; if (Math.abs(dy) < Math.abs(dx) * .35) dy = 0; } }
-    const n = Math.hypot(dx, dy) || 1, st = (far ? 620 : zoom < .7 ? 440 : 340) * (s.flags.kicks ? 1.25 : 1) * dt, a = { x: me.x + dx / n * st, y: me.y + dy / n * st }, can = (x, y) => Tn.canStand(s, x, y), to = can(a.x, a.y) ? a : dx && can(me.x + Math.sign(dx) * st, me.y) ? { x: me.x + Math.sign(dx) * st, y: me.y } : dy && can(me.x, me.y + Math.sign(dy) * st) ? { x: me.x, y: me.y + Math.sign(dy) * st } : me;
+    const n = Math.hypot(dx, dy) || 1, st = (far ? 620 : zoom < .7 ? 440 : 340) * pace() * dt, a = { x: me.x + dx / n * st, y: me.y + dy / n * st }, can = (x, y) => Tn.canStand(s, x, y), to = can(a.x, a.y) ? a : dx && can(me.x + Math.sign(dx) * st, me.y) ? { x: me.x + Math.sign(dx) * st, y: me.y } : dy && can(me.x, me.y + Math.sign(dy) * st) ? { x: me.x, y: me.y + Math.sign(dy) * st } : me;
     el.classList.toggle('walk', to !== me); face1(dx); gone += Math.hypot(to.x - me.x, to.y - me.y); me = to; doorway(); frameTown(); const go = Tn.leaving(s, me, dx, dy); if (go) { exit = go; hold = null; return ok(); }
     if (gone > 700 && !walked && s.walked !== s.day && !L.tasks(s).length) { walked = true; L.stroll(s); if (s.meet) hold = null; }
     requestAnimationFrame(f); }; requestAnimationFrame(f); });
@@ -343,7 +349,7 @@ function places() {
   const t = L.tasks(s), ops = ['drug', 'gun'].filter((k) => s.ops[k]), dirty = L.dirtyTotal(s), broken = s.props.filter((p) => p.broken).length, run = t.filter((x) => x !== 'job');
   const free = s.quit, firms = Object.values(s.firms).reduce((a, b) => a + b, 0);
   const items = [s.era ? ['politics', s.office ? 'Your world' : 'The order', s.office ? `${Math.round(R.unrest(s) * 100)}% unrest` : `${usd(R.cutTotal(s))} a week`, !!s.office] : s.office ? ['politics', 'War room', s.world.orders ? `${s.world.orders} order${s.world.orders > 1 ? 's' : ''} left` : 'Orders given', s.world.orders > 0] : s.pol ? ['politics', 'The capital', s.pol.run ? `${Math.round(s.pol.run.polls)}% in polls` : Q.canRun(s) ? 'You can run' : `${Math.floor(s.pol.influence)} influence`, !!s.pol.run || Q.canRun(s)] : free ? ['work', 'Deals', s.deals.length ? `${s.deals.length} running` : 'None running', false] : ['work', 'Work', L.canQuit(s) ? 'You can quit' : t.includes('job') ? 'Shift to do' : L.job(s) ? (L.weekday(s) > 4 ? 'Weekend' : 'Done today') : 'No job', t.includes('job') || L.canQuit(s)],
-    s.office ? ['work', 'Deals', s.deals.length ? `${s.deals.length} running` : 'None running', false] : ['crime', 'Side jobs', run.length ? 'Run to do' : ops.length ? ops.map((k) => C.OPS[s.ops[k].tier].name).join(', ') : 'Nothing yet', run.length], ['casino', 'Casino', dirty ? `${usd(Math.floor(dirty))} dirty` : `${K.maxBet(s) >= 1e6 ? `$${+(K.maxBet(s) / 1e6).toFixed(2)}M` : usd(K.maxBet(s))} limit`, dirty > 0], ['home', 'Home', s.evening ? 'Settled in' : t.length ? 'After work' : s.hours ? `${hrs(L.hoursLeft(s))} left` : 'Evening free', !s.evening && !t.length && !free],
+    s.office ? ['work', 'Deals', s.deals.length ? `${s.deals.length} running` : 'None running', false] : s.bureau ? ['crime', 'The bureau', caseLine(s), Bu.canRaid(s)] : ['crime', 'Side jobs', run.length ? 'Run to do' : ops.length ? ops.map((k) => C.OPS[s.ops[k].tier].name).join(', ') : 'Nothing yet', run.length], ['casino', 'Casino', dirty ? `${usd(Math.floor(dirty))} dirty` : `${K.maxBet(s) >= 1e6 ? `$${+(K.maxBet(s) / 1e6).toFixed(2)}M` : usd(K.maxBet(s))} limit`, dirty > 0], ['home', 'Home', s.evening ? 'Settled in' : t.length ? 'After work' : s.hours ? `${hrs(L.hoursLeft(s))} left` : 'Evening free', !s.evening && !t.length && !free],
     ['property', 'Rentals', broken ? `${broken} broken` : s.props.length ? `${s.props.length} owned` : 'None yet', broken], ['stocks', 'Stocks', s.market ? (L.stockValue(s) ? usd(Math.round(L.stockValue(s))) : 'Open') : 'Locked', false], ['firms', 'Companies', s.bizq ? 'Decision to make' : firms ? `${firms} owned` : free ? 'Buy one' : 'Food truck', free && !firms && E.level(s) > 0], ['motion', 'Motion', C.MOTION[E.level(s)].name, free && !E.level(s)]];
   if (s.saga?.ch > 1) items.splice(items.findIndex((x) => x[0] === 'motion'), 1, ['hq', s.saga.ch > 5 ? 'The Table' : 'Headquarters', Sv.hqLine(s), Sv.hqHot(s)]);
   if (!s.office) items.splice(5, 0, ['box', 'Boxing', !s.box.joined ? 'Join the gym' : X.trained(s) ? 'Trained' : s.box.trainer ? 'Trainer’s on it' : 'Train tonight', s.box.joined && X.canDrill(s) && !s.box.trainer && !t.length]);
@@ -400,6 +406,7 @@ const P = {
       <p><b>Today:</b> ${t ? g.title.toLowerCase() : L.weekday(s) > 4 || (s.career.track === 'own' && L.weekday(s) === 2) ? 'day off' : 'done'}.</p><p><b>This week:</b> ${usd(s.earned)} earned.</p></div></div>${ladder(s)}${quit}`, `${btn('start', 'job', 'Start the shift', !t, 'main')}${btn('askquit', '', 'Quit for good', !L.canQuit(s), L.canQuit(s) ? 'gold' : 'pale')}`];
   },
   crime() {
+    if (s.bureau) return bureau(s, sel);
     const o = C.OPS[sel.op], cur = s.ops[o.slot], on = cur?.tier === sel.op, todo = on && L.tasks(s).includes(o.slot), held = L.atRisk(s, o.slot);
     const tabs = `<div class="tabs2 eight">${[['jobs', 'Drugs', 'Products'], ['scores', 'Scores', 'One night'], ['up', 'Upgrades', `${s.trade.size + s.trade.grade + s.trade.auto + s.trade.run} of 15`], ['rackets', 'Rackets', `${Rk.running(s).length} of ${Rk.slots(s)}`], ['heist', 'Heist', s.heist ? `${Math.round(He.ready(s) / .75 * 100)}% ready` : 'The big one'], ['men', 'Crew', `${s.men.length} of ${Sc.manRoom(s)}`], ['fort', 'Compound', 'Defence'], ['turf', 'Turf', `${s.turf.own.length} of 5`]].map(([k, n, sub]) => `<button data-act="pick" data-v="side:${k}" aria-pressed="${sel.side === k}">${n}<small>${sub}</small></button>`).join('')}</div>`;
     if (sel.side !== 'jobs') { const [body, foot] = sel.side === 'scores' ? scores(s, sel) : sel.side === 'men' ? crewmen(s, sel) : sel.side === 'up' ? upgrades(s, sel, look()) : sel.side === 'fort' ? defences(s, sel, look()) : sel.side === 'heist' ? heist(s, sel) : sel.side === 'rackets' ? rackets(s, sel) : turf(s, sel); return ['Side jobs', tabs + body, foot]; }
@@ -790,6 +797,7 @@ async function night(v) {
   if (W.canFight(s) && L.weekday(s) === 6 && await ask(`<h2>The front is waiting</h2><p>You have not led this week’s battle against ${C.LANDS[s.world.war.id].name}. Leave it, and only the armies decide.</p>`, [['y', 'Lead the battle', 'red'], ['n', 'Leave it to the generals', 'pale']]) === 'y') { await fight(); return; }
   if (v !== 'spent' && !Ck.canBed(s)) throw new Error('You are wide awake. Bed is for after 6, or once your free hours are gone.');
   if (v === '' && Ck.on(s) && L.tasks(s).length && !await sure('Turn in now?', `${cap(L.tasks(s).map(cap2).join(' and '))} ${L.tasks(s).length > 1 ? 'are' : 'is'} not done. Sleep now and you are not paid for it${L.tasks(s).includes('job') ? ', and your boss remembers' : ''}.`, 'Sleep anyway')) return;
+  if (PAPER && Fk.due(s)) await walkHome();
   const spent = v === 'spent', outside = spent && out; if (spent) v = '';
   const was = s.office; L.sleep(s); const rough = spent ? Ck.rough(s, outside) : 0;
   if (s.office && !was) { sel.land = 'home'; panel = null; } else if (!s.office && was && panel === 'politics') panel = null;
@@ -809,10 +817,10 @@ const menuList = () => [...places().filter(([v]) => v !== 'stocks' || s.market),
 /** What each object in a building opens: a panel, and the tab to show in it. */
 const OPENS = {
   casino: {}, work: { boss: ['work'], keys: ['firms'], meeting: ['work'], exec: ['firms'] }, bank: { ticker: ['stocks'], capital: ['politics'], teller: ['bills'] },
-  crime: { bench: ['crime', 'side', 'jobs'], scores: ['crime', 'side', 'scores'], map: ['crime', 'side', 'turf'], fort: ['crime', 'side', 'fort'], heist: ['crime', 'side', 'heist'], men: ['crime', 'side', 'men'], rackets: ['crime', 'side', 'rackets'], tools: ['crime', 'side', 'up'] },
+  crime: { caseboard: ['crime', 'fed', 'case'], files: ['crime', 'fed', 'case'], evid: ['crime', 'fed', 'badge'], bench: ['crime', 'side', 'jobs'], scores: ['crime', 'side', 'scores'], map: ['crime', 'side', 'turf'], fort: ['crime', 'side', 'fort'], heist: ['crime', 'side', 'heist'], men: ['crime', 'side', 'men'], rackets: ['crime', 'side', 'rackets'], tools: ['crime', 'side', 'up'] },
   box: { ring: ['box'], trainer: ['box'], bag: ['box'], desk1: ['box'] }, property: { listings: ['property'], keywall: ['property'], model: ['move'] },
   store: { till: ['motion'] }, media: { studio: ['page'], brands: ['media'], pitch: ['media'] }, pawn: { shelf1: ['curio'], window: ['pawn'], safe: ['pawn'], till: ['pawn'] },
-  hq: { bench: ['crime', 'side', 'jobs'], scores: ['crime', 'side', 'scores'], map: ['crime', 'side', 'turf'], fort: ['crime', 'side', 'fort'], heist: ['crime', 'side', 'heist'], gang: ['crime', 'side', 'men'], rackets: ['crime', 'side', 'rackets'], tools: ['crime', 'side', 'up'], work: ['hq', 'hq', 'work'], visitor: ['chapter'], rivals: ['hq', 'hq', 'others'], letters: ['hq', 'hq', 'past'], drawer: ['hq', 'hq', 'dirt'], men: ['hq', 'hq', 'team'], phones: ['hq', 'hq', 'powers'], chairs: ['hq', 'hq', 'seats'], world: ['hq', 'hq', 'map'], throne: ['hq', 'hq', 'chair'] },
+  hq: { caseboard: ['crime', 'fed', 'case'], files: ['crime', 'fed', 'case'], evid: ['crime', 'fed', 'badge'], bench: ['crime', 'side', 'jobs'], scores: ['crime', 'side', 'scores'], map: ['crime', 'side', 'turf'], fort: ['crime', 'side', 'fort'], heist: ['crime', 'side', 'heist'], gang: ['crime', 'side', 'men'], rackets: ['crime', 'side', 'rackets'], tools: ['crime', 'side', 'up'], work: ['hq', 'hq', 'work'], visitor: ['chapter'], rivals: ['hq', 'hq', 'others'], letters: ['hq', 'hq', 'past'], drawer: ['hq', 'hq', 'dirt'], men: ['hq', 'hq', 'team'], phones: ['hq', 'hq', 'powers'], chairs: ['hq', 'hq', 'seats'], world: ['hq', 'hq', 'map'], throne: ['hq', 'hq', 'chair'] },
 };
 /** Sits down at the casino: at one game, or at the board of all of them. */
 const sit = async (game) => { K.enter(s, inTown() && at === 'casino' && rmk === 'high'); draw(); if (game) await T.act(s, 'game', game, draw, save); };
@@ -983,6 +991,9 @@ const ACT = {
     await say2(him, Fn.QUILL.name, 'He pushes a gum wrapper through the wire. There is a number on it. “Ask for Marlow. They will say there is no Marlow. That is me.”'); Fn.meet(s); toast('Marlow’s number is in your contacts.');
   },
   wire: async (id) => { const c = Ab.fee(s, id, true); if (await sure(`Send ${usd(c)}?`, `${Ab.TROUBLES[id].who} will find a reason to stop. In person it would be half that.`, 'Send it')) { Ab.payOff(s, id); toast(`${C.LANDS[id].name} is open again.`); } },
+  opencase: (v) => { Bu.take(s, +v); }, work: (v) => onCase(v), bust: () => bustIn(), letrun: async () => { const c = s.bureau.on; if (await sure('Let them walk?', `You follow them to whoever they work for: ${Bu.SIZES[c.size + 1].toLowerCase()}, worth about ${usd(Bu.worth(s, { ...c, size: c.size + 1 }))}. You keep ${Math.round(c.ev * .3)} of your evidence, and it is slower going.`, 'Follow them')) Bu.follow(s); },
+  dropcase: async () => { if (await sure('Drop it?', 'The evidence goes in a box, and the box goes in the basement.', 'Drop it')) Bu.drop(s); }, askfed: async () => { s.saga.queue.unshift('fk:fed'); await pending(); },
+  unbadge: async () => { if (await sure('Hand in the badge?', 'The street opens to you again. Amory does not ask twice.', 'Hand it in')) { Bu.resign(s); panel = null; } },
   sellstock: (v) => sellStock(v), quill: async () => { Fn.call(s); const him = bust(Fn.QUILL.look, { mood: 55 }); await say2(him, 'It rings eleven times', '“There is no Marlow here.” A long pause. “All right. Go to your place. There is a plan on the wall now. Do not ask how it got on the wall.”'); await say2(him, 'Prison runs', `Once a week, from ${garage(s) ? 'your garage' : 'your headquarters'}. A phone over the wall to start with. Do it well, and he trusts you with bigger things. Do it badly, and you will be neighbors.`); },
   skipgoal: async (v) => { const x = Sg.goals(s).find((q) => q.id === v); if (await sure('Buy a reputation?', `${usd(Sg.SKIP[s.saga.ch])}, and everyone will say you did it: ${x.name.toLowerCase()}. Once a chapter.`, 'Pay')) Sg.skipGoal(s, v); },
   sagapath: (v) => (s.saga.ch === 1 ? Sg.choosePath(s, v) : Sg.chooseSpec(s, v)), sagaturn: () => Sv.turn(s, tools), sagahq: (v) => Sg.pickHq(s, v), sagabring: (v) => Sg.bring(s, v), sagaplan: (v) => Sg.setPlan(s, v), sagastake: (v) => Sg.setStake(s, +v), sagacard: (v) => Sv.card(s, v, tools),
@@ -1133,7 +1144,34 @@ async function tick() {
   if (lit !== sky()) { const b = $('.bubble')?.dataset.key; draw(); if (b) doorway(); }
   const hour = Math.floor(was / 60) !== Math.floor(s.clock / 60);
   if (out && !at && hour && Ck.prowler(s)) { busy = true; try { await mugged(); save(); draw(); } finally { busy = false; } return; }
+  if (out && !at && !panel && Fk.now(s)) { busy = true; letGo(); try { await walkHome(); homeAgain(); save(); await pending(); draw(); } finally { busy = false; } return; }
   if (s.clock >= Ck.DAY.end && now > stuck) { busy = true; letGo(); try { await night('spent'); await pending(); draw(); } catch (e) { stuck = performance.now() + 15000; if (L.billsNight(s)) { panel = 'bills'; draw(); } toast(e.message); } finally { busy = false; } }
+}
+/** How fast you get about town: better shoes help, and so does a child's scooter. */
+const pace = () => (s.flags.kicks ? 1.25 : 1) * (s.flags.scoot && !s.where ? 1.25 : 1);
+/** The night at the end of the first week. What you do here decides who comes to your door tomorrow. */
+async function walkHome() {
+  const v = await alley(modal, app, { you: s.who, look: look(), calm: calm(), first: `${C.DAYS[L.weekday(s)]}, late. ${s.day < 8 ? 'Your first week is over.' : 'It has been a long week.'} You take the long way home.` }); Fk.decide(s, v); save();
+  toast(v === 'save' ? 'You did the right thing. Somebody will have noticed.' : 'You have a scooter now. You get about town 25% faster.');
+}
+/** A run of quick games, each explained the first time. Returns the average. */
+async function gauntlet(games, o = {}) {
+  for (const g of games) if (!met(g)) { const a = about(g); if (await ask(`<h2>${a.title}</h2><p>${a.how}</p>`, [['y', 'Ready'], ['n', 'Not yet', 'pale']], 'start') !== 'y') return null; }
+  const at0 = panel; panel = null; let t = 0; for (const g of games) t += await play(app, g, (m) => portrait(s.who, look({ mood: m })), { brief: true, ...o }); panel = at0; return t / games.length;
+}
+/** An hour on the case. */
+async function onCase(k) {
+  const no = Bu.noWay(s, k); if (no) throw new Error(no); const x = await gauntlet([Bu.WAYS[k].game], { hard: s.bureau.on.size + 1 }); if (x == null) return; const c = Bu.CASES[s.bureau.on.k].name, r = Bu.workCase(s, k, x); save(); draw();
+  if (r.ran) return say2('', 'They are gone', `${c}: the lights are off, the drawers are out, and somebody has left you a biscuit.`); if (r.blown) return say2(bust(who(s.day % 12), { mood: 10 }), 'They made you', '“Funny,” says the big one. “You have been standing there for an hour and you have not asked what we do.”'); toast(`${r.got} evidence.${Bu.canRaid(s) ? ' That is enough for a warrant.' : ''}`);
+}
+/** Through the door. */
+async function bustIn() {
+  const no = Bu.noRaid(s); if (no) throw new Error(no); const c = s.bureau.on, n = c.size;
+  if (await ask(`<div class="stand night-in">${bust(s.who, look({ mood: 30 }))}</div><h2>Tonight, then</h2><p>${Bu.CASES[c.k].name}. ${['One door', 'One door, and then the street', 'One door, the street, and whatever they are burning'][n]}.</p><p>About <b>${usd(Bu.worth(s, c))}</b> inside, and ${Math.round(Bu.shareOf(s) * 100)}% of it is yours. The charges stick ${Math.round(Bu.holds(s) * 100)}% of the time.</p>`, [['y', 'Knock', 'red'], ['n', 'Wait for more', 'pale']], 'start') !== 'y') return;
+  const x = await gauntlet(Bu.RAID[n], { secs: 3.5 - .35 * n, art: van, hard: n + 1 }); if (x == null) return; const r = Bu.raid(s, x); save(); draw();
+  if (r.how === 'fled') return say2(bust(s.who, look({ mood: 12 })), 'Out of the back', 'You got the door, the kettle and somebody’s coat. Most of the evidence went out of the window. The file stays open.');
+  const t = s.bureau.table, v = await ask(`<div class="stand ${r.how === 'held' ? 'gold' : ''}">${bust(s.who, look({ mood: r.how === 'held' ? 90 : 45 }))}</div><h2>${r.how === 'held' ? 'Case closed' : 'It did not stick'}</h2><p>${r.how === 'held' ? 'All of them, in one van. One asks if he can sit by the window.' : 'Their lawyer is very good and very tired. They walk, but the money stays.'}</p><p><b>${usd(r.took)}</b> seized. <b>${usd(r.mine)}</b> of it is yours on Monday.</p><p>There is ${usd(t.cash)} on the kitchen table, and nobody has counted it yet.</p>`, [['log', 'Log all of it'], ['take', `Pocket it<small>Dirty, and somebody might count</small>`, 'pale']], 'start answer');
+  Bu.pocket(s, v === 'take'); save(); draw(); if (r.rank) await say2(bust(Fk.FACES.fed, { mood: 70 }), r.rank[0], `“Do not frame it,” says Amory. ${r.rank[2]}`);
 }
 async function mugged() {
   const x = Ck.wants(s), v = await ask(`<div class="stand night-in">${bust({ ...who(s.day % 12), hat: 'beanie', mouth: 'grim' }, { mood: 10 })}</div><h2>“Wallet.”</h2><p class="tale">He has a small knife and a large coat. It is ${Ck.clockOf(s.clock)}, and nobody else is out.</p>`, [['pay', `Hand over ${usd(x)}`], ['run', `Run, ${Math.round(Ck.runOdds(s) * 100)}%`, 'red']], 'start');

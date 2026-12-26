@@ -1,7 +1,7 @@
 // Rival crews: the districts they hold, the raids they make, and what defends the compound. No DOM.
 import { hand } from './folk.js';
 import * as C from './config.js';
-import { seize, r2, rand, note, need, away, fail, feel, usd, week, weekday } from './life.js';
+import { barred, seize, r2, rand, note, need, away, fail, feel, usd, week, weekday } from './life.js';
 import { stepOf } from './trade.js';
 import { mod } from './self.js';
 
@@ -19,7 +19,7 @@ export const takeOdds = (s, id) => odds(muscle(s), U.districts[id].str);
 /** Why the crew cannot move on a district, or ''. */
 export const noMove = (s, id) => (mine(s, id) ? 'It is yours.' : !s.ops.drug ? 'You need something to sell there first.' : !s.trade.guard ? 'You need guards first.' : s.turf.moved === s.day ? 'One move a day.' : '');
 export function takeTurf(s, id) {
-  away(s); const d = U.districts[id] || fail('No such district.'), no = noMove(s, id); if (no) fail(no);
+  away(s); const d = U.districts[id] || fail('No such district.'), no = barred(s) || noMove(s, id); if (no) fail(no);
   const cost = takeCost(id), p = takeOdds(s, id); need(s, cost); s.clean = r2(s.clean - cost); s.turf.moved = s.day; s.turf.grudge = true;
   const won = rand(s) < p; if (won) { s.turf.own.push(id); feel(s, 8); } else feel(s, -6);
   note(s, won ? `Ran ${d.crew} out of ${d.name}. It is yours.` : `${d.crew} held on to ${d.name}.`, -cost, won ? 'good' : 'bad'); return won;

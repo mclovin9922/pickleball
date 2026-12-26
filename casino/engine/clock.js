@@ -38,7 +38,7 @@ export const opensAt = (key) => clockOf(HOURS[key][0] * 60);
 
 /** After 11, on foot, in the first three towns: at most one a night. */
 export const MUG = { odds: .1, areas: 3, share: .06, floor: 15, cap: [90, 250, 700], run: .45 };
-export const prowler = (s) => { const a = areaOf(s); return on(s) && light(s) === 'night' && s.clock >= DAY.danger && a < MUG.areas && s.mugged !== s.day && s.clean >= MUG.floor && rand(s) < MUG.odds; };
+export const prowler = (s) => { const a = areaOf(s); return on(s) && !s.bureau && light(s) === 'night' && s.clock >= DAY.danger && a < MUG.areas && s.mugged !== s.day && s.clean >= MUG.floor && rand(s) < MUG.odds; };
 export const wants = (s) => Math.round(Math.max(MUG.floor, Math.min(MUG.cap[areaOf(s)] || 90, s.clean * MUG.share)));
 export const runOdds = (s) => Math.min(.85, MUG.run + s.skill.hands * .04 + (s.flags.kicks ? .15 : 0) + (s.box?.joined ? .08 : 0));
 export function handOver(s) { const x = wants(s); s.mugged = s.day; need(s, x); s.clean = r2(s.clean - x); feel(s, -3); note(s, 'Someone wanted your wallet more than you did.', -x, 'bad'); return x; }

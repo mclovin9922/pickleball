@@ -1,4 +1,5 @@
 // How a life goes wrong: stress, forced sales, the loan shark, and what an heir is left. No DOM.
+import { resign } from './bureau.js';
 import { dropFirm, spent } from './biz.js';
 import * as C from './config.js';
 import { law } from './politics.js';
@@ -23,7 +24,7 @@ export function strains(s) {
 /** Queues something the player must see. Several in one night are shown in turn. */
 export function tell(s, a) { if (!s.alert) { s.alert = a; return; } let x = s.alert; while (x.then) x = x.then; x.then = a; }
 /** Being busted: a hard knock to mood, and stress that takes real rest to clear. */
-export function caught(s, name, years) { if (s.admin?.safe) return; if (years) book(s, name, years); const c = X.caught; s.record++; if (s.office) scandal(s, 15); feel(s, -c.mood); s.stress = Math.max(s.stress, Math.min(c.cap, s.stress + c.stress * mod(s, 'stress'))); }
+export function caught(s, name, years) { if (s.admin?.safe) return; if (years) book(s, name, years); const c = X.caught; s.record++; if (s.office) scandal(s, 15); if (s.bureau) resign(s, 'They took the badge back. It was on the desk before you were.'); feel(s, -c.mood); s.stress = Math.max(s.stress, Math.min(c.cap, s.stress + c.stress * mod(s, 'stress'))); }
 export function stressNight(s) {
   for (const [, d] of strains(s)) feel(s, d);
   if (s.admin?.god) { s.stress = Math.min(s.stress, 60); return; } const was = s.stress;
@@ -79,6 +80,7 @@ export function inherit(s, seed, who = {}) {
   const up = kidSkill(s.kid); for (const k in n.skill) n.skill[k] = Math.max(n.skill[k], Math.min(9, r2(1 + up[k]))); n.agent = s.agent; n.land = s.land; n.legacy = s.legacy; for (const p of n.props) p.until = p.until ? Math.max(1, p.until - s.day + 1) : 0; n.cheat = s.cheat; n.abroad.ties = s.abroad.ties; n.abroad.been = s.abroad.been; n.bay = { ...s.bay, fake: false, sailed: false, day: 0, party: 0, met: 0, tip: 0 }; n.hill.club = s.hill.club; n.hill.donors = s.hill.donors; n.folk = { ...s.folk, fav: null, met: Object.fromEntries(Object.entries(s.folk.met).map(([k, q]) => [k, { ...q, day: 0, sold: 0 }])) };
   if (n.office) { n.world.approval = Math.max(15, n.world.approval - 20); n.world.war = null; }
   n.clean = r2(n.clean + cash); n.stats.best = netWorth(n);
+  if (s.fork) n.fork = { pick: 'none', ch: 1, day: 0, asked: true, latch: null, done: true }; // the alley was their parent's night
   note(n, `${s.who.name} left you ${usd(cash)}${stockValue(n) || Object.keys(n.firms).length || n.props.length ? ' and everything they built' : ' and their name'}.`, cash, 'good');
   return n;
 }

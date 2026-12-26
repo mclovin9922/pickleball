@@ -1,6 +1,6 @@
 // The airport and the thirteen countries behind it: what you ship through them, who you do business with, and where you own a house. No DOM.
 // s.where is where you are standing: null in your own town, 'airport', 'prison', or the id of a country.
-import { r2, rand, note, away, fail, need, feel, owe, usd } from './life.js';
+import { barred, r2, rand, note, away, fail, need, feel, owe, usd } from './life.js';
 import * as C from './config.js';
 import { pass, clockOf } from './clock.js';
 import { mod, learn, odds } from './self.js';
@@ -52,7 +52,7 @@ export const routeCost = (s, id) => { const n = s.abroad.routes[id]?.level || 0;
 export const trouble = (s, id) => s.abroad?.trouble?.[id] || null;
 export const routePays = (s, id, r = s.abroad.routes[id]) => (r ? Math.round(base(id) * ROUTE.up.slice(0, r.level).reduce((a, b) => a + b, 0) * ROUTE.back * r.terms * mod(s, 'crime')) : 0);
 export function noRoute(s, id) {
-  if (s.where !== id) return 'You have to be there.'; if (trouble(s, id)) return 'Not until the trouble here is settled.'; if (!crooked(s)) return 'You have nothing to ship. Get something crooked running at home first.'; if (!routeCost(s, id)) return 'This is as big as it gets.';
+  if (s.where !== id) return 'You have to be there.'; if (trouble(s, id)) return 'Not until the trouble here is settled.'; if (s.bureau) return barred(s); if (!crooked(s)) return 'You have nothing to ship. Get something crooked running at home first.'; if (!routeCost(s, id)) return 'This is as big as it gets.';
   if (s.abroad.tried[id] === s.day) return 'They have had enough of you today.'; const c = routeCost(s, id); return s.clean < c ? `It takes ${usd(c)} up front.` : '';
 }
 /** Opens a line, or makes it bigger. How well you handled the crates decides the terms. */
