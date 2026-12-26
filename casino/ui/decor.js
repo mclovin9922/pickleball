@@ -3,7 +3,7 @@ import { cut, box, oval, word, pin, mix, rng, at, ink as pen, on, wash } from '.
 const INK = '#1e1716', CREAM = '#e8dcc2', BRASS = '#b8924a', DARK = 'rgba(12,8,8,.4)', PALE = 'rgba(255,244,214,.2)';
 const frame = (c, x, y, w, h, f, art) => { pen(c, [[x + w * .3, y], [x + w / 2, y - 7], [x + w * .7, y]], INK, 1); cut(c, box(x, y, w, h), f, { lift: .8 }); const p = cut(c, box(x + 4, y + 4, w - 8, h - 8), '#d9cba8', { flat: 1 }); on(c, p, () => art(x + w / 2, y + h / 2)); };
 /** What hangs on a wall: [width, height, how]. */
-const HANG = {
+export const HANG = {
   hills: [46, 34, (c, x, y) => frame(c, x, y, 46, 34, '#5a4030', (u, v) => { wash(c, box(x, y, 46, 34), '#a8b8b4'); wash(c, oval(u + 10, v - 6, 4, 4), '#e6c26a'); wash(c, [[x, v + 6], [u - 8, v - 6], [u + 6, v + 5], [x + 46, v - 2], [x + 46, y + 34], [x, y + 34]], '#5a6b48'); })],
   gran: [28, 36, (c, x, y) => frame(c, x, y, 28, 36, BRASS, (u, v) => { wash(c, box(x, y, 28, 36), '#6a5a48'); wash(c, oval(u, v - 3, 5, 6), '#d9b48c'); wash(c, oval(u, v - 8, 6, 4), '#c9c4bb'); wash(c, [[u - 9, y + 34], [u - 5, v + 4], [u + 5, v + 4], [u + 9, y + 34]], '#3a2f3a'); })],
   clock: [28, 28, (c, x, y) => { cut(c, oval(x + 14, y + 14, 14, 14), '#5a4030', { lift: .8 }); cut(c, oval(x + 14, y + 14, 11, 11), CREAM, { flat: 1 }); for (let i = 0; i < 12; i++) pen(c, [[x + 14 + Math.sin(i * .5236) * 8, y + 14 - Math.cos(i * .5236) * 8], [x + 14 + Math.sin(i * .5236) * 10, y + 14 - Math.cos(i * .5236) * 10]], INK, .9); pen(c, [[x + 14, y + 14], [x + 14, y + 6]], INK, 1.4); pen(c, [[x + 14, y + 14], [x + 20, y + 17]], '#a8323a', 1.2); }],

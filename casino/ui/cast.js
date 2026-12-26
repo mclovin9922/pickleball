@@ -167,6 +167,11 @@ export function paperAvatar(w, o = {}) {
   return `<g class="av cutout"${o.child ? ' transform="scale(.94)"' : ''}>${o.walk ? `<g class="f0">${f(null, 's')}</g><g class="fa">${f(1.57, 'a')}</g><g class="fb">${f(-1.57, 'b')}</g>` : f(null, 's')}</g>`;
 }
 
+/** One puppet as a canvas, for places painted by hand. Feet at 0,0 of [-64, -216, 92, 10]. */
+export function sprite(w, o = {}, step = null, k = 1.4) {
+  const l = cast(w, o), mood = (o.mood ?? 60) < 22 ? 'angry' : 'shut', key = l.id + 'sp' + step + mood + k; let v = shots.get(key); if (v) return v; v = document.createElement('canvas'); const c = v.getContext('2d'); v.width = 156 * k; v.height = 226 * k; c.scale(k, k); c.translate(64, 216); at(k, () => puppet(c, l, { t: 0, mood, step })); shots.set(key, v); if (shots.size > 260) shots.delete(shots.keys().next().value); return v;
+}
+
 /** A small head or figure for the character maker, one for every choice. */
 export function paperThumb(w, whole) {
   const l = cast(w, { mood: 60 }), key = l.id + 'th' + whole; let q = shots.get(key); if (q) return q; const b = whole ? [-46, -208, 46, 8] : [-46, -72, 40, 56], k = whole ? .8 : 1.5, v = document.createElement('canvas'), c = v.getContext('2d'); v.width = (b[2] - b[0]) * k; v.height = (b[3] - b[1]) * k; c.scale(k, k); c.translate(-b[0], -b[1]); at(k, () => (whole ? puppet(c, l, { t: 0, mood: 'shut' }) : head(c, l, 'shut')));
